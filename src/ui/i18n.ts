@@ -249,12 +249,13 @@ export const EN_LEVELS: Record<string, { name: string; hint: string }> = {
 };
 
 const DICTS: Record<Lang, Dict> = { es, en };
-let lang: Lang = 'es';
+/** Idioma de serie, en cualquier navegador. El que se elige en Opciones se guarda con los demás ajustes y manda sobre este. */
+export const LANG0: Lang = 'en';
+let lang: Lang = LANG0;
 /** Diccionario activo (enlace vivo: léelo en el momento de pintar). */
-export let L: Dict = es;
+export let L: Dict = DICTS[LANG0];
 
 export const getLang = (): Lang => lang;
-export const detectLang = (): Lang => (typeof navigator !== 'undefined' && /^es\b/i.test(navigator.language) ? 'es' : typeof navigator === 'undefined' ? 'es' : 'en');
 export function setLang(l: Lang): void {
   lang = l; L = DICTS[l];
   if (typeof document !== 'undefined') { document.documentElement.lang = l; document.title = L.title; }

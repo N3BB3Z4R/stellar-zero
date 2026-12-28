@@ -1,4 +1,4 @@
-import { detectLang, setLang } from './i18n.ts';
+import { LANG0, setLang } from './i18n.ts';
 import type { Lang } from './i18n.ts';
 
 export interface Settings { lang: Lang; quality: 0 | 1 | 2 | 3 | -1; scale: number; gen: 0 | 1 | 2 /*no, sí, automático*/; motionBlur: number; shake: number; fov: number; bounceRing: boolean; wideWindow: boolean; slow: boolean; checkpoints: boolean; raiders: boolean; rev: number; ghost: boolean; colorblind: boolean; showFps: boolean; volumes: { master: number; engine: number; music: number; fx: number }; keys: Record<'left' | 'right' | 'up' | 'down' | 'jump' | 'restart' | 'pause' | 'turbo' | 'warp', string[]> }
@@ -12,7 +12,7 @@ const KEY = 'stellar-zero:store', VERSION = 1;
 
 export function defaultSettings(): Settings {
   return {
-    lang: detectLang(), quality: -1, scale: 1, gen: 2, motionBlur: 0.35, shake: 0.7, fov: 1, bounceRing: true, wideWindow: false, slow: false,
+    lang: LANG0, quality: -1, scale: 1, gen: 2, motionBlur: 0.35, shake: 0.7, fov: 1, bounceRing: true, wideWindow: false, slow: false,
     checkpoints: true, raiders: true, rev: 2, ghost: true, colorblind: false, showFps: false,
     volumes: { master: 0.8, engine: 0.8, music: 0.7, fx: 0.8 },
     keys: {

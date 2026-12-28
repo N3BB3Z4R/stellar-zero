@@ -35,7 +35,7 @@ You need a recent desktop browser with WebGPU (Chrome, Edge or Firefox) and, ide
 | Restart | R | Y |
 | Pause | Esc or P | Start |
 
-Keys can be remapped. The game speaks English and Spanish.
+Keys can be remapped. The game starts in English; switch to Spanish in *Settings*. Your settings, best times, medals and ghosts are kept in your browser (`localStorage`): nothing leaves your computer, and they are still there next time.
 
 ## How to fly
 
