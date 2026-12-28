@@ -1,0 +1,3 @@
+#!/bin/sh
+# Lámina rápida de las vistas de un mundo: sh tools/shots/lam.sh <nivel> <etiqueta> <columnas> <ancho> m1 m2 …
+O=tools/shots/out; l=$1; t=$2; c=$3; w=$4; shift 4; f=""; for m in "$@"; do f="$f $O/m_${t}_${l}_$m.jpg"; done; rm -f $O/lam_${t}_$l.jpg; uv run --with pillow python tools/shots/sheet.py $O/lam_${t}_$l.jpg $w $c $f 2>&1 | grep -v Installed | tail -2

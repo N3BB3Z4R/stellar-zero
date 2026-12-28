@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" href="data:," />
+  <title>Stellar Zero: banco de sonido</title>
+  <style>
+    body { font: 15px/1.4 system-ui, sans-serif; background: #10141c; color: #dfe6f2; max-width: 860px; margin: 24px auto; padding: 0 16px; }
+    fieldset { border: 1px solid #2b3447; border-radius: 8px; margin: 0 0 12px; }
+    label { display: grid; grid-template-columns: 170px 1fr 56px; gap: 10px; align-items: center; }
+    button { margin: 3px; padding: 6px 12px; background: #1d2636; color: inherit; border: 1px solid #3a4760; border-radius: 6px; cursor: pointer; }
+    button:hover { background: #2a3650; }
+    #meter { height: 14px; background: #1d2636; border-radius: 7px; overflow: hidden; }
+    #bar { height: 100%; width: 0; background: #56d6a0; }
+  </style>
+</head>
+<body>
+  <h1>Banco de sonido</h1>
+  <p><button id="start">Activar audio</button> <span id="state">Audio sin activar.</span></p>
+  <div id="meter"><div id="bar"></div></div>
+  <p id="level">Nivel: sin señal</p>
+  <fieldset><legend>Comparar el motor</legend><div id="scenes"></div></fieldset>
+  <fieldset><legend>Nave</legend><div id="ship"></div></fieldset>
+  <fieldset><legend>Sucesos</legend><div id="events"></div></fieldset>
+  <fieldset><legend>Música y mundo</legend><div id="worlds"></div><div id="mix"></div></fieldset>
+  <script type="module" src="/src/audio/lab.ts"></script>
+</body>
+</html>

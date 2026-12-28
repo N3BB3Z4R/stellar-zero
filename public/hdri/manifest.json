@@ -1,0 +1,131 @@
+{
+  "convention": "three.js equirectUV: azimuthDeg = atan2(z, x), elevationDeg = asin(y); sun = brightest spot after a small blur (not meaningful for overcast or star skies)",
+  "skies": [
+    {
+      "world": "w1",
+      "file": "w1.hdr",
+      "source": "kloofendal_48d_partly_cloudy_puresky",
+      "author": "Greg Zaal, Jarod Guest",
+      "url": "https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky",
+      "license": "CC0",
+      "meanLuminance": 0.69164,
+      "sun": {
+        "azimuthDeg": 34.2,
+        "elevationDeg": 47.9,
+        "direction": [
+          0.5546,
+          0.742,
+          0.3767
+        ]
+      }
+    },
+    {
+      "world": "w2",
+      "file": "w2.hdr",
+      "source": "overcast_soil_puresky",
+      "author": "Jarod Guest, Sergej Majboroda",
+      "url": "https://polyhaven.com/a/overcast_soil_puresky",
+      "license": "CC0",
+      "meanLuminance": 0.90624,
+      "sun": {
+        "azimuthDeg": -11.0,
+        "elevationDeg": 34.7,
+        "direction": [
+          0.8069,
+          0.5695,
+          -0.1566
+        ]
+      }
+    },
+    {
+      "world": "w3",
+      "file": "w3.hdr",
+      "source": "kloppenheim_06_puresky",
+      "author": "Greg Zaal, Jarod Guest",
+      "url": "https://polyhaven.com/a/kloppenheim_06_puresky",
+      "license": "CC0",
+      "meanLuminance": 0.71701,
+      "sun": {
+        "azimuthDeg": 38.6,
+        "elevationDeg": 7.8,
+        "direction": [
+          0.7744,
+          0.1361,
+          0.6179
+        ]
+      }
+    },
+    {
+      "world": "w4",
+      "file": "w4.hdr",
+      "source": "starmap_2020",
+      "author": "NASA/Goddard Space Flight Center Scientific Visualization Studio; Gaia DR2: ESA/Gaia/DPAC",
+      "url": "https://svs.gsfc.nasa.gov/4851/",
+      "license": "NASA media usage guidelines (credit required)",
+      "meanLuminance": 0.01613,
+      "sun": {
+        "azimuthDeg": 89.6,
+        "elevationDeg": -28.9,
+        "direction": [
+          0.0067,
+          -0.4835,
+          0.8753
+        ]
+      }
+    },
+    {
+      "world": "w5",
+      "file": "w5.hdr",
+      "source": "the_sky_is_on_fire",
+      "author": "Greg Zaal, Rico Cilliers",
+      "url": "https://polyhaven.com/a/the_sky_is_on_fire",
+      "license": "CC0",
+      "meanLuminance": 0.46732,
+      "sun": {
+        "azimuthDeg": 78.7,
+        "elevationDeg": 2.4,
+        "direction": [
+          0.1964,
+          0.0414,
+          0.9796
+        ]
+      }
+    },
+    {
+      "world": "w6",
+      "file": "w6.hdr",
+      "source": "rooftop_night",
+      "author": "Greg Zaal",
+      "url": "https://polyhaven.com/a/rooftop_night",
+      "license": "CC0",
+      "meanLuminance": 0.58901,
+      "sun": {
+        "azimuthDeg": 31.7,
+        "elevationDeg": 10.1,
+        "direction": [
+          0.8373,
+          0.1755,
+          0.5177
+        ]
+      }
+    },
+    {
+      "world": "w7",
+      "file": "w7.hdr",
+      "source": "belfast_sunset_puresky",
+      "author": "Dimitrios Savva, Greg Zaal, Jarod Guest",
+      "url": "https://polyhaven.com/a/belfast_sunset_puresky",
+      "license": "CC0",
+      "meanLuminance": 1.07528,
+      "sun": {
+        "azimuthDeg": 37.9,
+        "elevationDeg": 2.4,
+        "direction": [
+          0.7886,
+          0.0414,
+          0.6135
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" href="data:," />
+  <title>Stellar Zero: banco de interfaz</title>
+  <style>html, body { margin: 0; height: 100%; overflow: hidden; background: #06131a; } canvas#bg { position: fixed; inset: 0; width: 100%; height: 100%; }</style>
+</head>
+<body>
+  <canvas id="bg"></canvas>
+  <div id="ui"></div>
+  <script type="module">
+    import { Ui } from '/src/ui/ui.ts';
+    import { Tuner } from '/src/ui/tuner.ts';
+    import { loadStore } from '/src/ui/store.ts';
+    import { LEVELS } from '/src/levels/index.ts';
+
+    // fondo de pega: cielo, pista en fuga y nave
+    const cv = document.getElementById('bg');
+    function bg() {
+      const w = cv.width = innerWidth, h = cv.height = innerHeight, g = cv.getContext('2d');
+      const sky = g.createLinearGradient(0, 0, 0, h);
+      sky.addColorStop(0, '#23435c'); sky.addColorStop(.5, '#d8a98c'); sky.addColorStop(.62, '#8c7f8e'); sky.addColorStop(1, '#2c3d55');
+      g.fillStyle = sky; g.fillRect(0, 0, w, h);
+      for (let i = 0; i < 70; i++) {
+        const x = (i * 397.3) % w, y = h * .48 + ((i * 131.7) % (h * .5));
+        g.fillStyle = `rgba(255,236,220,${.04 + (i % 5) * .02})`;
+        g.beginPath(); g.ellipse(x, y, 40 + (i % 7) * 30, 10 + (i % 4) * 8, 0, 0, 7); g.fill();
+      }
+      const vx = w * .62, vy = h * .47;
+      const quad = (a, b, c, d, f) => { g.fillStyle = f; g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.lineTo(...c); g.lineTo(...d); g.fill(); };
+      quad([vx - 8, vy], [vx + 8, vy], [w * .98, h], [w * .28, h], '#6d7884');
+      for (let i = 1; i < 14; i++) { const k = (i / 14) ** 2.4; g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(vx + (w * .63 - vx) * k - 40 * k, vy + (h - vy) * k, 80 * k, 2 + 4 * k); }
+      for (let i = 0; i < 9; i++) { const k = ((i + 1) / 10) ** 2; g.fillStyle = '#1b2c3b'; g.fillRect(vx - w * .42 * k, vy - h * .3 * k, 6 * k + 1, h * .55 * k); g.fillRect(vx + w * .42 * k, vy - h * .3 * k, 6 * k + 1, h * .55 * k); }
+      quad([w * .62, h * .7], [w * .7, h * .8], [w * .62, h * .775], [w * .54, h * .8], '#e8e4da');
+    }
+    bg(); addEventListener('resize', bg);
+
+    const count = +(new URLSearchParams(location.search).get('levels') ?? 21);
+    const levels = LEVELS.slice(0, count).map((f, index) => { const l = f(); return { index, world: l.world, id: l.id, name: l.name, hint: l.hint, length: l.length, sections: l.sections.map(s => s.s), atajos: l.atajos.length, medals: [l.length / 88 + 1.5, l.length / 74 + 1.5, l.length / 60 + 3] }; });
+    const fresh = new URLSearchParams(location.search).has('fresh');
+    const store = loadStore();
+    if (!fresh && !Object.keys(store.best).length) {
+      store.unlocked = 8;
+      [61.32, 74.9, 88.05, 69.4, 92.77, 101.2, 83.6].forEach((time, i) => { if (levels[i]) store.best[levels[i].id] = { time, fuel: 34 - i * 3, chain: 3 + i % 4, shield: 3 - i % 3, medal: [3, 2, 3, 1, 2, 0, 1][i], assisted: i === 5, date: '2026-12-01' }; });
+      store.atajos = Object.fromEntries(levels.slice(0, 7).map((l, i) => [l.id, Array.from({ length: [1, 2, 0, 1, 1, 0, 2][i] }, (_, k) => k + 1)]));
+    }
+    const log = [];
+    const cb = {};
+    for (const k of ['play', 'huida', 'photo', 'resume', 'restart', 'quit', 'settings', 'preview', 'sound', 'firstGesture']) cb[k] = a => { log.push(k === 'settings' ? ['settings'] : [k, a]); };
+    const ui = new Ui(document.getElementById('ui'), store, levels, cb);
+    const tuner = new Tuner(() => log.push(['tuned']));
+    addEventListener('keydown', e => { if (e.code === 'F2') { e.preventDefault(); tuner.toggle(); } });
+
+    const result = { levelIndex: 1, time: 72.48, fuel: 31, chain: 4, shield: 2, medal: 2, medals: [68, 76, 90], record: true, assisted: false, prevBest: 74.9 };
+    const hud = { speed: 72, thr: 80, fuel: 62, shield: 2, progress: .43, chain: 3, q: .9, time: 41.27, fps: 60, turbo: false, ghostDelta: -0.84 };
+    function show(name) {
+      ui.hideAll(); ui.hudVisible(false);
+      if (name === 'loading') ui.showLoading(.64, 'Tallando el arrecife de nubes');
+      else if (name === 'title') ui.showTitle();
+      else if (name === 'levels') ui.showLevelSelect();
+      else if (name === 'pause') { ui.intro(levels[1]); ui.showPause(); }
+      else if (name === 'result') { ui.cuenta.cero(); result.levelIndex = +(new URLSearchParams(location.search).get('n') ?? 1); ui.cuenta.derribos = 23; ui.cuenta.atajos.add(1); ui.cuenta.fauce(+(new URLSearchParams(location.search).get('m') ?? 17)); ui.showResult(result); }
+      else if (name === 'howto') ui.showHowto(); else if (name === 'howto2') ui.showHowto(1);
+      else if (name === 'error') ui.showError('Tu navegador no tiene WebGPU', 'Stellar Zero necesita WebGPU para dibujar.\nPrueba con una versión reciente de Chrome o Edge y la aceleración por hardware activada.');
+      else if (name === 'hud') { ui.hudVisible(true); ui.intro(levels[1]); ui.setHud(hud); ui.toast('¡Por los pelos! +1', 'good'); ui.toast('Poco combustible', 'warn'); }
+      else if (name === 'turbo') { ui.hudVisible(true); ui.setHud({ ...hud, speed: 100, turbo: true, fuel: 47 }); ui.toast('Aterrizaje limpio +3', 'good'); ui.toast('Rebote perfecto', 'info'); }
+      else if (name === 'death') { ui.hudVisible(true); ui.setHud({ ...hud, fuel: 9 }); ui.death('caida', .43, 7); }
+    }
+    window.lab = { ui, store, log, show, tuner, hud };
+    show(new URLSearchParams(location.search).get('screen') ?? 'title');
+  </script>
+</body>
+</html>

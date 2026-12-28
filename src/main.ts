@@ -1,0 +1,29 @@
+import { Game } from './game.ts';
+import './render/vistas.ts';
+import { L } from './ui/i18n.ts';
+import { LEVELS } from './levels/index.ts';
+import { loadStore, saveStore } from './ui/store.ts';
+import { Tuner } from './ui/tuner.ts';
+import { Ui } from './ui/ui.ts';
+import { Huida } from './run/huida.ts';
+
+const store = loadStore(), P = new URLSearchParams(location.search), canvas = document.getElementById('c') as HTMLCanvasElement, game = new Game(canvas, store);
+const infos = LEVELS.map((f, index) => { const l = f(); let m: [number, number, number] | undefined; return { index, world: l.world, id: l.id, name: l.name, hint: l.hint, length: l.length, sections: l.sections.map((s) => s.s), atajos: l.atajos.length, get medals() { return (m ??= game.medals.call({ lv: l } as Game)); } /* solo al pintar un nivel con récord: calcularlos todos al arrancar costaría */ }; });
+const ui = new Ui(document.getElementById('ui')!, store, infos, {
+  photo: () => game.photoMode(), huida: () => Huida.portada(game), play: (i) => void game.play(i), resume: () => game.resume(), restart: () => { ui.hideAll(); game.cp = null; game.start(true); }, quit: () => game.quit(), settings: (s) => { store.settings = s; saveStore(store); game.applySettings(); }, preview: (i) => game.preview(i), sound: (k) => game.audio.event({ t: 'ui', k }), firstGesture: () => void game.audio.resume().then(() => { game.audio.setVolumes(store.settings.volumes); if (game.mode === 'menu') game.audio.menuMusic(); }),
+});
+const tuner = new Tuner(); addEventListener('keydown', (e) => { if (e.code === 'F2') { e.preventDefault(); tuner.toggle(); } });
+(window as any).__ec = game; if (P.has('gpu')) void import('three/webgpu').then((m: any) => ((window as any).__GPUTimer = m.GPUTimer));
+(async () => {
+  try {
+    if (!navigator.gpu) throw new Error('sin-webgpu'); if (P.has('q')) store.settings.quality = +P.get('q')! as any; for (const o of (P.get('off') ?? '').split(',')) game.off.add(o);
+    const i0 = P.has('nivel') ? +P.get('nivel')! : Math.max(0, Math.min(store.unlocked, LEVELS.length) - 1), listo = game.init(ui, i0); if (!P.has('nivel')) ui.showTitle(); await listo; // el menú sale ya y el nivel que toca se va montando por detrás
+    if (P.has('nivel')) { // modo de revisión: ?nivel=5&auto=60 juega solo
+      if (P.has('auto')) { const { pilot } = await import('../tools/bot/pilot.ts'); const i = +P.get('nivel')!; game.pilot = pilot(LEVELS[i](), +(P.get('auto') || 60)); if (P.has('desde')) { const lv = LEVELS[i](), S = +P.get('desde')!, d = S < 0 ? lv.length + S : S; let y = 0; game.pilot = (st) => { if (st.s < d) st.s = d; const f = lv.blocks.find((b) => b.role === 'floor' && b.s0 <= st.s && b.s1 > st.s && (b.x0 + b.x1) / 2 < 12 && b.x1 > 0); if (f) y += (f.y0 - y) * 0.05; if (st.t < 0.1 && f) y = f.y0; st.y = y + 2.2; st.x = 0; st.vy = 0; st.vx = 0; st.mode = 1; st.dead = 0; }; } } /* desde: vuelo de revisión sin chocar */ await game.play(+P.get('nivel')!);
+    } else if (P.has('huida')) { // La Huida sola: ?huida=1&semilla=7&auto=60, y para probar &hasta=600 (metros por mapa), &tramo=3 y &mejoras=arco:2,warp:1
+      if (P.has('auto')) { const { pilotoVivo } = await import('../tools/bot/pilotoVivo.ts'); game.pilot = pilotoVivo(() => game.lv, +(P.get('auto') || 60)); }
+      const n = (k: string) => (P.has(k) ? +P.get(k)! : undefined); await game.huir({ semilla: n('semilla'), hasta: n('hasta'), tramo: n('tramo'), equipo: Object.fromEntries((P.get('mejoras') ?? '').split(',').filter(Boolean).map((q) => { const [a, b] = q.split(':'); return [a, +(b ?? 1)]; })) });
+    }
+    (window as any).__ready = true;
+  } catch (e: any) { console.error(e); if (String(e?.message).includes('sin-webgpu')) ui.showError(L.error.webgpuTitle, L.error.webgpuBody); else ui.showError(L.error.startTitle, String(e?.message ?? e)); }
+})();

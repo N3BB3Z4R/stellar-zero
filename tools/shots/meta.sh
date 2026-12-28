@@ -1,0 +1,3 @@
+#!/bin/sh
+# Pieza colosal de cada mundo vista a 700, 380, 200 y 40 m: sh tools/shots/meta.sh "0 3 6" etiqueta
+for l in $1; do L=$(node --no-warnings -e "import('./src/levels/index.ts').then(({LEVELS})=>console.log(Math.round(LEVELS[$l]().length-230)))"); timeout 85 node tools/shots/shots.ts $l $((L-700)),$((L-380)),$((L-170)),$((L-20)) --desde $((L-760)) --port 5190 --tag _m 2>&1 | grep -v "Attribute\|404" | cut -c1-260 | head -3; (cd tools/shots/out; mv ${l}_$((L-700))_m.jpg M${l}a.jpg; mv ${l}_$((L-380))_m.jpg M${l}b.jpg; mv ${l}_$((L-170))_m.jpg M${l}c.jpg; mv ${l}_$((L-20))_m.jpg M${l}d.jpg); done

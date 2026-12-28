@@ -1,0 +1,10 @@
+node_modules/
+dist/
+tools/shots/out/
+tools/respaldo/
+*.blend
+*.blend1
+__pycache__/
+*.log
+.DS_Store
+Thumbs.db

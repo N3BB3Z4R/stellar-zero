@@ -1,0 +1,276 @@
+[
+  {
+    "slot": "metal_plate",
+    "meanColorLinear": [
+      0.1059,
+      0.09,
+      0.0858
+    ],
+    "meanRoughness": 0.5645,
+    "hasAO": true,
+    "hasHeight": true,
+    "source": "MetalPlates013",
+    "author": "Lennart Demes (ambientCG)",
+    "url": "https://ambientcg.com/view?id=MetalPlates013",
+    "license": "CC0"
+  },
+  {
+    "slot": "metal_painted",
+    "meanColorLinear": [
+      0.6805,
+      0.6778,
+      0.6751
+    ],
+    "meanRoughness": 0.2761,
+    "hasAO": true,
+    "hasHeight": true,
+    "source": "PaintedMetal012",
+    "author": "Lennart Demes (ambientCG)",
+    "url": "https://ambientcg.com/view?id=PaintedMetal012",
+    "license": "CC0",
+    "note": "color desaturated 60%"
+  },
+  {
+    "slot": "rust",
+    "meanColorLinear": [
+      0.2423,
+      0.0695,
+      0.0205
+    ],
+    "meanRoughness": 0.8023,
+    "hasAO": true,
+    "hasHeight": true,
+    "source": "Rust007",
+    "author": "Lennart Demes (ambientCG)",
+    "url": "https://ambientcg.com/view?id=Rust007",
+    "license": "CC0"
+  },
+  {
+    "slot": "steel",
+    "meanColorLinear": [
+      0.2886,
+      0.2992,
+      0.3139
+    ],
+    "meanRoughness": 0.4694,
+    "hasAO": false,
+    "hasHeight": true,
+    "source": "Metal009",
+    "author": "Lennart Demes (ambientCG)",
+    "url": "https://ambientcg.com/view?id=Metal009",
+    "license": "CC0"
+  },
+  {
+    "slot": "brass",
+    "meanColorLinear": [
+      0.5609,
+      0.3128,
+      0.0823
+    ],
+    "meanRoughness": 0.1592,
+    "hasAO": false,
+    "hasHeight": true,
+    "source": "Metal007",
+    "author": "Lennart Demes (ambientCG)",
+    "url": "https://ambientcg.com/view?id=Metal007",
+    "license": "CC0"
+  },
+  {
+    "slot": "concrete",
+    "meanColorLinear": [
+      0.1274,
+      0.1194,
+      0.1074
+    ],
+    "meanRoughness": 0.6919,
+    "hasAO": true,
+    "hasHeight": true,
+    "source": "Concrete031",
+    "author": "Lennart Demes (ambientCG)",
+    "url": "https://ambientcg.com/view?id=Concrete031",
+    "license": "CC0"
+  },
+  {
+    "slot": "sandstone",
+    "meanColorLinear": [
+      0.4502,
+      0.3498,
+      0.2475
+    ],
+    "meanRoughness": 0.8327,
+    "hasAO": true,
+    "hasHeight": true,
+    "source": "sandstone_blocks_05",
+    "author": "Rob Tuytel",
+    "url": "https://polyhaven.com/a/sandstone_blocks_05",
+    "license": "CC0"
+  },
+  {
+    "slot": "rock",
+    "meanColorLinear": [
+      0.0841,
+      0.0784,
+      0.0656
+    ],
+    "meanRoughness": 0.693,
+    "hasAO": true,
+    "hasHeight": true,
+    "source": "Rock030",
+    "author": "Lennart Demes (ambientCG)",
+    "url": "https://ambientcg.com/view?id=Rock030",
+    "license": "CC0"
+  },
+  {
+    "slot": "basalt",
+    "meanColorLinear": [
+      0.0181,
+      0.0336,
+      0.0397
+    ],
+    "meanRoughness": 0.6888,
+    "hasAO": true,
+    "hasHeight": true,
+    "source": "Rock035",
+    "author": "Lennart Demes (ambientCG)",
+    "url": "https://ambientcg.com/view?id=Rock035",
+    "license": "CC0",
+    "note": "color brightened 2.5x (linear)"
+  },
+  {
+    "slot": "ice",
+    "meanColorLinear": [
+      0.1488,
+      0.2771,
+      0.3788
+    ],
+    "meanRoughness": 0.2869,
+    "hasAO": false,
+    "hasHeight": true,
+    "source": "Ice004",
+    "author": "Lennart Demes (ambientCG)",
+    "url": "https://ambientcg.com/view?id=Ice004",
+    "license": "CC0",
+    "note": "color tinted blue"
+  },
+  {
+    "slot": "snow",
+    "meanColorLinear": [
+      0.5757,
+      0.5822,
+      0.5859
+    ],
+    "meanRoughness": 0.5099,
+    "hasAO": true,
+    "hasHeight": true,
+    "source": "Snow006",
+    "author": "Lennart Demes (ambientCG)",
+    "url": "https://ambientcg.com/view?id=Snow006",
+    "license": "CC0"
+  },
+  {
+    "slot": "coral",
+    "meanColorLinear": [
+      0.3197,
+      0.3167,
+      0.2844
+    ],
+    "meanRoughness": 0.6642,
+    "hasAO": true,
+    "hasHeight": true,
+    "source": "coral_fort_wall_01",
+    "author": "Dimitrios Savva, Rico Cilliers",
+    "url": "https://polyhaven.com/a/coral_fort_wall_01",
+    "license": "CC0"
+  },
+  {
+    "slot": "moss",
+    "meanColorLinear": [
+      0.3306,
+      0.3063,
+      0.1114
+    ],
+    "meanRoughness": 0.4628,
+    "hasAO": true,
+    "hasHeight": true,
+    "source": "Ground037",
+    "author": "Lennart Demes (ambientCG)",
+    "url": "https://ambientcg.com/view?id=Ground037",
+    "license": "CC0"
+  },
+  {
+    "slot": "asphalt",
+    "meanColorLinear": [
+      0.1791,
+      0.1811,
+      0.1853
+    ],
+    "meanRoughness": 0.5283,
+    "hasAO": false,
+    "hasHeight": true,
+    "source": "Asphalt015",
+    "author": "Lennart Demes (ambientCG)",
+    "url": "https://ambientcg.com/view?id=Asphalt015",
+    "license": "CC0"
+  },
+  {
+    "slot": "fabric",
+    "meanColorLinear": [
+      0.1131,
+      0.111,
+      0.1126
+    ],
+    "meanRoughness": 0.7283,
+    "hasAO": true,
+    "hasHeight": true,
+    "source": "Fabric030",
+    "author": "Lennart Demes (ambientCG)",
+    "url": "https://ambientcg.com/view?id=Fabric030",
+    "license": "CC0"
+  },
+  {
+    "slot": "grate",
+    "meanColorLinear": [
+      0.1487,
+      0.1526,
+      0.1669
+    ],
+    "meanRoughness": 0.4685,
+    "hasAO": true,
+    "hasHeight": true,
+    "source": "DiamondPlate008C",
+    "author": "Lennart Demes (ambientCG)",
+    "url": "https://ambientcg.com/view?id=DiamondPlate008C",
+    "license": "CC0"
+  },
+  {
+    "slot": "lava",
+    "meanColorLinear": [
+      0.1018,
+      0.0433,
+      0.0456
+    ],
+    "meanRoughness": 0.4184,
+    "hasAO": false,
+    "hasHeight": true,
+    "source": "Lava001",
+    "author": "Lennart Demes (ambientCG)",
+    "url": "https://ambientcg.com/view?id=Lava001",
+    "license": "CC0",
+    "emissionMap": "lava_e.jpg"
+  },
+  {
+    "slot": "sand",
+    "meanColorLinear": [
+      0.3332,
+      0.2588,
+      0.1563
+    ],
+    "meanRoughness": 0.6654,
+    "hasAO": true,
+    "hasHeight": true,
+    "source": "Ground054",
+    "author": "Lennart Demes (ambientCG)",
+    "url": "https://ambientcg.com/view?id=Ground054",
+    "license": "CC0"
+  }
+]

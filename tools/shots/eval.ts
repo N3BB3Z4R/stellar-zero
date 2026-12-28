@@ -1,0 +1,5 @@
+// Evalúa una expresión en el juego. Uso: node tools/shots/eval.ts <nivel> <s> "<js con g>" [off]
+import { chromium } from 'playwright-core'; const [, , lv, s, js, off = ''] = process.argv;
+const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-unsafe-webgpu', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: +(process.env.W ?? 960), height: +(process.env.H ?? 540) } }); const er: string[] = []; p.on('console', (m) => { if (m.type() === 'error') er.push(m.text().slice(0, 300)); });
+await p.goto(`http://localhost:${process.env.PUERTO ?? 5180}/?q=2&gpu=1&nivel=${lv}&auto=60&off=${off}`); await p.waitForFunction((S) => (window as any).__ready && ((window as any).__ec.st.s > S || (window as any).__ec.st.dead), +s, { timeout: 60000 });
+console.log(JSON.stringify(await p.evaluate((c) => new Function('g', 'return (async()=>(' + c + '))()')((window as any).__ec), js)), er.slice(0, 4)); await p.screenshot({ path: 'tools/shots/out/eval.png' }); await b.close();
