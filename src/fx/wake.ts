@@ -1,66 +1,94 @@
-// Surco de polvo: dos paredes que se abren en uve detrás de la nave, como al volar a ras de suelo en un anime. Un volumen pequeño que viaja con ella y se recorre en pocos pasos.
+// Estela de polvo a lo anime: bocanadas que nacen bajo las alas, se abren en uve, se rizan hacia fuera y se deshacen antes de llegar a la cámara.
+// Cada una es una tarjeta con el gas simulado de las explosiones (mismas texturas, ya cargadas), que guarda seis direcciones de luz: de ahí salen los bultos, el lado al sol y el lado en sombra.
 import * as THREE from 'three/webgpu';
 import * as TSL from 'three/tsl';
 import { uFogSun, uSun } from '../render/environment.ts';
-import { mulberry } from '../render/geo.ts';
-import { sceneDepth, uDepthOn } from '../render/pipeline.ts';
-const { Fn, If, Loop, abs, cameraFar, cameraNear, clamp, dot, exp, float, fract, int, interleavedGradientNoise, length, max, min, mix, normalize, perspectiveDepthToViewZ, positionGeometry, positionView, pow, screenCoordinate, screenUV, sign, smoothstep, step, texture3D, uniform, varying, vec2, vec3, vec4 } = TSL as any;
+import { farShadowAt } from '../render/farshadow.ts';
+import { sceneDepth, uDepthOn, uEstela } from '../render/pipeline.ts';
+const { Fn, Discard, If, attribute, cameraFar, cameraNear, cameraProjectionMatrix, cameraViewMatrix, clamp, cos, dot, float, floor, int, ivec2, log2, max, min, mix, mod, modelWorldMatrix, normalize, perspectiveDepthToViewZ, screenSize, screenUV, sin, smoothstep, step, texture, uniform, uv, varying, vec2, vec3, vec4 } = TSL as any;
 type V = any;
-/** De cada mundo: color, opacidad, altura y luz propia (ascuas, motas). */
-const POLVO: { c: [number, number, number]; a: number; h: number; e: [number, number, number] }[] = [
-  { c: [0.9, 0.7, 0.62], a: 0.62, h: 1, e: [0, 0, 0] }, { c: [0.86, 0.93, 1], a: 0.7, h: 1.12, e: [0, 0, 0] }, { c: [0.86, 0.64, 0.4], a: 0.68, h: 1.05, e: [0, 0, 0] }, { c: [0.62, 0.6, 0.62], a: 0.6, h: 1.25, e: [0, 0, 0] },
-  { c: [0.34, 0.29, 0.28], a: 0.62, h: 1, e: [2.6, 0.7, 0.08] }, { c: [0.7, 0.8, 0.95], a: 0.5, h: 0.95, e: [0, 0, 0] }, { c: [0.56, 0.5, 0.86], a: 0.52, h: 1.15, e: [0.5, 0.25, 1.1] },
+/** Formas de la simulación que sirven de polvo: capa en las texturas, primer y último fotograma, y alto respecto al ancho. */
+const BOLA = [0, 6, 27, 1], RACIMO = [1, 6, 27, 1], VACIO = [2, 5, 24, 1], HUMO = [3, 8, 44, 1], CHORRO = [5, 10, 40, 1];
+interface Polvo { c: [number, number, number]; a: number; h: number; e: [number, number, number]; /** La luz propia: 0 a manchas (brasas), 1 en puntos (destellos de nieve, gotas, estrellas). */ p: number; /** Tinte de la luz que le llega a la sombra. */ t: [number, number, number]; cuerpo: number[][]; cresta: number[][] }
+/** De cada mundo: color, opacidad, altura, luz propia y con qué formas se hace. */
+const POLVO: Polvo[] = [
+  { c: [0.92, 0.74, 0.64], a: 0.95, h: 1, e: [0, 0, 0], p: 1, t: [1.2, 1.3, 1.7], cuerpo: [HUMO, BOLA], cresta: [RACIMO, BOLA] },
+  { c: [0.78, 0.94, 1.08], a: 0.95, h: 1.1, e: [1.6, 2, 2.4], p: 1, t: [1.7, 2.1, 2.5], cuerpo: [HUMO, BOLA], cresta: [RACIMO, BOLA] },
+  { c: [0.96, 0.6, 0.33], a: 0.95, h: 0.95, e: [0, 0, 0], p: 1, t: [2.45, 1.42, 0.82], cuerpo: [HUMO, RACIMO], cresta: [RACIMO, BOLA] },
+  { c: [0.38, 0.35, 0.36], a: 0.9, h: 1.25, e: [1.5, 1.2, 0.8], p: 1, t: [1.2, 1.3, 1.6], cuerpo: [HUMO, VACIO], cresta: [VACIO, RACIMO] },
+  { c: [0.34, 0.29, 0.28], a: 0.92, h: 1, e: [6, 1.7, 0.2], p: 0.45, t: [1.35, 1.15, 1.2], cuerpo: [HUMO, BOLA], cresta: [RACIMO, BOLA] },
+  { c: [0.8, 0.92, 1.02], a: 0.72, h: 1, e: [1.6, 2.3, 2.8], p: 1, t: [1.9, 2.1, 2.4], cuerpo: [HUMO, RACIMO], cresta: [CHORRO, CHORRO] },
+  { c: [0.56, 0.5, 0.86], a: 0.85, h: 1.15, e: [5, 3.6, 7], p: 1, t: [1.3, 1.25, 1.8], cuerpo: [HUMO, VACIO], cresta: [VACIO, RACIMO] },
 ];
-/** Metros de estela que cubre una vuelta del ruido. */
-const LZ = 9;
-
-/** Ruido de nube con bultos redondos (distancia al punto más cercano, tres tamaños), que se repite sin costura. */
-function bultos(N = 48): THREE.Data3DTexture {
-  const d = new Uint8Array(N * N * N), v = new Float32Array(N * N * N), capa = (n: number, seed: number) => { const r = mulberry(seed), p = Float32Array.from({ length: n * n * n * 3 }, r); return (x: number, y: number, z: number) => { x *= n; y *= n; z *= n; const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z); let m = 9; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (let c = -1; c < 2; c++) { const o = (((i + a + n) % n) + ((j + b + n) % n) * n + ((k + c + n) % n) * n * n) * 3, X = i + a + p[o]! - x, Y = j + b + p[o + 1]! - y, Z = k + c + p[o + 2]! - z, q = X * X + Y * Y + Z * Z; if (q < m) m = q; } return Math.max(0, 1 - Math.sqrt(m)); }; };
-  const A = capa(4, 11), B = capa(8, 23), C = capa(16, 37); for (let k = 0, o = 0; k < N; k++) for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x = (i + 0.5) / N, y = (j + 0.5) / N, z = (k + 0.5) / N; v[o++] = A(x, y, z) * 0.62 + B(x, y, z) * 0.27 + C(x, y, z) * 0.11; } const s = Float32Array.from(v).sort(), a = s[Math.floor(s.length * 0.02)]!, b = s[Math.floor(s.length * 0.98)]!; for (let i = 0; i < d.length; i++) d[i] = Math.max(0, Math.min(255, ((v[i]! - a) / (b - a)) * 255));
-  const t = new THREE.Data3DTexture(d, N, N, N); t.format = THREE.RedFormat; t.type = THREE.UnsignedByteType; t.minFilter = t.magFilter = THREE.LinearFilter; t.wrapS = t.wrapT = t.wrapR = THREE.RepeatWrapping; t.unpackAlignment = 1; t.needsUpdate = true; return t;
-}
+/** Una bocanada, en ejes de la nave y con el suelo en y = 0: x a la derecha, z hacia atrás. `a` es la edad, de 0 a 1. */
+interface Bocanada { on: boolean; a: number; T: number; x: number; y: number; z: number; vx: number; vy: number; vz: number; g: number; r0: number; r1: number; rot: number; vr: number; flip: number; f: number[]; op: number; s: number }
+const N = 64, PASO = 12, rr = (a: number, b: number) => a + Math.random() * (b - a);
 
 export class Wake {
-  mesh: THREE.Mesh; private k = uniform(0); private cam = uniform(new THREE.Vector3()); private sol = uniform(new THREE.Vector3(0, 1, 0)); private S = uniform(0); private fr = uniform(0); private bend = uniform(0); private col = uniform(new THREE.Color(1, 1, 1)); private alfa = uniform(0.6); private alto = uniform(1); private asc = uniform(new THREE.Vector3()); private acc = uniform(new THREE.Color()); private mot = uniform(0); /** Metros de la nave a cada borde de la pista: más allá, el polvo se derrama. */ private bor = uniform(new THREE.Vector2(9, 9)); sunK = uniform(3); amb = uniform(new THREE.Color(0.3, 0.35, 0.45)); private golpe = 0; private q = new THREE.Quaternion(); private vx = 0; private v = new THREE.Vector3();
-  constructor(pasos = 18) {
-    const T = bultos(), box = new THREE.BoxGeometry(24, 7.6, 14).translate(0, 1.5, 4.6), m = new THREE.MeshBasicNodeMaterial(); m.transparent = true; m.depthWrite = false; m.depthTest = false; m.fog = false; m.side = THREE.BackSide; m.blending = THREE.CustomBlending; m.blendSrc = THREE.OneFactor; m.blendDst = THREE.OneMinusSrcAlphaFactor; m.blendEquation = THREE.AddEquation; m.premultipliedAlpha = true;
-    const pl: V = varying(positionGeometry), lo = vec3(-12, -2.3, -2.4), hi = vec3(12, this.k.min(1.25).mul(this.alto).mul(3.25).add(0.05), 11.6);
-    /** Densidad y bulto (0 en las grietas, 1 en las crestas) en ejes de la nave: x a la derecha, y arriba, z hacia atrás. La pared se abre con la distancia y se riza hacia fuera por arriba. */
-    const dens = (p: V): V => {
-      const d = p.z.add(1.1).max(0.001), q = d.div(8), h = pow(q.min(0.8), 0.6).mul(3.1).add(0.5).mul(this.k.min(1.25)).mul(this.alto).max(0.05), w = q.mul(1.35).add(0.5), fuera = max(abs(p.x).sub(mix(this.bor.x, this.bor.y, step(0, p.x))), 0), y0 = p.y.add(fuera.mul(0.42)), y = y0.max(0), u = y.div(h), x = p.x.add(this.bend.mul(d)), xc = pow(q, 0.72).mul(4.7).add(1.15).add(u.mul(u).mul(q.mul(1.7).add(0.3))), l = abs(x).sub(xc).div(w);
-      const n: V = texture3D(T, vec3(l.mul(0.24).add(sign(x).mul(0.31)), y.mul(0.17).sub(l.mul(0.07)), p.z.sub(this.S).div(LZ))).level(0).r, base = min(float(1).sub(l.mul(l)), float(1).sub(u.mul(u)));
-      return vec2(smoothstep(0, 0.24, base.sub(n.oneMinus().mul(0.95))).mul(smoothstep(0, 0.9, d)).mul(smoothstep(11.5, 8, p.z)).mul(smoothstep(12, 9.5, abs(p.x))).mul(smoothstep(-0.5, 0.1, y0)), n);
-    };
+  mesh: THREE.Mesh; /** Fuerza de la estela: 0 parada, 1 a 100 m/s. */ k = { value: 0 }; sunK = uniform(3); amb = uniform(new THREE.Color(0.3, 0.35, 0.45)); private col = uniform(new THREE.Color(1, 1, 1)); private asc = uniform(new THREE.Color(0, 0, 0)); private acc = uniform(new THREE.Color()); private pun = uniform(1); private tin = uniform(new THREE.Color(1, 1, 1)); private mot = uniform(0); /** Sombra de lo que hay junto a la pista: la primera cascada del sol, que se conoce al dibujar el primer fotograma. */ private sm = uniform(new THREE.Matrix4()); private st: V = texture(new THREE.DepthTexture(1, 1)); private sOn = uniform(0);
+  private L: Bocanada[] = Array.from({ length: N }, () => ({ on: false, a: 0, T: 1, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, g: 0, r0: 0, r1: 1, rot: 0, vr: 0, flip: 1, f: HUMO, op: 1, s: 0 })); private O: Bocanada[] = []; private d = new Float32Array(N * PASO); private buf = new THREE.InstancedInterleavedBuffer(this.d, PASO, 1); private geo = new THREE.InstancedBufferGeometry();
+  private P = POLVO[0]!; private golpe = 0; private cae = 0; private turno = 0; private n = 0; private suelo = 0; private pend = 0; private gap0: number | null = null; private pp = new THREE.Vector3(); private bor = new THREE.Vector2(9, 9);
+  private csm: any;
+  constructor([TL, TE, , TD]: THREE.Texture[], csm: any) {
+    this.csm = csm; const g = this.geo, pl = new THREE.PlaneGeometry(2, 2); g.index = pl.index; g.setAttribute('position', pl.attributes.position!); g.setAttribute('uv', pl.attributes.uv!); g.instanceCount = 0; ['aA', 'aB', 'aC'].forEach((n, i) => g.setAttribute(n, new THREE.InterleavedBufferAttribute(this.buf, 4, i * 4)));
+    const m = new THREE.MeshBasicNodeMaterial(); m.transparent = true; m.depthWrite = false; m.fog = false; m.side = THREE.DoubleSide; m.forceSinglePass = true; m.blending = THREE.CustomBlending; m.blendSrc = THREE.OneFactor; m.blendDst = THREE.OneMinusSrcAlphaFactor; m.blendEquation = THREE.AddEquation;
+    m.blendSrcAlpha = THREE.ZeroFactor; m.blendDstAlpha = THREE.OneMinusSrcAlphaFactor; // en el alfa de la imagen queda cuánto polvo hay delante: el escalado y el desenfoque lo leen ahí (`uEstela`)
+    // a: sitio y medio ancho; b: capa, fotograma, giro, espejo y alto; c: opacidad, cuánto se ha deshecho, edad y semilla
+    const a: V = attribute('aA', 'vec4'), b: V = attribute('aB', 'vec4'), c: V = attribute('aC', 'vec4'), q: V = uv(), MV: V = cameraViewMatrix.mul(modelWorldMatrix), vp: V = MV.mul(vec4(a.xyz, 1)), u2: V = normalize(MV.mul(vec4(0, 1, 0, 0)).xy.add(vec2(0, 1e-4))), cs = cos(b.z), sn = sin(b.z), ay: V = u2.mul(cs).add(vec2(u2.y, u2.x.negate()).mul(sn)), ax: V = vec2(ay.y, ay.x.negate()), esp: V = b.w.sign(), eje = (w: V): V => vec3(dot(w.xy, ax).mul(esp), dot(w.xy, ay), w.z);
+    m.vertexNode = Fn(() => { const o: V = q.sub(0.5).mul(2).mul(a.w); return cameraProjectionMatrix.mul(vec4(vp.xyz.add(vec3(ax.mul(o.x.mul(esp)).add(ay.mul(o.y.mul(b.w.abs()))), min(a.w.mul(0.35), vp.z.negate().mul(0.3)))), 1)); })();
+    const tob: V = vec3(clamp(a.x, -0.6, 0.6), 0.6, 2.3).sub(a.xyz), S1: V = varying(eje(cameraViewMatrix.mul(vec4(uSun, 0)).xyz)), S2: V = varying(vec4(eje(normalize(MV.mul(vec4(tob, 0)).xyz)), this.mot.div(dot(tob, tob).mul(0.9).add(1)))), vq: V = varying(q), cel: V = varying(vec3(mod(floor(b.y), 8), floor(floor(b.y).div(8)), b.x)), vc: V = varying(c), alt: V = varying(q.y.sub(0.5).mul(2).mul(a.w).add(a.y)), vz: V = varying(vp.z), lod: V = varying(log2(vp.z.negate().max(0.5).mul(230).div(a.w.mul(cameraProjectionMatrix.element(1).y).mul(screenSize.y))));
+    // cuánto sol le llega: una medida a cada lado de la tarjeta, así la sombra de un arco cruza la nube en vez de apagarla de golpe
+    const pw: V = modelWorldMatrix.mul(vec4(a.xyz.add(vec3(q.x.sub(0.5).mul(1.4).mul(a.w).mul(esp).mul(cs), a.w.mul(0.3), 0)), 1)).xyz, ps: V = this.sm.mul(vec4(pw, 1)), cz: V = ps.xyz.div(ps.w), tam: V = vec2(this.st.size()); let cerca: V = float(0); for (const [x, y] of [[-5, -2], [2, -5], [5, 2], [-2, 5]] as const) cerca = cerca.add(step(cz.z.sub(0.0006), this.st.load(ivec2(clamp(vec2(cz.x, cz.y.oneMinus()).mul(tam).add(vec2(x, y)), vec2(0), tam.sub(1)))).r)); const sol: V = varying(min(mix(float(1), cerca.div(4), this.sOn), farShadowAt(pw)));
     m.fragmentNode = Fn(() => {
-      const o: V = this.cam, dir: V = normalize(pl.sub(o)).toVar(), lejos = length(pl.sub(o)), inv = vec3(1).div(dir), a = lo.sub(o).mul(inv), b = hi.sub(o).mul(inv), e: V = min(a, b), f: V = max(a, b), t0 = max(max(e.x, e.y), max(e.z, 0.35)).toVar(), zs = perspectiveDepthToViewZ(sceneDepth.sample(screenUV).r, cameraNear, cameraFar), t1 = min(min(lejos, min(min(f.x, f.y), f.z)) /* salida de la caja: el cielo no paga pasos */, mix(float(99), lejos.mul(zs.div(positionView.z)), uDepthOn)).toVar(), acc: V = vec4(0).toVar();
-      If(t1.greaterThan(t0).and(this.k.greaterThan(0.01)), () => {
-        const L = t1.sub(t0), st = L.div(pasos), j: V = fract(interleavedGradientNoise(screenCoordinate.xy).add(this.fr)).sub(0.5).mul(0.75).add(0.5), sigma = st.mul(3.4);
-        Loop({ start: int(0), end: int(pasos), type: 'int', condition: '<' }, ({ i }: V) => {
-          const t = t0.add(st.mul(float(i).add(j))), p: V = o.add(dir.mul(t)).toVar(), dn: V = dens(p).toVar(), d: V = dn.x;
-          If(d.greaterThan(0.01).and(acc.a.lessThan(0.96)), () => {
-            const s = dens(p.add(this.sol.mul(0.6))).x, grieta = smoothstep(0.15, 0.75, dn.y), luz = mix(float(1), float(0.1), s).mul(grieta.mul(0.6).add(0.4)), cel = smoothstep(0.22, 0.5, luz).mul(0.6).add(luz.mul(0.55)), alt = clamp(p.y.div(2.4), 0, 1), tob = p.sub(vec3(clamp(p.x, -0.6, 0.6), 0.55, 2.4)), mo = this.mot.div(dot(tob, tob).mul(1.6).add(0.5));
-            const c = this.col.mul(uFogSun.mul(0.45).add(vec3(0.55)).mul(cel).mul(this.sunK).mul(0.8).add(this.amb.mul(alt.mul(0.6).add(0.4)).mul(grieta.mul(0.5).add(0.6)))).add(this.col.add(0.12).mul(this.acc).mul(mo)).add(vec3(this.asc).mul(smoothstep(0.55, 0.95, d)).mul(alt.oneMinus()).mul(0.6));
-            const al = exp(d.mul(sigma).negate()).oneMinus().mul(smoothstep(0.7, 3.2, t)); acc.addAssign(vec4(c.mul(al), al).mul(acc.a.oneMinus()));
-          });
-        });
-      });
-      return acc.mul(this.alfa);
+      const sd: V = vec2(vc.w, vc.w.mul(1.7).add(0.3)), D = (u: V, l: V): V => texture(TD!, u).level(max(l, 0)), g1: V = D(vq.mul(0.45).add(sd), lod.sub(1.2)).toVar(), g2: V = D(vq.mul(1.2).add(sd.yx), lod.add(0.2)).toVar(), gr: V = g1.z.mul(0.55).add(g2.z.mul(0.45)).toVar();
+      const u: V = cel.xy.add(clamp(vec2(vq.x, vq.y.oneMinus()).add(g1.xy.sub(0.5).mul(0.03)).add(g2.xy.sub(0.5).mul(0.016)), 0.004, 0.996)).div(8).toVar(), S = (t: THREE.Texture): V => texture(t, u).depth(int(cel.z.add(0.5))).level(0), e: V = S(TE!).toVar();
+      const zs = perspectiveDepthToViewZ(sceneDepth.sample(screenUV).r, cameraNear, cameraFar), aire = mix(float(9), vz.sub(zs), uDepthOn), o: V = clamp(e.w.add(gr.sub(0.5).mul(e.w).mul(e.w.oneMinus()).mul(1.7)), 0, 1).toVar(), al: V = smoothstep(vc.y, vc.y.add(0.6), o.add(gr.sub(0.5).mul(vc.y).mul(0.5))).mul(vc.x).mul(smoothstep(0, 0.16, aire)).mul(smoothstep(0.9, 2.6, vz.negate())).toVar();
+      If(al.lessThan(0.004), () => { Discard(); });
+      const l: V = S(TL!).toVar(), seis = (d: V): V => l.x.mul(max(d.x, 0)).add(l.y.mul(max(d.x.negate(), 0))).add(l.z.mul(max(d.y, 0))).add(l.w.mul(max(d.y.negate(), 0))).add(e.x.mul(max(d.z, 0))).add(e.y.mul(max(d.z.negate(), 0)));
+      const s: V = seis(S1), luz = smoothstep(0.08, 0.95, s).mul(0.9).add(s.mul(0.12)), pie = smoothstep(-0.1, 1.15, alt).mul(0.6).add(0.4).mul(smoothstep(0, 0.6, aire).mul(0.55).add(0.45)), alb: V = this.col.mul(gr.mul(0.5).add(0.75)), aire2 = mix(vec3(dot(this.amb, vec3(0.3, 0.55, 0.15))), this.amb, 0.5).mul(this.tin).mul(l.z.mul(0.62).add(l.x.add(l.y).mul(0.13)).add(e.x.mul(0.12)));
+      const lit: V = alb.mul(uFogSun.mul(0.45).add(vec3(0.55)).mul(luz).mul(this.sunK).mul(sol.mul(0.42)).add(aire2).add(uFogSun.mul(smoothstep(0.35, 1, e.y)).mul(0.22)) /* y el horizonte, a contraluz por los bordes finos */.mul(pie)).add(alb.add(0.08).mul(this.acc).mul(seis(S2)).mul(S2.w)).add(this.asc.mul(mix(smoothstep(0.66, 0.9, gr).mul(0.5), smoothstep(0.74, 0.92, g2.x.mul(g2.y)), this.pun)).mul(vc.z.oneMinus()));
+      return vec4(lit.mul(al), al);
     })();
-    this.mesh = new THREE.Mesh(box, m); this.mesh.frustumCulled = false; this.mesh.renderOrder = 3; this.mesh.name = 'surco'; this.mesh.visible = false;
+    this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.renderOrder = 4.5; /* tapa las cintas de luz de las alas donde las cruza */ this.mesh.name = 'surco'; this.mesh.visible = false;
   }
-  world(w: number, acento: THREE.ColorRepresentation) { const P = POLVO[w]!; this.col.value.setRGB(...P.c); this.alfa.value = P.a; this.alto.value = P.h; this.asc.value.set(...P.e); this.acc.value.set(acento); this.reset(); }
-  reset() { this.k.value = 0; this.golpe = 0; this.vx = 0; }
-  /** Aterrizaje: las paredes dan un salto. */
-  hit(k: number) { this.golpe = Math.max(this.golpe, Math.min(1, k)); }
-  /** Bordes de la pista, en metros a izquierda y derecha de la nave. */
-  edges(l: number, r: number, dt: number) { const b = this.bor.value as THREE.Vector2; b.x = THREE.MathUtils.damp(b.x, l, 10, dt); b.y = THREE.MathUtils.damp(b.y, r, 10, dt); }
+  world(w: number, acento: THREE.ColorRepresentation) { const P = (this.P = POLVO[w]!); this.col.value.setRGB(...P.c); this.asc.value.setRGB(...P.e); this.pun.value = P.p; this.tin.value.setRGB(...P.t); this.acc.value.set(acento); if (w === 2) this.acc.value.multiplyScalar(0.3); /* en verde, la arena parecía humo */ this.reset(); }
+  reset() { this.k.value = 0; this.golpe = this.cae = this.n = this.pend = 0; this.gap0 = null; for (const b of this.L) b.on = false; this.mesh.visible = false; }
+  /** Aterrizaje: la estela da un salto y sale una corona de polvo. */
+  hit(k: number) { this.golpe = Math.max(this.golpe, Math.min(1, k)); this.cae = Math.max(this.cae, Math.min(1, k)); }
+  /** Bordes de la pista, en metros a izquierda y derecha de la nave: más allá, el polvo se derrama. */
+  edges(l: number, r: number, dt: number) { const b = this.bor; b.x = THREE.MathUtils.damp(b.x, l, 10, dt); b.y = THREE.MathUtils.damp(b.y, r, 10, dt); }
+  private nace(f: number[], x: number, z: number, vx: number, vz: number, vy: number, g: number, r0: number, r1: number, T: number, op: number, a: number) {
+    let b: Bocanada | undefined; for (let i = 0; i < N && !b; i++) { const q = this.L[(this.turno + i) % N]!; if (!q.on) { b = q; this.turno = (this.turno + i + 1) % N; } } if (!b) return;
+    const l = x < 0 ? -1 : 1; b.on = true; b.a = a; b.T = T; b.x = x; b.y = 0; b.z = z + vz * 0.5 * a * T; b.vx = vx; b.vy = vy; b.vz = vz; b.g = g; b.r0 = r0; b.r1 = r1; b.rot = rr(-0.35, 0.35); b.vr = l * rr(0.6, 1.5); b.flip = Math.random() < 0.5 ? -1 : 1; b.f = f; b.op = op; b.s = Math.random();
+  }
   /** `gap` es la altura sobre el suelo (null si no hay suelo debajo). */
-  update(dt: number, p: THREE.Vector3, R: THREE.Vector3, U: THREE.Vector3, F: THREE.Vector3, v: number, vx: number, gap: number | null, turbo: boolean, live: boolean, cam: THREE.Vector3) {
+  update(dt: number, p: THREE.Vector3, R: THREE.Vector3, U: THREE.Vector3, F: THREE.Vector3, v: number, _vx: number, gap: number | null, turbo: boolean, live: boolean, _cam: THREE.Vector3) {
+    const S0 = this.csm?.lights?.[0]?.shadow; if (S0?.map && this.st.value !== S0.map.depthTexture) { this.st.value = S0.map.depthTexture; this.sm.value = S0.matrix; this.sOn.value = 1; }
     const roce = gap === null ? 0 : 1 - Math.min(1, Math.max(0, (gap - 0.5) / 2.6)), kv = Math.pow(Math.min(1, Math.max(0, (v - 26) / 74)), 1.25) + Math.max(0, v - 100) * 0.011, quiero = live ? roce * (kv + this.golpe * 0.75) : 0;
-    this.golpe *= Math.exp(-7 * dt); this.k.value = THREE.MathUtils.damp(this.k.value, quiero, quiero > this.k.value ? 13 : 8, dt); this.mesh.visible = this.k.value > 0.012; this.S.value = (this.S.value + (5 + v * 0.1) * dt) % LZ; this.fr.value = (this.fr.value + 0.618034) % 1; this.vx = THREE.MathUtils.damp(this.vx, vx, 9, dt); this.bend.value = this.vx / Math.max(30, v); this.mot.value = turbo ? 5 : 1.6;
-    this.mesh.position.copy(p).addScaledVector(U, -(gap ?? 0)); this.mesh.quaternion.setFromRotationMatrix(MB.makeBasis(R, U, ATRAS.copy(F).negate())); this.q.copy(this.mesh.quaternion).invert(); this.cam.value.copy(cam).sub(this.mesh.position).applyQuaternion(this.q); this.sol.value.copy(uSun.value as THREE.Vector3).applyQuaternion(this.q);
+    this.golpe *= Math.exp(-7 * dt); const k = (this.k.value = THREE.MathUtils.damp(this.k.value, quiero, quiero > this.k.value ? 13 : 8, dt)); this.mot.value = turbo ? 2 : 0.75;
+    // lo que se ha movido la nave, en sus ejes. El polvo viaja casi a su lado: se queda atrás a `flujo` m/s, y con esa misma parte se tuerce la estela al moverse a un lado
+    VT.subVectors(p, this.pp); this.pp.copy(p); let dl = VT.dot(R), dv = VT.dot(U), df = VT.dot(F); if (VT.lengthSq() > 200) { dl = dv = df = 0; for (const b of this.L) b.on = false; this.gap0 = null; }
+    const flujo = 5 + v * 0.1, parte = Math.min(1, flujo / Math.max(30, v)), e = flujo / 13; uEstela.value = parte;
+    if (gap === null) this.suelo -= dv; else { const s = -gap; this.suelo = Math.abs(s - this.suelo) > 0.5 && this.n > 0 ? THREE.MathUtils.damp(this.suelo, s, 12, dt) : s; if (this.gap0 !== null && df > 0.05) { const q = (dv - gap + this.gap0) / df; if (Math.abs(q) < 0.6) this.pend = THREE.MathUtils.damp(this.pend, q, 10, dt); } } this.gap0 = gap;
+    const P = this.P, T = 7.2 / flujo;
+    if (k > 0.05 && gap !== null) {
+      const m = 0.5 + 0.55 * Math.min(1.4, k), op = Math.min(1, k * 2.2); this.cola += dt * 26 * e; while (this.cola >= 1) {
+        this.cola -= 1; const a = this.cola / (26 * e) / T; this.mano++; for (const l of [-1, 1]) {
+          this.nace(P.cuerpo[Math.random() < 0.65 ? 0 : 1]!, l * rr(1.25, 1.6), rr(-0.35, 0.15), l * rr(3.2, 4.4) * e, flujo * rr(0.94, 1.06), 0, 0, 0.45 * m, rr(1.15, 1.5) * m, T * rr(0.92, 1.06), op * P.a, a);
+          if ((this.mano + (l > 0 ? 1 : 0)) % 2) this.nace(P.cresta[Math.random() < 0.6 ? 0 : 1]!, l * rr(1.4, 1.8), rr(-0.2, 0.3), l * rr(4.4, 6) * e, flujo * rr(0.92, 1.1), rr(2.6, 3.8) * (0.75 + 0.35 * k) * e * P.h, 11 * e * e, 0.3 * m, rr(0.75, 1.05) * m, T * rr(0.85, 1), op * P.a * 0.85, a);
+        }
+      }
+    }
+    if (this.cae > 0.12 && gap !== null) { const q = this.cae, n = 5 + Math.round(5 * q); for (let i = 0; i < n; i++) { const w = -0.35 + (i / (n - 1)) * 0.7, l = i % 2 ? 1 : -1, an = w * Math.PI; this.nace(P.cresta[i % 2]!, l * rr(1, 1.5), rr(0, 0.8), l * Math.cos(an) * rr(7, 10) * q, flujo * 0.8 + Math.sin(an) * 5, rr(2, 4) * q * P.h, 12, 0.4, rr(0.9, 1.4) * (0.6 + 0.4 * q), rr(0.45, 0.62), P.a, 0); } } this.cae = 0;
+    const O = this.O; O.length = 0; const cl = Math.exp(-1.8 * e * dt); for (const b of this.L) { if (!b.on) continue; b.a += dt / b.T; if (b.a >= 1) { b.on = false; continue; } b.z += b.vz * (0.5 + b.a) * dt; b.x += b.vx * dt - dl * parte; b.vx *= cl; b.y += b.vy * dt; b.vy -= b.g * dt; if (b.y < 0) { b.y = 0; b.vy = 0; } b.rot += b.vr * dt; let i = O.length; while (i > 0 && O[i - 1]!.z > b.z) { O[i] = O[i - 1]!; i--; } O[i] = b; } // de lejos a cerca de la cámara
+    this.n = O.length; const d = this.d; for (let i = 0, o = 0; i < O.length; i++, o += PASO) {
+      const b = O[i]!, a = b.a, r = b.r0 + (b.r1 - b.r0) * Math.pow(a, 0.7), fuera = Math.max(0, Math.abs(b.x) - (b.x < 0 ? this.bor.x : this.bor.y));
+      d[o] = b.x; d[o + 1] = b.y + r * 0.42 - this.pend * b.z - fuera * 0.9; d[o + 2] = b.z; d[o + 3] = r; d[o + 4] = b.f[0]!; d[o + 5] = b.f[1]! + (b.f[2]! - b.f[1]!) * a; d[o + 6] = b.rot; d[o + 7] = b.flip * b.f[3]!;
+      d[o + 8] = b.op * Math.min(1, a * 14) * Math.min(1, (1 - a) * 2.4) * Math.max(0, 1 - fuera * 0.35); d[o + 9] = Math.max(0, a - 0.35) * 0.9; d[o + 10] = a; d[o + 11] = b.s;
+    }
+    this.geo.instanceCount = O.length; this.mesh.visible = O.length > 0; this.buf.needsUpdate = true; this.mesh.position.copy(p).addScaledVector(U, this.suelo); this.mesh.quaternion.setFromRotationMatrix(MB.makeBasis(R, U, ATRAS.copy(F).negate()));
   }
-  dispose() { this.mesh.geometry.dispose(); (this.mesh.material as THREE.Material).dispose(); this.mesh.removeFromParent(); }
+  private cola = 0; private mano = 0;
+  dispose() { this.geo.dispose(); (this.mesh.material as THREE.Material).dispose(); this.mesh.removeFromParent(); }
 }
-const MB = new THREE.Matrix4(), ATRAS = new THREE.Vector3();
+const MB = new THREE.Matrix4(), ATRAS = new THREE.Vector3(), VT = new THREE.Vector3();

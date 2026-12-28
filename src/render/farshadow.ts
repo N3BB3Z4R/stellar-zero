@@ -17,6 +17,8 @@ export const farShadow = (): V => Fn(() => {
   const e = smoothstep(0, 24, q.x).mul(smoothstep(W, W - 24, q.x)).mul(smoothstep(0, 24, q.y)).mul(smoothstep(H, H - 24, q.y)).mul(uOn);
   return acc.div(5).oneMinus().mul(e).oneMinus();
 })();
+/** Lo mismo en un punto del mundo y sin grano, para calcularlo por vértice. */
+export const farShadowAt = (w: V): V => { const p = vec4(w, 1), q = vec2(dot(p, uX), dot(p, uY)), z = dot(p, uZ).add(float(4).add(uTexel.mul(2))); let a: V = float(0); for (const [x, y] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) a = a.add(step(textureLoad(rt.texture, ivec2(clamp(q.add(vec2(x, y)), vec2(0), vec2(W - 1, H - 1)))).r, z)); return a.div(4).oneMinus().mul(uOn).oneMinus(); };
 
 const mat = new THREE.MeshBasicNodeMaterial(); mat.fog = false; mat.blending = THREE.NoBlending; mat.side = THREE.DoubleSide; mat.colorNode = vec4(dot(vec4(positionWorld, 1), uZ), 0, 0, 1);
 /** Marca lo que proyecta sombra lejana. */

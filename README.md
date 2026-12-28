@@ -84,6 +84,7 @@ Three tracks each. Gravity and weather change from world to world, and every tra
 - **No hitches by design.** Every shader a level can need is compiled before the green light. A tool counts the ones that arrive late, and the count has to be zero.
 - **Real fire.** The explosions are fluid simulations made in Blender, baked with their lighting and temperature, and relit in the game.
 - **The same race every time.** The simulation runs at a fixed 120 steps per second and never depends on the frame rate. Enemies only read it: they cannot cost you time.
+- **A cockpit of glass and wire.** Nixie digits for speed, one vacuum tube for every eighth of fuel, a magic-eye tube that closes on the perfect moment to bounce, an oscilloscope on the engine and a cathode-ray rear view. Sunlight and explosions reach the metal from the side they come from, and hard hits crack the glass.
 - **A robot plays every level.** The test pilot finds a route through all 21 tracks and flies them with human-sized errors of up to 60 ms, so every jump is one a person can make.
 - **Modelled in code.** The ship, the raiders and the scenery come out of Blender scripts kept in this repository.
 - **An engine you can hear working.** The exhaust note is synthesised live from combustion pulses, in WebAssembly, as you open the throttle. Music and explosions are generated too: there is not one recorded sound.

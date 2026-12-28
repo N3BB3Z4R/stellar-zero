@@ -202,8 +202,14 @@
 .ec-hud.ensayo { opacity: .004; pointer-events: none; }
 .ec-hud.turbo .rush { opacity: .75; animation: ec-rush 160ms steps(3) infinite; }
 @keyframes ec-rush { to { transform: scale(1.06); } }
-.cabina { position: absolute; left: -12px; right: -12px; bottom: -14px; height: clamp(120px, 23vh, 34vw); transform-origin: 50% 100%; will-change: transform; filter: drop-shadow(0 -6px 18px rgb(0 0 0 / .45)); }
+.cabina { position: absolute; left: -30px; right: -30px; bottom: -14px; height: clamp(120px, 23vh, 34vw); transform-origin: 50% 100%; will-change: transform; }
 .cabina canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* luces, rajas y chispas: ya pintadas, en carrera solo cambian de opacidad; en el ensayo de `intro` (.previa) se muestran un instante para que no den un tirón la primera vez */
+.cabina :is(.izq, .der, .fizq, .fder, .raja, .chispas) { opacity: 0; will-change: opacity; }
+.cabina .aguja { will-change: transform; }
+.cabina .brillo { will-change: opacity; }
+.cabina .osc { border-radius: 14%; }
+.ec-hud.previa .cabina :is(.fizq, .fder, .raja, .chispas) { opacity: .004 !important; }
 .ec-hud .fps { position: absolute; top: 1.4em; left: 2em; font: 400 .95em var(--cond); font-variant-numeric: tabular-nums; color: var(--dim); }
 
 .ec-intro { position: absolute; left: 3em; bottom: calc(23vh + 1.5em); max-width: min(32em, 80%); opacity: 0; text-shadow: 0 1px 4px rgb(0 0 0 / .8); }

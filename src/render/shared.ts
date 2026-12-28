@@ -22,6 +22,8 @@ export const shared = (v: any): any => uniform(v).setGroup(renderGroup), sharedA
 export function coalesce(backend: any) {
   // un sombreador compilado no se tira: al cambiar de nivel, three soltaba los de la nave y las partículas y los volvía a pedir iguales
   const p = backend.renderer._pipelines; p._releasePipeline = p._releaseProgram = () => {};
+  // lo que suma luz (focos, chispas, halos) no toca el alfa de la imagen: ahí va apuntado dónde hay polvo de la estela (`uEstela` en pipeline.ts)
+  const pu = backend.pipelineUtils, mezcla = pu._getBlending; pu._getBlending = function (m: any) { const r = mezcla.call(this, m); if (m.blending === THREE.AdditiveBlending && r?.alpha) r.alpha = { srcFactor: 'zero', dstFactor: 'one', operation: 'add' }; return r; };
   const u = backend.bindingUtils, was = u.updateBinding; u.updateBinding = function (b: any) { const r = b.updateRanges; if (r.length > 1) { let a = Infinity, z = 0; for (const q of r) { a = Math.min(a, q.start); z = Math.max(z, q.start + q.count); } r.length = 0; r.push({ start: a, count: z - a }); }
     // las tablas (tacto, fogonazos, quemaduras, cascadas) se mandaban enteras por cada material y cada fotograma aunque no cambiaran: unas 70 escrituras
     else if (!r.length && b.isUniformBuffer && !b.isUniformsGroup) { const d = backend.get(b), a = b.buffer; let v = d.visto; if (v && d.vistoEn === d.buffer && v.length === a.length) { let i = 0; while (i < a.length && a[i] === v[i]) i++; if (i === a.length) return; } if (!v || v.length !== a.length) d.visto = a.slice(); else v.set(a); d.vistoEn = d.buffer; }

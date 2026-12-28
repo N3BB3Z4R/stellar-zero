@@ -1,7 +1,7 @@
 /** Interfaz DOM de Stellar Zero: menús, resultados y HUD mínimo. */
 import './ui.css';
 import { ATAJO, COSECHADORA, LOCK, medal, NAVE_LADO, wordmark } from './art.ts';
-import { Cuenta, falta } from './cuenta.ts';
+import { Cuenta, falta, merecida } from './cuenta.ts';
 import { diagonalDiagram, escapeDiagram, fuelDiagram, heightDiagram, reboundDiagram, shortcutDiagram } from './howto.ts';
 import type { Diagram } from './howto.ts';
 import { T } from '../sim/tuning.ts';
@@ -14,12 +14,15 @@ export interface UiCallbacks { photo(): void; play(levelIndex: number): void; re
 /** `sections` (opcional): metros donde empieza cada tramo, para las marcas de la línea de progreso. */
 export interface LevelInfo { index: number; world: number; id: string; name: string; hint: string; length: number; sections?: number[]; /** Tiempos de oro, plata y bronce. */ medals?: [number, number, number]; /** Cuántos atajos tiene. */ atajos?: number }
 /** `ghostDelta`: segundos respecto al fantasma; positivo = vas por detrás. */
-export interface HudState { speed: number; thr: number; fuel: number; shield: number; progress: number; chain: number; q: number; time: number; fps: number; turbo: boolean; ghostDelta?: number; g: number; vx: number; vy: number; air: boolean; dt: number }
+export interface HudState { speed: number; thr: number; fuel: number; shield: number; progress: number; chain: number; q: number; time: number; fps: number; turbo: boolean; ghostDelta?: number; g: number; vx: number; vy: number; air: boolean; dt: number; /** Luz del panel, de `luzCabina`. */ luz?: readonly number[] }
 
 import { Cockpit } from './cabina.ts';
+import type { WorldLook } from '../render/worlds.ts';
 import { bandaHuida } from '../run/pantallas.ts';
 
-const SIGNALS = ['#ff7a59', '#8fe3ff', '#b9d94a', '#e7b562', '#ff5630', '#ff4f9a', '#a7f0d2'];
+import { PanelMini } from './panelMini.ts';
+import type { Panel } from './panelMini.ts';
+import { SIGNALS } from './senales.ts';
 const ACTIONS: (keyof Settings['keys'])[] = ['left', 'right', 'up', 'down', 'jump', 'turbo', 'warp', 'restart', 'pause'];
 export const keyName = (c: string) => L.keys[c] ?? c.replace(/^Key|^Digit/, '').replace(/^Numpad/, 'Num ');
 
@@ -79,7 +82,7 @@ export class Ui {
   private diagramT0 = 0;
   private lastPreview = -1;
   private reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  private hud!: { root: HTMLElement; fps: HTMLElement; vignette: HTMLElement; ruta: HTMLElement; hecho: HTMLElement; puntos: HTMLElement; yo: HTMLElement; lejos: HTMLElement; prisa: HTMLElement; control: HTMLElement; caidos: HTMLElement; jefe: HTMLElement; cab: Cockpit };
+  private hud!: { root: HTMLElement; fps: HTMLElement; vignette: HTMLElement; ruta: HTMLElement; hecho: HTMLElement; puntos: HTMLElement; yo: HTMLElement; lejos: HTMLElement; prisa: HTMLElement; control: HTMLElement; caidos: HTMLElement; jefe: HTMLElement; cab: Panel };
   private hudCache: Record<string, string> = {};
   private toasts!: HTMLDivElement;
   private introEl!: HTMLDivElement;
@@ -149,6 +152,7 @@ export class Ui {
       for (let k = 0; k < 3; k++) {
         const i = w * 3 + k, lv = this.levels[i], open = !!lv && i < this.store.unlocked;
         const rec = lv ? this.store.best[lv.id] : undefined;
+        if (rec && !rec.assisted && lv!.medals) { const m = merecida(rec.time, lv!.medals, rec.medal); if (m > rec.medal) { rec.medal = m; this.sucio = true; } } // una marca de antes que ya baja del corte de ahora se lleva su medalla; ninguna baja
         got += rec?.medal ?? 0;
         const b = document.createElement('button');
         b.className = 'ec-lv' + (open ? '' : ' locked');
@@ -256,6 +260,7 @@ export class Ui {
       slider(...T_.scale, () => st.scale, v => { st.scale = v; }, 0.5, 1, 0.05);
       choice(...T_.gen, [T_.no, T_.yes, T_.auto], () => st.gen, i => { st.gen = i as Settings['gen']; });
       flag(...T_.showFps, 'showFps');
+      choice(...T_.panel, T_.paneles, () => st.panel, i => { st.panel = i as Settings['panel']; });
     } else if (tab === 1) {
       slider(...T_.motionBlur, () => st.motionBlur, v => { st.motionBlur = v; }, 0, 1, 0.1);
       slider(...T_.shake, () => st.shake, v => { st.shake = v; }, 0, 1, 0.1);
@@ -395,7 +400,7 @@ export class Ui {
 
   setHud(h: HudState): void {
     const u = this.hud, p = Math.min(1, Math.max(0, h.progress)), gd = h.ghostDelta, len = this.current?.length ?? 0;
-    u.cab.set({ ...h, tank: T.tank, progress: p, delta: gd, ghost: gd === undefined || !len ? undefined : Math.min(1, Math.max(0, p + gd * h.speed / len)) }, h.dt);
+    u.cab.set({ ...h, temblor: this.store.settings.shake, tank: T.tank, progress: p, delta: gd, ghost: gd === undefined || !len ? undefined : Math.min(1, Math.max(0, p + gd * h.speed / len)) }, h.dt);
     u.yo.style.transform = `translateX(${(p * 100).toFixed(2)}cqw)`; u.hecho.style.transform = `scaleX(${p.toFixed(4)})`;
     { const i = u.cab.marks.findIndex((m, k) => k >= u.cab.got && m > p); this.put('lejos', i < 0 ? L.hud.toEnd(Math.round((1 - p) * len / 10) * 10) : L.hud.toGate(i + 1, Math.round((u.cab.marks[i]! - p) * len / 10) * 10), v => { u.lejos.textContent = v; }); }
     { const s = p * len, q = this.sprints.find((z) => s > z.s0 - 130 && s < z.e), ok = !!q && h.speed >= q.v - 4; this.put('prisa', !q ? '' : ok ? 'si' + (s > q.e - q.v * 0.42) : 'no' + q.v, (v) => { const e = u.prisa; e.className = 'prisa' + (v ? (ok ? ' si' : ' no') : ''); if (q) e.textContent = ok ? (s > q.e - q.v * 0.42 ? L.hud.fastOk : `${Math.round(q.v * 6)} KM/H ✓`) : (q.v > 105 ? L.hud.needTurbo : L.hud.faster)(Math.round(q.v * 6)); }); }
@@ -421,6 +426,8 @@ export class Ui {
   private foto: HTMLElement | null = null;
   /** Rótulo del modo foto; el resto de la interfaz desaparece. */
   photo(on: boolean): void { this.foto?.remove(); this.foto = null; if (!on) return; this.hideAll(); this.foto = div('ec-foto', L.photo.map(([k, t]) => `<span><kbd>${k}</kbd>${t}</span>`).join(''), this.el); }
+  /** Al cargar un nivel: tiñe el panel con su cielo, su sol y el color de sus explosiones. */ cabina(look: WorldLook, w: number, fuego: readonly number[]): void { this.luzMundo = [look, SIGNALS[w] ?? SIGNALS[0]!, fuego]; this.hud.cab.mundo?.(...this.luzMundo); }
+  private luzMundo?: [WorldLook, string, readonly number[]];
   mirror() { return this.hud.root.hidden || this.screen ? null : this.hud.cab.mirror; }
   /** Raíz del marcador, para lo que añade La Huida. */ get marco(): HTMLElement { return this.hud.root; }
   /** Lo que el ensayo de `intro` debe pintar también. */ ensayo = '';
@@ -617,7 +624,9 @@ export class Ui {
 
   private continueIndex(): number { return Math.max(0, Math.min(this.store.unlocked, this.levels.length) - 1); }
   private setWorld(w: number): void { this.el.style.setProperty('--sig', SIGNALS[w] ?? SIGNALS[0]); this.hud?.cab.theme(SIGNALS[w] ?? SIGNALS[0]!); }
-  private applyFlags(): void { this.el.classList.toggle('cb', this.store.settings.colorblind); }
+  private applyFlags(): void { this.el.classList.toggle('cb', this.store.settings.colorblind); this.panel(); }
+  /** Panel completo o compacto, según el ajuste: el que entra hereda lo que sabía el otro. */
+  private panel(): void { const u = this.hud, M = this.store.settings.panel ? PanelMini : Cockpit, a = u.cab; if (a instanceof M) return; const n: Panel = new M(u.root); n.marks = a.marks; n.got = a.got; n.death = a.death; a.el.replaceWith(n.el); u.cab = n; n.theme(this.el.style.getPropertyValue('--sig') || SIGNALS[0]!); if (this.luzMundo) n.mundo?.(...this.luzMundo); }
   private commit(): void {
     const changed = this.store.settings.lang !== getLang();
     if (changed) { setLang(this.store.settings.lang); this.relabel(); }

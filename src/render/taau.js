@@ -14,7 +14,7 @@ let _rendererState;
 /**
  * Copia retocada de TAAUNode de three.js (licencia MIT). Cambios: núcleo algo más ancho (sin rejilla de píxeles sin muestra),
  * historia leída con Catmull-Rom (no emborrona al moverse), sin «fijar» detalle viejo (dejaba motas), refresco rápido cuando cambia la luz
- * y máscara de la nave, que se mueve sola en pantalla.
+ * y máscara de la nave, que se mueve sola en pantalla. El polvo de la estela, que viaja con ella, llega marcado en el alfa de la imagen (1 = nada).
  */
 class TAAUNode extends Node {
 
@@ -32,7 +32,7 @@ class TAAUNode extends Node {
 	 * @param {TextureNode} velocityNode - A node that represents the scene's velocity.
 	 * @param {Camera} camera - The camera the scene is rendered with.
 	 */
-	constructor( beautyNode, depthNode, velocityNode, camera, maskNode ) {
+	constructor( beautyNode, depthNode, velocityNode, camera, maskNode, dustDrag ) {
 
 		super( 'vec4' );
 
@@ -43,7 +43,7 @@ class TAAUNode extends Node {
 		 * @readonly
 		 * @default true
 		 */
-		this.isTAAUNode = true; this.maskNode = maskNode;
+		this.isTAAUNode = true; this.maskNode = maskNode; this.dustDrag = dustDrag;
 
 		/**
 		 * The `updateBeforeType` is set to `NodeUpdateType.FRAME` since the node renders
@@ -462,7 +462,9 @@ class TAAUNode extends Node {
 
 			// reproject using the velocity sampled at the dilated depth tap
 
-			const historyUV = this._reprojection.getHistoryUV( uvNode, closestPositionTexel ).toConst();
+			const lee = ( tap ) => safeHalfFloat( this.beautyNode.load( tap.clamp( ivec2( 0 ), ivec2( inputSize ).sub( 1 ) ) ) );
+			const centro = lee( closestTap ).toConst(), polvo = centro.a.oneMinus().clamp( 0, 1 ).toConst(), esPolvo = polvo.greaterThan( 0.25 ).toConst();
+			const historyUV = uvNode.sub( uvNode.sub( this._reprojection.getHistoryUV( uvNode, closestPositionTexel ) ).mul( esPolvo.select( this.dustDrag, 1 ) ) ).toConst();
 			const previousDepth = this._reprojection.getPreviousDepth( historyUV, this._cameraNearFar );
 
 			// history validity
@@ -473,7 +475,7 @@ class TAAUNode extends Node {
 			const isShip = shipNow.greaterThan( 0.5 );
 			const uncovered = shipNow.lessThan( 0.5 ).and( shipOld.greaterThan( 0.5 ) );
 			const isDisocclusion = isShip.not().and( closestDepth.sub( previousDepth ).greaterThan( this.depthThreshold ) );
-			const hasValidHistory = isValidUV.and( uncovered.not() ).and( isEdge.or( isDisocclusion.not() ) );
+			const hasValidHistory = isValidUV.and( uncovered.not() ).and( isEdge.or( isDisocclusion.not() ).or( esPolvo ) );
 
 			// 9-tap Lanczos2 reconstruction and moment accumulation.
 
@@ -507,7 +509,7 @@ class TAAUNode extends Node {
 
 				// Use safeHalfFloat() to prevent NaN, negative and infinite values from propagating.
 				// The tap keeps its position for the weight, the read is clamped to the image.
-				const c = safeHalfFloat( this.beautyNode.load( tap.clamp( ivec2( 0 ), ivec2( inputSize ).sub( 1 ) ) ) );
+				const c = x === 0 && y === 0 ? centro : lee( tap );
 
 				if ( x === 0 && y === 0 ) {
 
@@ -551,9 +553,9 @@ class TAAUNode extends Node {
 			const hs = vec2( historyNode.size() ), sp = historyUV.mul( hs ), t1 = sp.sub( 0.5 ).floor().add( 0.5 ), f = sp.sub( t1 ).toConst();
 			const w0 = f.mul( f.mul( f.mul( - 0.5 ).add( 1 ) ).sub( 0.5 ) ), w1 = f.mul( f ).mul( f.mul( 1.5 ).sub( 2.5 ) ).add( 1 ), w2 = f.mul( f.mul( f.mul( - 1.5 ).add( 2 ) ).add( 0.5 ) ), w3 = f.mul( f ).mul( f.mul( 0.5 ).sub( 0.5 ) );
 			const w12 = w1.add( w2 ).toConst(), p12 = t1.add( w2.div( w12 ) ).div( hs ).toConst(), p0 = t1.sub( 1 ).div( hs ).toConst(), p3 = t1.add( 2 ).div( hs ).toConst();
-			const tk = ( x, y, w ) => vec4( safeHalfFloat( historyNode.sample( vec2( x, y ) ) ).rgb, 1 ).mul( w );
-			const cr = tk( p12.x, p12.y, w12.x.mul( w12.y ) ).add( tk( p0.x, p12.y, w0.x.mul( w12.y ) ) ).add( tk( p3.x, p12.y, w3.x.mul( w12.y ) ) ).add( tk( p12.x, p0.y, w12.x.mul( w0.y ) ) ).add( tk( p12.x, p3.y, w12.x.mul( w3.y ) ) ).toConst();
-			const historyColor = vec4( cr.rgb.div( cr.a ).max( 0 ), 1 );
+			const tk = ( x, y, w ) => vec4( safeHalfFloat( historyNode.sample( vec2( x, y ) ) ).rgb, 1 ).mul( w ), medio = safeHalfFloat( historyNode.sample( p12 ) ).toConst();
+			const cr = vec4( medio.rgb, 1 ).mul( w12.x.mul( w12.y ) ).add( tk( p0.x, p12.y, w0.x.mul( w12.y ) ) ).add( tk( p3.x, p12.y, w3.x.mul( w12.y ) ) ).add( tk( p12.x, p0.y, w12.x.mul( w0.y ) ) ).add( tk( p12.x, p3.y, w12.x.mul( w3.y ) ) ).toConst();
+			const historyColor = vec4( cr.rgb.div( cr.a ).max( 0 ), medio.a );
 			const clippedHistoryColor = clipAABB( mean.clamp( minColor, maxColor ), historyColor, minColor, maxColor );
 
 			// si la historia se ha salido mucho de lo que se ve ahora (fogonazo, sombra), manda más lo nuevo
@@ -564,7 +566,7 @@ class TAAUNode extends Node {
 			const sampleWeight = hasCoverage.select( sumWeight.mul( kernelScale.x.mul( kernelScale.y ) ), 0 );
 
 			const currentWeight = sampleWeight.min( 1.5 ).mul( mix( this.currentFrameWeight, 0.45, change ) ).toVar();
-			currentWeight.assign( hasValidHistory.select( currentWeight.add( motionFactor ).saturate(), 1 ) );
+			currentWeight.assign( hasValidHistory.select( currentWeight.add( motionFactor ).saturate(), 1 ).max( polvo.mul( 0.35 ) ) ); // el polvo se renueva deprisa: es blando y no necesita tanta historia
 
 			return flickerReduction( currentColor, clippedHistoryColor, currentWeight );
 
@@ -619,4 +621,4 @@ const _haltonOffsets = /*@__PURE__*/ haltonSequence( 2, 3, 32 );
  * @param {Camera} camera - The camera the scene is rendered with.
  * @returns {TAAUNode}
  */
-export const taau = ( beautyNode, depthNode, velocityNode, camera, maskNode ) => new TAAUNode( convertToTexture( beautyNode ), depthNode, velocityNode, camera, maskNode );
+export const taau = ( beautyNode, depthNode, velocityNode, camera, maskNode, dustDrag ) => new TAAUNode( convertToTexture( beautyNode ), depthNode, velocityNode, camera, maskNode, dustDrag );

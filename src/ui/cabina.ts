@@ -1,121 +1,151 @@
-// Salpicadero retro: un lienzo fijo con la chapa y otro encima con lo que se mueve. Medidas en unidades de 1/200 del alto.
+// Panel de mando: chapa y cristales quietos, dos luces por lado que solo cambian de opacidad, y cada instrumento en su propio lienzo pequeño. Medidas en unidades de 1/200 del alto.
 import { L } from './i18n.ts';
+import type { WorldLook } from '../render/worlds.ts';
+import { copia, escribe, filamentos, floja, fosforo, type Lamina, lamina, nixies, ojo, osciloscopio, pantalla, plasma, puntos } from './valvulas.ts';
+import { type C2, type Capa, CAPAS, CEJA, encaja, esquina, lisa, monitor, TAU, VENT } from './chapa.ts';
 
-export interface CabinState { speed: number; thr: number; fuel: number; tank: number; shield: number; progress: number; ghost?: number; chain: number; q: number; time: number; delta?: number; turbo: boolean; g: number; vx: number; vy: number; air: boolean }
-type C2 = CanvasRenderingContext2D;
-/** Monitor: borde izquierdo, borde superior y alto, en unidades de la cabina. */
-const MON = [584, 24, 156] as const;
-const BONE = '#ece6d8', RED = '#ff3b24', TAU = Math.PI * 2, A0 = Math.PI * 0.8, SW = Math.PI * 1.4, VMAX = 140;
-//      a b c d e f g
-const SEG: Record<string, number> = { '0': 0b1111110, '1': 0b0110000, '2': 0b1101101, '3': 0b1111001, '4': 0b0110011, '5': 0b1011011, '6': 0b1011111, '7': 0b1110000, '8': 0b1111111, '9': 0b1111011, '-': 1, ' ': 0 };
+/** `luz`: sol por la izquierda y por la derecha, y fogonazos por la izquierda y por la derecha, de 0 a 1. `temblor`: ajuste de quien juega. */
+export interface CabinState { speed: number; thr: number; fuel: number; tank: number; shield: number; progress: number; ghost?: number; chain: number; q: number; time: number; delta?: number; turbo: boolean; g: number; vx: number; vy: number; air: boolean; luz?: readonly number[]; temblor?: number }
+type Color = [number, number, number];
+const BONE = '#ece6d8', RED = '#ff3b24', A0 = Math.PI * 0.8, SW = Math.PI * 1.4, VMAX = 140;
+const rgb = (h: number): Color => [(h >> 16) & 255, (h >> 8) & 255, h & 255], mez = (a: Color, b: Color, k: number): Color => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+/** El mismo matiz, con el canal más alto en `l` (0 a 1). */
+const lleva = (c: Color, l: number, sat = 0.8) => { const g = (c[0] + c[1] + c[2]) / 3, v = c.map((x) => g + (x - g) * sat), m = Math.max(...v, 1), f = (x: number) => Math.round((x / m) * 255 * l); return `rgb(${f(v[0]!)},${f(v[1]!)},${f(v[2]!)})`; };
+/** Columnas de la matriz de progreso y centro vertical de una ventana. */
+const NP = 117, deY = (v: readonly number[]) => v[1]! + v[3]! / 2;
+/** Lienzo de cada instrumento: algo más que su ventana. */
+const SITIO = { ruta: [-242, 183, 484, 19], esfera: [-80, 46, 160, 160], carga: [-354, 76, 194, 108], rebote: [160, 76, 194, 108], escudo: [-554, 90, 180, 44], grav: [-554, 146, 180, 38], tiempo: [374, 90, 180, 44], rival: [374, 146, 180, 38] } as const;
+type Sitio = keyof typeof SITIO; const SITIOS = Object.keys(SITIO) as Sitio[];
+/** Rajas: instrumento, centro del golpe, semilla y cristal que ocupan (x0, x1, y0, y1). La primera, donde menos falta hace leer. */
+const RAJA = [['rebote', 262, 118, 1, 162, 352, 78, 182], ['carga', -316, 134, 7, -352, -162, 78, 182], ['esfera', 24, 74, 13, -72, 72, 54, 182]] as const;
+/** Juntas por las que saltan chispas. */
+const JUNTAS = [[-364, 78], [364, 78], [-562, 94], [562, 94], [-152, 76], [152, 76]] as const, NB = 28;
 
 export class Cockpit {
   /** Marcas de sección y punto de la última caída, de 0 a 1. */
   marks: number[] = []; got = 0; death?: number;
-  el = document.createElement('div'); private base = document.createElement('canvas'); private live = document.createElement('canvas'); private b: C2; private c: C2;
-  private W = 0; private H = 0; private u = 1; private sig = '#ff7a59'; private last = ''; private sx = 0; private sy = 0; private vy0 = 0; private pop = 0; private chain = 0; private t = 0; private ndl = 0; private sh0 = 3;
-  constructor(parent: Element) {
-    this.el.className = 'cabina'; this.el.append(this.base, this.live); parent.appendChild(this.el); this.b = this.base.getContext('2d')!; this.c = this.live.getContext('2d')!;
-    new ResizeObserver(() => this.resize()).observe(this.el);
-  }
+  el = document.createElement('div');
   /** Hueco del monitor trasero, en píxeles de la ventana. Lo pinta la gráfica por debajo; aquí solo va el marco. */
-  mirror: { x: number; y: number; w: number; h: number } | null = null;
-  theme(sig: string) { this.sig = sig; this.resize(); }
-  relabel() { this.resize(); }
+  mirror: { x: number; y: number; w: number; h: number; /** Golpe reciente: la imagen pierde el sincronismo. */ mal?: number } | null = null;
+  private mx = 0; private my = 0; private mr = 0; private W = 0; private H = 0; private u = 1; private r = 1; private sig = '#ff7a59'; private look?: WorldLook; private fuego: readonly number[] = [9, 4, 1.4];
+  /** Capas grandes: chapa, sol por cada lado, fuego por cada lado y cristales. En carrera solo se les toca la opacidad. */
+  private capa = {} as Record<'base' | 'izq' | 'der' | 'fizq' | 'fder' | 'brillo' | 'cristal', HTMLCanvasElement>; private osc = document.createElement('canvas'); private onda?: ReturnType<typeof osciloscopio>; private to = 0; private par = false; private nieve = 0; private lam = {} as { nv: Lamina; nc: Lamina; fil: Lamina; pla: Lamina; fos: Lamina; vfd: Lamina; lcd: Lamina; hueso: Lamina; rojo: Lamina; tur: Lamina; puntos: Lamina[] };
+  private pz = {} as Record<Sitio, { k: HTMLCanvasElement; c: C2; key: string }>; private aguja = document.createElement('canvas'); private rajas: HTMLCanvasElement[] = []; private chis = document.createElement('canvas'); private ov = new Map<HTMLElement, number>();
+  private fich?: Record<Capa, HTMLImageElement>; private nk = ''; private sucia = true; private tm = 0;
+  private sx = 0; private sy = 0; private ax = 0; private ay = 0; private vy0 = 0; private pop = 0; private chain = 0; private t = 0; private ndl = 0; private nv = 0; private sh0 = 3; private rota = -9; private f0 = 0; private blink = false;
+  private brasas = Array.from({ length: NB }, () => [0, 0, 0, 0, 0, 1]); private vivas = 0;
+  constructor(parent: Element) {
+    this.el.className = 'cabina'; const pon = (c: string) => { const k = c === 'aguja' ? this.aguja : c === 'osc' ? this.osc : c === 'chispas' ? this.chis : document.createElement('canvas'); k.className = c; this.el.append(k); return k; };
+    for (const n of ['base', 'izq', 'der', 'fizq', 'fder', 'brillo'] as const) this.capa[n] = pon(n); pon('osc').getContext('2d', { willReadFrequently: true }); for (const n of SITIOS) { const k = pon('pieza'); this.pz[n] = { k, c: k.getContext('2d')!, key: '' }; }
+    pon('aguja'); for (const _ of RAJA) this.rajas.push(pon('raja')); this.capa.cristal = pon('cristal'); pon('chispas'); parent.appendChild(this.el);
+    new ResizeObserver(() => { clearTimeout(this.tm); if (!this.el.clientWidth) return; if (this.nk && this.nk !== this.mide().join()) this.tm = window.setTimeout(() => this.resize(), 120); else this.resize(); }).observe(this.el); void this.trae();
+  }
+  /** Color de señal del mundo. En los menús solo se apunta: se pinta al cargar el nivel. */
+  theme(sig: string) { if (sig === this.sig) return; this.sig = sig; this.sucia = true; }
+  /** Luz del nivel: tiñe las capas una sola vez, con la pantalla de carga delante. */
+  mundo(look: WorldLook, sig: string, fuego: readonly number[]) { this.look = look; this.sig = sig; this.fuego = fuego; this.sucia = true; this.resize(); }
+  relabel() { this.sucia = true; if (this.el.clientWidth) this.resize(); }
+  /** Las capas de la carcasa, ya descomprimidas. Si alguna falla, queda la plancha lisa. */
+  private async trae() { try { this.fich = Object.fromEntries(await Promise.all(CAPAS.map(async (n) => { const i = new Image(); i.src = `${import.meta.env.BASE_URL}ui/panel_${n}.webp`; await i.decode(); return [n, i]; }))) as Record<Capa, HTMLImageElement>; this.sucia = true; if (this.el.clientWidth || this.look) this.resize(); } catch { /* sin carcasa */ } }
+  /** Tamaño en píxeles, también con la cabina oculta (la misma cuenta que `ui.css`). */
+  private mide(): [number, number, number] { const r = Math.min(devicePixelRatio, 2), w = this.el.clientWidth || innerWidth + 60, h = this.el.clientHeight || Math.max(120, Math.min(innerHeight * 0.23, innerWidth * 0.34)); return [Math.round(w * r), Math.round(h * r), r]; }
   private resize() {
-    const r = Math.min(devicePixelRatio, 2), w = Math.round(this.el.clientWidth * r), h = Math.round(this.el.clientHeight * r); if (!w || !h) return;
-    for (const k of [this.base, this.live]) { k.width = w; k.height = h; } this.W = w; this.H = h; this.u = (h - 20 * r) / 200; this.last = ''; this.plate(); const e = w / this.u / 2; this.mirror = e - 580 > 50 ? { x: this.el.offsetLeft + (w / 2 + MON[0] * this.u) / r, y: this.el.offsetTop + (MON[1] * this.u) / r, w: ((Math.min(e - 30, MON[0] + 232) - MON[0]) * this.u) / r, h: (MON[2] * this.u) / r } : null;
+    const [W, H, r] = this.mide(); if (!W || !H) return; const u = (H - 20 * r) / 200, e = W / u / 2, nk = [W, H, r].join(), ve = this.el.clientWidth > 0; this.W = W; this.H = H; this.r = r; this.u = u;
+    const m = monitor(e), x0 = ve ? this.el.offsetLeft : -30, y0 = ve ? this.el.offsetTop : innerHeight + 14 - H / r; this.mirror = m ? { x: x0 + (W / 2 + m[0] * u) / r, y: y0 + (m[1] * u) / r, w: (m[2] * u) / r, h: (m[3] * u) / r } : null; this.mr = m ? ((m[0] + m[2] / 2) * u) / r : 0; this.mx = this.mirror?.x ?? 0; this.my = this.mirror?.y ?? 0;
+    if (nk === this.nk && !this.sucia) return; this.nk = nk; this.sucia = false; this.pinta(e);
   }
-  /** Contorno superior de la chapa, en unidades desde el centro. */
-  private lip(c: C2, d = 0) { const e = this.W / this.u / 2 + 20; c.moveTo(-e, 260); c.lineTo(-e, 74 + d); c.lineTo(-430, 62 + d); c.lineTo(-330, 58 + d); c.lineTo(-262, 12 + d); c.lineTo(262, 12 + d); c.lineTo(330, 58 + d); c.lineTo(430, 62 + d); c.lineTo(e, 74 + d); c.lineTo(e, 260); }
-  private box(c: C2, x: number, y: number, w: number, h: number, r = 5) { c.beginPath(); c.roundRect(x, y, w, h, r); }
-  /** Ventana hundida de cristal oscuro. */
-  private glass(x: number, y: number, w: number, h: number) {
-    const c = this.b; this.box(c, x - 4, y - 4, w + 8, h + 8, 8); let g = c.createLinearGradient(0, y - 4, 0, y + h + 4); g.addColorStop(0, '#0b0d0f'); g.addColorStop(0.5, '#23282c'); g.addColorStop(1, '#6d757b'); c.fillStyle = g; c.fill();
-    this.box(c, x, y, w, h); g = c.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, '#050a0b'); g.addColorStop(1, '#0d1719'); c.fillStyle = g; c.fill();
-  }
-  private screw(x: number, y: number, r = 4, a = x) { const c = this.b, g = c.createRadialGradient(x - r * 0.4, y - r * 0.4, 0, x, y, r); g.addColorStop(0, '#c8cdd0'); g.addColorStop(1, '#3a4045'); c.fillStyle = '#0c0f11'; c.beginPath(); c.arc(x, y + 0.6, r + 1.2, 0, TAU); c.fill(); c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); c.strokeStyle = '#15181a'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(x - Math.cos(a) * r * 0.8, y - Math.sin(a) * r * 0.8); c.lineTo(x + Math.cos(a) * r * 0.8, y + Math.sin(a) * r * 0.8); c.stroke(); }
-  private label(t: string, x: number, y: number, s = 9.5, al: CanvasTextAlign = 'center', col = 'rgba(236,230,216,.82)') { const c = this.b; c.font = `600 ${s}px "Bahnschrift","Segoe UI Variable Display","Segoe UI",sans-serif`; c.textAlign = al; c.textBaseline = 'middle'; c.fillStyle = 'rgba(0,0,0,.6)'; c.fillText(t.toUpperCase(), x, y + 1); c.fillStyle = col; c.fillText(t.toUpperCase(), x, y); }
+  private label(c: C2, t: string, x: number, y: number, s = 9.5, al: CanvasTextAlign = 'center', col = 'rgba(236,230,216,.82)') { c.font = `600 ${s}px "Bahnschrift","Segoe UI Variable Display","Segoe UI",sans-serif`; c.textAlign = al; c.textBaseline = 'middle'; c.fillStyle = 'rgba(0,0,0,.6)'; c.fillText(t.toUpperCase(), x, y + 1); c.fillStyle = col; c.fillText(t.toUpperCase(), x, y); }
+  /** Coloca un lienzo pequeño y lo deja listo para pintar en unidades de la cabina, con el cero en el píxel `m`. */
+  private coloca(k: HTMLCanvasElement, x: number, y: number, w: number, h: number, m = this.W / 2) { const { W, H, u } = this, X = Math.round(W / 2 + x * u), Y = Math.round(y * u), s = k.style; k.width = Math.round(w * u); k.height = Math.round(h * u); s.left = `${(X / W) * 100}%`; s.top = `${(Y / H) * 100}%`; s.width = `${(k.width / W) * 100}%`; s.height = `${(k.height / H) * 100}%`; const c = k.getContext('2d')!; c.setTransform(u, 0, 0, u, m - X, -Y); return c; }
 
-  private plate() {
-    const c = this.b, u = this.u, e = this.W / u / 2; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, this.W, this.H); c.setTransform(u, 0, 0, u, this.W / 2, 0);
-    // chapa pintada con cepillado, desgaste y canto iluminado
-    c.save(); c.beginPath(); this.lip(c); c.closePath(); let g: CanvasGradient = c.createLinearGradient(0, 10, 0, 200); g.addColorStop(0, '#6a747b'); g.addColorStop(0.12, '#49525a'); g.addColorStop(0.6, '#2d343a'); g.addColorStop(1, '#171b1f'); c.fillStyle = g; c.fill(); c.clip();
-    let sd = 7; const rnd = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
-    for (let i = 0; i < 1500; i++) { const y = 10 + rnd() * 190, x = (rnd() * 2 - 1) * e; c.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,.028)' : 'rgba(0,0,0,.05)'; c.fillRect(x, y, 20 + rnd() * 120, 0.6); }
-    for (let i = 0; i < 90; i++) { const x = (rnd() * 2 - 1) * e, y = 12 + rnd() * 186; c.strokeStyle = `rgba(220,226,230,${0.05 + rnd() * 0.12})`; c.lineWidth = 0.5 + rnd() * 0.5; c.beginPath(); c.moveTo(x, y); c.lineTo(x + (rnd() - 0.5) * 26, y + (rnd() - 0.5) * 7); c.stroke(); }
-    c.restore();
-    c.lineJoin = 'round'; c.lineWidth = 7; c.strokeStyle = '#14181b'; c.beginPath(); this.lip(c, 4); c.stroke(); c.lineWidth = 3; g = c.createLinearGradient(-e, 0, e, 0); g.addColorStop(0, '#7f8a90'); g.addColorStop(0.35, '#dfe5e6'); g.addColorStop(0.5, '#a7b0b4'); g.addColorStop(0.7, '#e9edec'); g.addColorStop(1, '#737d83'); c.strokeStyle = g; c.beginPath(); this.lip(c, 1.5); c.stroke();
-    // paneles laterales atornillados
-    for (const d of [-1, 1]) {
-      const x0 = d < 0 ? -e + 14 : 566, w = e - 580; if (w > 50) {
-        c.save(); this.box(c, x0, 94, w, 96, 6); c.fillStyle = '#ddd4bf'; c.globalAlpha = 0.92; c.fill(); c.globalAlpha = 1; c.clip(); for (let i = 0; i < 160; i++) { c.fillStyle = `rgba(70,60,45,${rnd() * 0.07})`; c.fillRect(x0 + rnd() * w, 94 + rnd() * 96, 10 + rnd() * 40, 0.8); } g = c.createLinearGradient(0, 94, 0, 190); g.addColorStop(0, 'rgba(255,255,255,.25)'); g.addColorStop(0.2, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(20,14,6,.55)'); c.fillStyle = g; c.fillRect(x0, 94, w, 96); c.fillStyle = this.sig; c.fillRect(x0, 112, w, 4); c.fillRect(x0, 119, w, 1.6); c.restore();
-        for (const [px, py] of [[x0 + 9, 103], [x0 + w - 9, 103], [x0 + 9, 181], [x0 + w - 9, 181]] as const) this.screw(px, py, 3.4);
-        if (d < 0) { c.save(); c.font = '700 17px "Bahnschrift","Segoe UI",sans-serif'; c.textAlign = 'left'; c.textBaseline = 'alphabetic'; c.fillStyle = '#23282b'; if (w > 150) c.fillText('STELLAR ZERO', x0 + 20, 143); c.restore(); for (let i = 0; i < Math.min(7, (w - 40) / 17); i++) { this.box(c, x0 + 20 + i * 17, 154, 9, 24, 3); c.fillStyle = '#14181a'; c.fill(); c.fillStyle = i % 3 ? '#8e989d' : this.sig; this.box(c, x0 + 21.5 + i * 17, i % 2 ? 155.5 : 165, 6, 11, 2); c.fill(); } }
-        else for (let i = 0; i < 7; i++) { this.box(c, x0 + 20, 130 + i * 7, w - 40, 3.2, 1.6); c.fillStyle = 'rgba(12,14,15,.9)'; c.fill(); }
-      }
-    }
-    // monitor trasero: caja de tubo atornillada sobre la chapa, con el cristal calado
-    { const x = MON[0], y = MON[1], w = Math.min(e - 30, x + 232) - x, h = MON[2]; if (e - 580 > 50) {
-      c.fillStyle = '#1b2024'; for (const q of [x + 16, x + w - 34]) { c.fillRect(q, 60, 18, 40); } g = c.createLinearGradient(0, y - 14, 0, y + h + 14); g.addColorStop(0, '#5b6368'); g.addColorStop(0.1, '#363d42'); g.addColorStop(1, '#14181b'); c.fillStyle = g; this.box(c, x - 14, y - 14, w + 28, h + 28, 12); c.fill(); c.lineWidth = 1.5; c.strokeStyle = 'rgba(220,228,232,.35)'; this.box(c, x - 13, y - 13, w + 26, h + 26, 11); c.stroke();
-      for (let i = 0; i < 70; i++) { c.strokeStyle = `rgba(200,206,210,${0.04 + rnd() * 0.1})`; c.lineWidth = 0.6; const a = x - 12 + rnd() * (w + 24), b = rnd() < 0.5 ? y - 12 + rnd() * 10 : y + h + 2 + rnd() * 10; c.beginPath(); c.moveTo(a, b); c.lineTo(a + rnd() * 18, b + rnd() * 3 - 1.5); c.stroke(); }
-      this.box(c, x - 5, y - 5, w + 10, h + 10, 16); c.fillStyle = '#07090a'; c.fill(); c.save(); c.globalCompositeOperation = 'destination-out'; this.box(c, x, y, w, h, 13); c.fillStyle = '#000'; c.fill(); c.restore();
-      g = c.createLinearGradient(x, y, x + w * 0.7, y + h); g.addColorStop(0, 'rgba(255,255,255,.13)'); g.addColorStop(0.32, 'rgba(255,255,255,.02)'); g.addColorStop(0.33, 'rgba(255,255,255,0)'); c.fillStyle = g; this.box(c, x, y, w, h, 13); c.fill();
-      for (const [px, py] of [[x - 7, y - 7], [x + w + 7, y - 7], [x - 7, y + h + 7], [x + w + 7, y + h + 7]] as const) this.screw(px, py, 3); this.label(L.hud.rear, x + w / 2, y + h + 7.5, 7.5); c.fillStyle = '#ff3b24'; c.beginPath(); c.arc(x + w - 14, y + h + 7.5, 2.2, 0, TAU); c.fill(); } }
-    // tira de progreso en la visera
-    this.glass(-236, 24, 472, 13);
-    // ventanas: escudo y gravedad, depósito, velocímetro, rebote, tiempo
-    this.glass(-552, 92, 176, 40); this.glass(-552, 148, 176, 34); this.glass(-352, 78, 190, 104); this.glass(162, 78, 190, 104); this.glass(376, 92, 176, 40); this.glass(376, 148, 176, 34);
-    const G = L.holo; this.label(G.shield, -464, 83); this.label(G.grav, -464, 140, 8.5); this.label(G.fuel, -257, 69); this.label(G.chain, 257, 69); this.label(G.time, 464, 83); this.label(G.rival, 464, 140, 8.5);
-    for (const d of [-1, 1]) { this.screw(d * 364, 84); this.screw(d * 364, 190); this.screw(d * 246, 50, 3.4); }
-    // esfera
-    c.beginPath(); c.arc(0, 126, 82, 0, TAU); g = c.createLinearGradient(0, 44, 0, 208); g.addColorStop(0, '#eef1f0'); g.addColorStop(0.25, '#8b959a'); g.addColorStop(0.55, '#353c41'); g.addColorStop(1, '#a9b2b6'); c.fillStyle = g; c.fill(); c.beginPath(); c.arc(0, 126, 76, 0, TAU); c.fillStyle = '#0a0d0f'; c.fill();
-    c.beginPath(); c.arc(0, 126, 73, 0, TAU); g = c.createRadialGradient(0, 96, 5, 0, 126, 76); g.addColorStop(0, '#16242a'); g.addColorStop(1, '#060a0c'); c.fillStyle = g; c.fill();
-    c.lineWidth = 5; c.strokeStyle = this.sig; c.beginPath(); c.arc(0, 126, 67, A0 + (SW * 85) / VMAX, A0 + SW); c.stroke();
-    for (let v = 0; v <= VMAX; v += 5) { const a = A0 + (SW * v) / VMAX, m = v % 20 === 0, r1 = m ? 57 : 62; c.strokeStyle = v > 85 ? RED : BONE; c.lineWidth = m ? 2.4 : 1; c.beginPath(); c.moveTo(Math.cos(a) * r1, 126 + Math.sin(a) * r1); c.lineTo(Math.cos(a) * 69, 126 + Math.sin(a) * 69); c.stroke(); if (m) this.label(String(v * 6), Math.cos(a) * 45, 126 + Math.sin(a) * 45, 9, 'center', BONE); }
-    this.label(G.speed, 0, 186, 8.5);
+  /** Reparte la luz de un lado: fuerte en su esquina y floja en la otra; el fuego, además, baña la chapa cercana aunque le toque sombra. */
+  private haz(c: C2, d: string, col: string, e: number) {
+    const { width: w, height: h } = c.canvas, fu = d[0] === 'f', de = d.endsWith('der'), s = w / (2 * e), g = c.createLinearGradient(de ? w : 0, 0, de ? 0 : w, 0), a = fu ? 0.16 : 0.45; g.addColorStop(0, '#000'); g.addColorStop(0.45, `rgba(0,0,0,${(1 + a) / 2})`); g.addColorStop(1, `rgba(0,0,0,${a})`); c.globalCompositeOperation = 'destination-in'; c.fillStyle = g; c.fillRect(0, 0, w, h);
+    if (fu) { const q = c.createLinearGradient(de ? w : 0, 0, de ? w * 0.4 : w * 0.6, 0); q.addColorStop(0, col.replace('rgb(', 'rgba(').replace(')', ',.3)')); q.addColorStop(0.5, col.replace('rgb(', 'rgba(').replace(')', ',.1)')); q.addColorStop(1, col.replace('rgb(', 'rgba(').replace(')', ',0)')); c.globalCompositeOperation = 'destination-over'; c.fillStyle = q; c.fillRect(0, 0, w, h); c.globalCompositeOperation = 'destination-in'; c.drawImage(this.capa.base, 0, 0, w, h); c.setTransform(s, 0, 0, s, w / 2, CEJA * s); c.globalCompositeOperation = 'destination-out'; c.fillStyle = '#000'; c.beginPath(); for (const v of Object.values(VENT)) c.roundRect(v[0], v[1], v[2], v[3], 4); c.moveTo(76, 126); c.arc(0, 126, 76, 0, TAU); c.fill(); } c.globalCompositeOperation = 'source-over';
   }
-
-  /** Cifras de siete segmentos, con los apagados a la vista. `x` es el borde derecho. */
-  private digits(s: string, x: number, y: number, h: number, col: string) {
-    const c = this.c, w = h * 0.52, t = h * 0.115, k = -0.09; for (let i = s.length - 1; i >= 0; i--) { const ch = s[i]!; if (ch === '.' || ch === ':') { x -= h * 0.2; c.fillStyle = col; for (const yy of ch === ':' ? [0.3, 0.7] : [0.96]) c.fillRect(x + h * 0.03 + (yy * h - h) * k * 1, y + yy * h - t / 2, t, t); continue; }
-      x -= w + h * 0.17; const m = SEG[ch] ?? 0, H2 = h / 2, g = t * 0.6, bar = (a: number, b: number, d: number, e: number) => { const L0 = Math.hypot(d - a, e - b), ux = (d - a) / L0, uy = (e - b) / L0, px = -uy * t * 0.5, py = ux * t * 0.5, p = (X: number, Y: number) => [x + X - (Y - h) * -k, y + Y] as const, q = [p(a + ux * g, b + uy * g), p(a + ux * (g + t * 0.5) + px, b + uy * (g + t * 0.5) + py), p(d - ux * (g + t * 0.5) + px, e - uy * (g + t * 0.5) + py), p(d - ux * g, e - uy * g), p(d - ux * (g + t * 0.5) - px, e - uy * (g + t * 0.5) - py), p(a + ux * (g + t * 0.5) - px, b + uy * (g + t * 0.5) - py)]; c.beginPath(); q.forEach(([X, Y], n) => (n ? c.lineTo(X, Y) : c.moveTo(X, Y))); c.fill(); };
-      const S = [[0, 0, w, 0], [w, 0, w, H2], [w, H2, w, h], [0, h, w, h], [0, H2, 0, h], [0, 0, 0, H2], [0, H2, w, H2]] as const; for (let j = 0; j < 7; j++) { const on = m & (1 << (6 - j)); c.fillStyle = on ? col : 'rgba(236,230,216,.055)'; const [q0, q1, q2, q3] = S[j]!; bar(q0, q1, q2, q3); } }
+  /** Todo lo quieto: capas teñidas, ventanas, esfera, rótulos, aguja, rajas y cristales. */
+  private pinta(e: number) {
+    const { W, H, u, sig, fich } = this, k = this.look, m = monitor(e), G = L.holo, s = Math.min(u, 1.7), hoja = (n: Capa) => encaja(fich![n], e, H / u, s), HC = H + Math.round(CEJA * u), uni = (c: C2) => c.setTransform(u, 0, 0, u, W / 2, HC - H); for (const d of Object.values(this.capa)) { d.style.top = `${(1 - HC / H) * 100}%`; d.style.height = `${(HC / H) * 100}%`; }
+    const cielo: Color = k ? mez(rgb(k.fog), rgb(k.zenith), 0.28) : [190, 200, 210], suelo: Color = k ? mez(rgb(k.fog), rgb(k.fogSun), 0.5) : cielo, lk = Math.min(1, 0.68 + 0.42 * Math.sqrt((cielo[0] * 0.3 + cielo[1] * 0.55 + cielo[2] * 0.15) / 255));
+    const tinta = (d: HTMLCanvasElement, z: HTMLCanvasElement, f: (c: C2) => string | CanvasGradient, sube = 0) => { d.width = z.width; d.height = z.height; const c = d.getContext('2d')!; c.drawImage(z, 0, 0); if (sube) { c.globalCompositeOperation = 'lighter'; c.globalAlpha = sube; c.drawImage(z, 0, 0); c.globalAlpha = 1; } c.globalCompositeOperation = 'multiply'; c.fillStyle = f(c); c.fillRect(0, 0, z.width, z.height); c.globalCompositeOperation = 'destination-in'; c.drawImage(z, 0, 0); c.globalCompositeOperation = 'source-over'; return c; };
+    const c = tinta(this.capa.base, fich ? encaja(fich.base, e, H / u, u) : lisa(e, H / u, u), (q) => { const g = q.createLinearGradient(0, 0, 0, HC); g.addColorStop(0, lleva(cielo, lk, 0.7)); g.addColorStop(1, lleva(suelo, lk * 0.85, 0.55)); return g; }, 0.8); /* viene a media luz */
+    const sol = lleva(k ? rgb(k.sunCol) : [255, 224, 190], 1, 0.95), fm = Math.max(...this.fuego), lum = lleva(this.fuego.map((v) => Math.pow(v / fm, 0.5) * 255) as Color, 1, 0.95); if (fich) { for (const [n, d] of [['izq', 'fizq'], ['der', 'fder']] as const) { const z = hoja(n); this.haz(tinta(this.capa[n], z, () => sol), n, sol, e); this.haz(tinta(this.capa[d], z, () => lum), d, lum, e); } for (const n of ['brillo', 'cristal'] as const) { const z = hoja(n), d = this.capa[n]; d.width = z.width; d.height = z.height; d.getContext('2d')!.drawImage(z, 0, 0); } } uni(c); const g = esquina(e); if (!m && g) { /* sin sitio para el monitor: su hueco, tapado */ c.globalCompositeOperation = 'destination-over'; c.fillStyle = '#05090a'; c.fillRect(566 + 10 * g, 18, 248 * g, 168); c.globalCompositeOperation = 'source-over'; }
+    // números y rayas de la esfera
+    c.lineWidth = 5; c.strokeStyle = sig; c.beginPath(); c.arc(0, 126, 67, A0 + (SW * 85) / VMAX, A0 + SW); c.stroke();
+    for (let v = 0; v <= VMAX; v += 5) { const a = A0 + (SW * v) / VMAX, m = v % 20 === 0, r1 = m ? 57 : 62; c.strokeStyle = v > 85 ? RED : BONE; c.lineWidth = m ? 2.6 : 1; c.beginPath(); c.moveTo(Math.cos(a) * r1, 126 + Math.sin(a) * r1); c.lineTo(Math.cos(a) * 69, 126 + Math.sin(a) * 69); c.stroke(); if (m && v && v < VMAX) this.label(c, String(v * 6), Math.cos(a) * 45, 126 + Math.sin(a) * 45, 9.5, 'center', BONE); }
+    // rótulos, sobre las plaquitas de la carcasa
+    this.label(c, G.speed, 0, 106, 8); this.label(c, G.shield, -464, 83); this.label(c, G.grav, -464, 140.5, 8.5); this.label(c, G.time, 464, 83); this.label(c, G.rival, 464, 140.5, 8.5); this.label(c, G.fuel, -257, 69); this.label(c, G.chain, 257, 69);
+    if (m) { const x = m[0] + m[2] / 2, y = m[1] + m[3] + 8; this.label(c, L.hud.rear, x, y, 8.5, 'center', '#f2ead6'); c.fillStyle = '#ff3b24'; c.beginPath(); c.arc(m[0] + m[2] - 14, y - 0.5, 2.4, 0, TAU); c.fill(); }
+    // aguja, con su sombra y su eje: en carrera solo gira
+    { const q = this.coloca(this.aguja, -66, 118, 132, 16); q.translate(0, 126); q.shadowColor = 'rgba(0,0,0,.8)'; q.shadowBlur = 4 * u; q.fillStyle = sig; q.beginPath(); q.moveTo(-15, -3.2); q.lineTo(61, -1); q.lineTo(61, 1); q.lineTo(-15, 3.2); q.fill(); q.shadowColor = 'transparent'; q.fillStyle = '#c9ced0'; q.beginPath(); q.arc(0, 0, 6.5, 0, TAU); q.fill(); q.fillStyle = '#2a3034'; q.beginPath(); q.arc(0, 0, 3, 0, TAU); q.fill(); }
+    RAJA.forEach(([, x, y, sd, x0, x1, y0, y1], i) => this.crack(this.coloca(this.rajas[i]!, x0, y0, x1 - x0, y1 - y0), x, y, sd, x0, x1, y0, y1));
+    if (fich) { /* los reflejos, más flojos sobre lo que se lee de reojo: velocidad, carga, escudos y rebote */ const q = this.capa.cristal.getContext('2d')!; q.setTransform(s, 0, 0, s, e * s, CEJA * s); q.globalCompositeOperation = 'destination-out'; q.fillStyle = 'rgba(0,0,0,.72)'; q.fillRect(-44, 138, 88, 47); q.fillStyle = 'rgba(0,0,0,.4)'; for (const n of ['carga', 'escudo', 'rebote'] as const) { const v = VENT[n]; q.fillRect(v[0], v[1], v[2], v[3]); } q.globalCompositeOperation = 'source-over'; }
+    /* con margen vacío por debajo: por menos de 128 × 128 píxeles, Firefox no usa la gráfica y repintar cuesta cuatro veces más */ for (const n of SITIOS) { const [x, y, w, h] = SITIO[n]; this.coloca(this.pz[n].k, x, y, w, Math.max(h, 17e3 / (w * u * u)), Math.round(W / 2)); this.pz[n].key = ''; }
+    for (const l of Object.values(this.lam).flat()) l.k.close(); this.lam = { nv: nixies(u, 14, 26), nc: nixies(u, 21, 40), fil: filamentos(u), pla: plasma(u), fos: fosforo(u), vfd: pantalla(u, 25, '#c9fff4', 'rgba(120,255,226,.07)', '#1fe0bd'), lcd: pantalla(u, 21, '#ffb54a', 'rgba(255,181,74,.08)'), hueso: pantalla(u, 32, BONE, 'rgba(236,230,216,.06)'), rojo: pantalla(u, 32, RED, 'rgba(236,230,216,.06)'), tur: lamina(u, 70, 18, 2, (q, i) => { q.font = '700 13px "Bahnschrift","Segoe UI",sans-serif'; q.textBaseline = 'middle'; q.fillStyle = i ? '#ffffff' : 'rgba(236,230,216,.13)'; q.fillText(G.turbo, -33, 0); }), puntos: puntos(u, NP, sig) };
+    /* el osciloscopio está en la esquina, que se encoge con la pantalla */ this.osc.hidden = g < 0.3; if (!this.osc.hidden) { const q = this.coloca(this.osc, -566 - 95 * g, 109, 70 * g, 54); this.osc.width = Math.round(70 * g * s); this.osc.height = Math.round(54 * s); this.onda = osciloscopio(q); } this.coloca(this.chis, 0, 0, 150, 110).setTransform(u, 0, 0, u, 75 * u, 40 * u);
   }
 
   /** Cristal rajado: radios quebrados y un par de anillos alrededor del golpe, siempre iguales para que no bailen. */
-  private crack(x: number, y: number, seed: number, x0: number, x1: number, y0: number, y1: number) {
-    const c = this.c; let n = seed * 9301; const rnd = () => { n = (n * 9301 + 49297) % 233280; return n / 233280; }; c.save(); c.beginPath(); c.rect(x0, y0, x1 - x0, y1 - y0); c.clip(); const ray: [number, number][][] = [];
+  private crack(c: C2, x: number, y: number, seed: number, x0: number, x1: number, y0: number, y1: number) {
+    let n = seed * 9301; const rnd = () => { n = (n * 9301 + 49297) % 233280; return n / 233280; }; c.save(); c.beginPath(); c.rect(x0, y0, x1 - x0, y1 - y0); c.clip(); const ray: [number, number][][] = [];
     for (let i = 0; i < 11; i++) { let a = (i / 11) * TAU + rnd() * 0.4, px = x, py = y; const l: [number, number][] = [[x, y]], len = 3 + Math.floor(rnd() * 4); for (let k = 0; k < len; k++) { const d = 9 + rnd() * 20; a += (rnd() - 0.5) * 0.7; px += Math.cos(a) * d; py += Math.sin(a) * d; l.push([px, py]); } ray.push(l); }
     const draw = (o: number, col: string, w: number) => { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); for (const l of ray) l.forEach(([a, b], k) => (k ? c.lineTo(a + o, b + o) : c.moveTo(a + o, b + o))); for (const k of [1, 2]) ray.forEach((l, i) => { const p = l[k], q = ray[(i + 1) % ray.length]![k]; if (p && q && i % 4 !== k) { c.moveTo(p[0] + o, p[1] + o); c.lineTo(q[0] + o, q[1] + o); } }); c.stroke(); };
-    draw(0.8, 'rgba(0,0,0,.55)', 1.2); draw(0, 'rgba(225,240,245,.55)', 0.7); c.fillStyle = 'rgba(235,245,250,.35)'; c.beginPath(); c.arc(x, y, 2.6, 0, TAU); c.fill(); c.restore();
+    draw(0.9, 'rgba(0,0,0,.6)', 1.5); draw(0, 'rgba(232,244,248,.8)', 0.8); c.fillStyle = 'rgba(235,245,250,.35)'; c.beginPath(); c.arc(x, y, 2.6, 0, TAU); c.fill(); c.restore();
   }
+  private opa(k: HTMLElement, v: number) { v = v < 0.008 ? 0 : v; const a = this.ov.get(k); if (a === undefined || Math.abs(a - v) > 0.005 || (!v && a)) { this.ov.set(k, v); k.style.opacity = v.toFixed(3); } }
+  /** Chispas por una junta de la chapa. */
+  private chispea(n: number, jx?: number, jy = 0) {
+    if (!this.vivas) { const J = JUNTAS[Math.floor(Math.random() * JUNTAS.length)]!, x = jx ?? J[0], y = jx === undefined ? J[1] : jy; this.chis.style.transform = `translate3d(${((this.W / 2 + (x - 75) * this.u) / this.r).toFixed(1)}px,${(((y - 40) * this.u) / this.r).toFixed(1)}px,0)`; }
+    for (const b of this.brasas) { if (n <= 0) break; if (b[4]! > 0) continue; const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.5, v = 60 + Math.random() * 170; b[0] = (Math.random() - 0.5) * 5; b[1] = (Math.random() - 0.5) * 8; b[2] = Math.cos(a) * v; b[3] = Math.sin(a) * v; b[4] = b[5] = 0.22 + Math.random() * 0.42; n--; this.vivas++; }
+  }
+  private arde(dt: number) {
+    if (!this.vivas) { this.opa(this.chis, 0); return; } const c = this.chis.getContext('2d')!; c.clearRect(-75, -40, 150, 110); this.vivas = 0; c.lineCap = 'round'; for (const b of this.brasas) { if (b[4]! <= 0) continue; b[4]! -= dt; if (b[4]! <= 0) continue; this.vivas++; b[3]! += 520 * dt; b[0]! += b[2]! * dt; b[1]! += b[3]! * dt; const k = b[4]! / b[5]!; c.strokeStyle = k > 0.6 ? '#fff3cf' : k > 0.3 ? '#ffc05a' : '#ff6a24'; c.globalAlpha = Math.min(1, k * 2); c.lineWidth = 0.7 + k * 0.7; c.beginPath(); c.moveTo(b[0]!, b[1]!); c.lineTo(b[0]! - b[2]! * 0.026, b[1]! - b[3]! * 0.026); c.stroke(); } c.globalAlpha = 1; this.opa(this.chis, this.vivas ? 1 : 0);
+  }
+  private toca(n: Sitio, key: string, h: CabinState) { const p = this.pz[n]; if (p.key === key) return; p.key = key; const [x, y, w, a] = SITIO[n]; p.c.clearRect(x - 1, y - 1, w + 2, a + 2); this.dib[n](p.c, h); }
+
   set(h: CabinState, dt: number) {
-    if (h.shield < this.sh0) { this.sx += (Math.random() < 0.5 ? -1 : 1) * 16; this.sy += 9; } this.sh0 = h.shield;
-    // la chapa pesa: se mece contra el movimiento y da un golpe al aterrizar
-    this.t += dt; const hit = !h.air && this.vy0 < -9 ? -this.vy0 : 0; this.vy0 = h.air ? h.vy : 0; if (hit) this.sy = Math.min(9, hit * 0.35); const k = 1 - Math.exp(-9 * dt); this.sx += (-h.vx * 0.32 - this.sx) * k; this.sy += (-h.vy * 0.1 - this.sy) * k;
-    this.el.style.transform = `translate3d(${this.sx.toFixed(2)}px,${this.sy.toFixed(2)}px,0) rotate(${(this.sx * 0.03).toFixed(3)}deg)`;
-    if (h.chain > this.chain) this.pop = 1; this.chain = h.chain; this.pop = Math.max(0, this.pop - dt * 3); this.ndl += (h.speed - this.ndl) * (1 - Math.exp(-14 * dt));
-    const low = h.fuel < h.tank * 0.2, blink = low && this.t % 0.5 < 0.27, key = [this.ndl.toFixed(1), h.fuel.toFixed(1), h.shield, h.chain, h.q.toFixed(1), h.time.toFixed(2), h.turbo, blink, this.got, this.pop.toFixed(1), h.thr | 0].join(); if (key === this.last || !this.W) return; this.last = key;
-    const c = this.c, u = this.u, sig = this.sig; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, this.W, this.H); c.setTransform(u, 0, 0, u, this.W / 2, 0);
-    // progreso
-    const N = 58, lit = h.progress * N; for (let i = 0; i < N; i++) { c.fillStyle = i < lit - 1 ? sig : i < lit ? BONE : 'rgba(236,230,216,.1)'; c.fillRect(-232 + i * 8, 27.5, 5.6, 6); } this.marks.forEach((k, i) => { const x = -232 + k * 464; c.fillStyle = i < this.got ? '#7dffb8' : 'rgba(236,230,216,.75)'; c.beginPath(); c.moveTo(x, 23); c.lineTo(x + 5, 30); c.lineTo(x, 37); c.lineTo(x - 5, 30); c.fill(); }); if (this.death !== undefined) { c.fillStyle = RED; c.fillRect(-233 + this.death * 464, 24, 3, 13); } if (h.ghost !== undefined) { c.fillStyle = '#9fe8bf'; const x = -232 + h.ghost * 464; c.beginPath(); c.moveTo(x - 4, 23); c.lineTo(x + 4, 23); c.lineTo(x, 29); c.fill(); }
-    // velocímetro: marca del acelerador y aguja
-    let a = A0 + (SW * Math.min(VMAX, h.thr)) / VMAX; c.fillStyle = BONE; c.save(); c.translate(0, 126); c.rotate(a); c.beginPath(); c.moveTo(70, 0); c.lineTo(78, -4); c.lineTo(78, 4); c.fill(); c.restore();
-    c.globalAlpha = 0.28; c.lineWidth = 9; c.strokeStyle = sig; c.beginPath(); a = A0 + (SW * Math.min(VMAX, this.ndl)) / VMAX; c.arc(0, 126, 62, A0, a); c.stroke(); c.globalAlpha = 1;
-    this.digits(String(Math.round(h.speed * 6)), 27, 152, 24, h.turbo ? '#ffffff' : BONE); c.save(); c.translate(0, 126); c.rotate(a); c.shadowColor = 'rgba(0,0,0,.7)'; c.shadowBlur = 5 * u; c.fillStyle = sig; c.beginPath(); c.moveTo(-14, -3); c.lineTo(60, -0.9); c.lineTo(60, 0.9); c.lineTo(-14, 3); c.fill(); c.restore(); c.fillStyle = '#c9ced0'; c.beginPath(); c.arc(0, 126, 6.5, 0, TAU); c.fill(); c.fillStyle = '#2a3034'; c.beginPath(); c.arc(0, 126, 3, 0, TAU); c.fill();
-    // depósito: 24 barras que crecen y cifra
-    const f = Math.max(0, Math.min(1, h.fuel / h.tank)); for (let i = 0; i < 24; i++) { const on = i < f * 24, x = -344 + i * 7.4, hh = 12 + i * 1.35; c.fillStyle = !on ? 'rgba(236,230,216,.09)' : i < 5 ? (blink ? RED : '#c8462f') : h.turbo ? '#ffffff' : sig; c.fillRect(x, 174 - hh, 5, hh); } this.digits(String(Math.ceil(h.fuel)).padStart(3, ' '), -172, 86, 34, blink ? RED : BONE);
-    c.font = '700 13px "Bahnschrift","Segoe UI",sans-serif'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillStyle = h.turbo ? '#ffffff' : 'rgba(236,230,216,.13)'; c.fillText(L.holo.turbo, -343, 96);
-    // rebote: el aro se enciende en el instante bueno; al lado, la cadena
-    const R = 34, X = 212, Y = 130; c.lineWidth = 7; c.strokeStyle = 'rgba(236,230,216,.1)'; c.beginPath(); c.arc(X, Y, R, 0, TAU); c.stroke(); if (h.q > 0.02) { c.strokeStyle = h.q > 0.75 ? '#c8ffdf' : sig; c.globalAlpha = 0.35 + 0.65 * h.q; c.beginPath(); c.arc(X, Y, R, -Math.PI / 2, -Math.PI / 2 + TAU * h.q); c.stroke(); c.beginPath(); c.arc(X, Y, 22 * h.q, 0, TAU); c.fillStyle = c.strokeStyle; c.fill(); c.globalAlpha = 1; }
-    const hot = this.pop > 0; this.digits(String(Math.min(99, h.chain)).padStart(2, ' '), 342, 104 - this.pop * 3, 50 + this.pop * 6, h.chain ? (hot ? '#ffffff' : sig) : 'rgba(236,230,216,.2)');
-    // escudo y gravedad
-    for (let i = 0; i < 3; i++) { const on = i < h.shield; c.fillStyle = on ? (h.shield === 1 ? RED : h.shield > 3 ? '#7fdcff' : '#9fe8bf') : 'rgba(236,230,216,.09)'; const x = -540 + i * 54; c.beginPath(); c.moveTo(x + 8, 101); c.lineTo(x + 48, 101); c.lineTo(x + 40, 123); c.lineTo(x, 123); c.fill(); } this.digits(String(Math.round(h.g * 10)), -450, 154, 22, BONE); c.fillStyle = 'rgba(236,230,216,.14)'; c.fillRect(-442, 162, 58, 6); c.fillStyle = sig; c.fillRect(-442, 162, 58 * Math.min(1, h.g / 60), 6);
-    // tiempo y diferencia con el fantasma
-    const z = Math.max(0, h.time), m = Math.floor(z / 60), T = `${m}:${(z % 60).toFixed(2).padStart(5, '0')}`; this.digits(T, 546, 99, 26, BONE); if (h.delta !== undefined) { this.digits(`${h.delta < 0 ? '-' : ' '}${Math.abs(h.delta).toFixed(2)}`, 540, 154, 22, h.delta < 0 ? '#9fe8bf' : sig); }
-    if (h.shield < 3) this.crack(262, 118, 1, 150, 364, 70, 200); if (h.shield < 2) { this.crack(-205, 96, 7, -366, -150, 70, 200); this.crack(24, 74, 13, -78, 78, 40, 190); }
-    // reflejo del cristal
-    c.globalAlpha = 0.07; c.fillStyle = '#fff'; c.beginPath(); c.ellipse(-18, 92, 44, 26, -0.35, 0, TAU); c.fill(); c.globalAlpha = 1;
+    if (this.sucia && this.el.clientWidth) this.resize(); if (!this.W) return; const t = (this.t += dt), te = h.temblor ?? 1, es = Math.min(1.6, this.H / this.r / 248), z = h.luz, f = z ? Math.max(z[2]!, z[3]!) : 0, azar = Math.random() < 0.5 ? -1 : 1;
+    // golpes: escudo perdido, caída fuerte y explosión pegada; la chapa los paga y saltan chispas por una junta
+    if (h.shield < this.sh0) { this.ax += azar * 620; this.ay += 360; this.nv = this.nieve = 1; if (this.mirror) this.mirror.mal = 0.9; this.rota = t; this.chispea(20, -522 + Math.max(0, Math.min(2, h.shield)) * 58, 108); } this.sh0 = h.shield;
+    const hit = !h.air && this.vy0 < -9 ? -this.vy0 : 0; this.vy0 = h.air ? h.vy : 0; if (hit) { this.ay += Math.min(330, hit * 13); this.nv = Math.max(this.nv, Math.min(0.8, hit * 0.03)); if (hit > 20) { this.chispea(6 + hit * 0.2); this.nieve = Math.max(this.nieve, 0.6); if (this.mirror) this.mirror.mal = 0.5; } }
+    if (z && f - this.f0 > 0.35) { this.ax += (z[2]! > z[3]! ? 300 : -300) * f; this.ay += 130 * f; this.nv = Math.max(this.nv, 0.5 * f); if (f > 0.8) this.chispea(7); } this.f0 = f;
+    // la chapa pesa: cuelga de muelles, se mece contra el movimiento y rebota
+    for (let q = Math.min(dt, 0.05); q > 0; q -= 0.008) { const p = Math.min(q, 0.008); this.ax += ((-h.vx * 0.32 - this.sx) * 340 - this.ax * 17) * p; this.ay += ((-h.vy * 0.1 - this.sy) * 340 - this.ay * 17) * p; this.sx += this.ax * p; this.sy += this.ay * p; } this.sx = Math.max(-17, Math.min(17, this.sx)); this.sy = Math.max(-9, Math.min(15, this.sy));
+    const corre = Math.max(0, Math.min(1, (h.speed - 84) / 50)), T = te * ((h.turbo ? 1.5 : 0) + corre * 0.8), X = (this.sx + T * (Math.sin(t * 71) * 0.6 + Math.sin(t * 113 + 1) * 0.4)) * es, Y = (this.sy + T * (Math.sin(t * 83 + 2) * 0.6 + Math.sin(t * 127) * 0.4)) * es;
+    this.el.style.transform = `translate3d(${X.toFixed(2)}px,${Y.toFixed(2)}px,0) rotate(${(this.sx * 0.022).toFixed(3)}deg)`; /* la imagen del monitor, que pinta la gráfica, va con la chapa */ if (this.mirror) { this.mirror.x = this.mx + X; this.mirror.y = this.my + Y + this.mr * this.sx * 0.00038; }
+    // aguja: sigue a la velocidad, bota con los golpes y vibra con el turbo
+    this.ndl += (h.speed - this.ndl) * (1 - Math.exp(-14 * dt)); this.nv *= Math.exp(-4 * dt); const a = A0 + (SW * Math.min(VMAX, this.ndl)) / VMAX; this.aguja.style.transform = `rotate(${(a + this.nv * 0.16 * Math.sin(t * 39) + te * (h.turbo ? 0.026 * Math.sin(t * 157) + 0.014 * Math.sin(t * 211) : corre * 0.008 * Math.sin(t * 97))).toFixed(4)}rad)`;
+    // luces: solo opacidad
+    if (z) { this.opa(this.capa.izq, z[0]!); this.opa(this.capa.der, z[1]!); this.opa(this.capa.fizq, z[2]!); this.opa(this.capa.fder, z[3]!); }
+    // cristales rajados que parpadean: mucho al romperse, luego de vez en cuando; carga y velocidad nunca se apagan del todo
+    const br = t - this.rota, s3 = h.shield < 3, s2 = h.shield < 2, tic = Math.max(0, Math.sin(br * 15.7)) * Math.max(0, 1 - br / 1.2); /* 2,5 veces por segundo, y cada vez menos: nada de destellos */ this.opa(this.rajas[0]!, s3 ? 1 : 0); this.opa(this.rajas[1]!, s2 ? 1 : 0); this.opa(this.rajas[2]!, s2 ? 0.85 : 0);
+    this.opa(this.pz.rebote.k, !s3 ? 1 : br < 1.2 ? 1 - 0.65 * tic : t % 3.9 < 0.16 ? 0.45 : 1); const v2 = s2 && br < 1.2 ? 1 - 0.22 * tic : 1; this.opa(this.pz.esfera.k, v2); this.opa(this.pz.carga.k, s2 && br > 1.2 && t % 5.3 < 0.12 ? 0.78 : v2); this.arde(Math.min(dt, 0.05));
+    if (h.chain > this.chain) this.pop = 1; this.chain = h.chain; this.pop = Math.max(0, this.pop - dt * 3); this.blink = h.fuel < h.tank * 0.2 && t % 0.5 < 0.27; const fu = Math.max(0, Math.min(1, h.fuel / h.tank));
+    // resplandor de los aparatos en el metal: sube con la carga y el turbo, y se hunde un instante con los golpes
+    this.opa(this.capa.brillo, (0.3 + 0.45 * fu + (h.turbo ? 0.25 : 0)) * (br < 1.2 ? 1 - 0.5 * tic : 1)); this.nieve = Math.max(0, this.nieve - dt * 1.6); if (this.mirror?.mal) this.mirror.mal = Math.max(0, this.mirror.mal - dt * 4);
+    // lo que no para de moverse va a 30 por segundo y en dos fotogramas alternos, para que nunca caiga todo en el mismo
+    const a30 = t - this.to > 1 / 40, b30 = this.par; if (a30) this.to = t; this.par = a30; if (b30 && !this.osc.hidden) this.onda?.(t, Math.min(1, h.speed / 110), h.turbo, this.nieve);
+    // cada instrumento se repinta solo cuando cambia lo suyo
+    this.toca('ruta', `${Math.round(h.progress * NP)},${this.got},${this.marks.length},${this.death ?? ''},${h.ghost === undefined ? '' : Math.round(h.ghost * 232)}`, h);
+    if (a30) this.toca('esfera', `${Math.round(h.speed * 6)},${this.ndl.toFixed(1)},${Math.round(h.thr)},${h.turbo}`, h);
+    if (b30) this.toca('carga', `${Math.ceil(h.fuel)},${Math.round(fu * 40)},${this.blink},${h.turbo}`, h);
+    if (a30) this.toca('rebote', `${Math.round(h.q * 24)},${h.chain},${this.pop.toFixed(1)}`, h); this.toca('escudo', `${h.shield}`, h); this.toca('grav', `${Math.round(h.g * 10)}`, h); this.toca('tiempo', h.time.toFixed(2), h); if (b30) this.toca('rival', h.delta === undefined ? '-' : `${Math.floor(t * 12)}`, h);
   }
+  private dib: Record<Sitio, (c: C2, h: CabinState) => void> = {
+    // matriz de puntos: recorrido, controles, última caída y fantasma
+    ruta: (c, h) => { const [off, on] = this.lam.puntos, y = deY(VENT.ruta), n = Math.round(h.progress * NP), X = (k: number) => -NP * 2 + k * NP * 4; copia(c, off!, 0, 0, y); if (n) copia(c, on!, 0, 0, y, 1, n / NP); this.marks.forEach((k, i) => { const x = X(k); c.fillStyle = '#05090a'; c.fillRect(x - 5.2, y - 6, 10.4, 12); c.fillStyle = i < this.got ? '#7dffb8' : BONE; c.beginPath(); c.moveTo(x, y - 5.4); c.lineTo(x + 4.2, y); c.lineTo(x, y + 5.4); c.lineTo(x - 4.2, y); c.fill(); }); if (this.death !== undefined) { c.fillStyle = RED; c.fillRect(X(this.death) - 1.5, y - 5.5, 3, 11); } if (h.ghost !== undefined) { c.fillStyle = '#9fe8bf'; const x = X(h.ghost); c.beginPath(); c.moveTo(x - 4, y - 6); c.lineTo(x + 4, y - 6); c.lineTo(x, y - 0.5); c.fill(); } },
+    // marca del acelerador, arco recorrido y la cifra en tres Nixie
+    esfera: (c, h) => { let a = A0 + (SW * Math.min(VMAX, h.thr)) / VMAX; c.fillStyle = BONE; c.save(); c.translate(0, 126); c.rotate(a); c.beginPath(); c.moveTo(70, 0); c.lineTo(77, -4); c.lineTo(77, 4); c.fill(); c.restore(); c.globalAlpha = 0.34; c.lineWidth = 8; c.strokeStyle = this.sig; c.beginPath(); a = A0 + (SW * Math.min(VMAX, this.ndl)) / VMAX; c.arc(0, 126, 62, A0, a); c.stroke(); c.globalAlpha = 1; const s = String(Math.round(h.speed * 6)).padStart(3, ' '); for (let i = 0; i < 3; i++) this.nixie(c, this.lam.nv, s[i]!, -23 + i * 23, 160, h.turbo ? 0.7 : 0); },
+    // una válvula por cada octavo de carga: la que se está gastando se va apagando
+    carga: (c, h) => { const f = Math.max(0, Math.min(1, h.fuel / h.tank)) * 8; for (let i = 0; i < 8; i++) { const k = Math.min(1, f - i), x = -339.5 + 23.57 * i, baja = f <= 2, hueco = h.fuel < h.tank * 0.2 && !this.blink; if (k > 0) copia(c, this.lam.fil, baja ? 1 : h.turbo ? 2 : 0, x, 149, (0.35 + 0.65 * k) * (hueco ? 0.25 : 1)); } escribe(c, this.blink ? this.lam.rojo : this.lam.hueso, String(Math.ceil(h.fuel)), -170, 101); copia(c, this.lam.tur, h.turbo ? 1 : 0, -310, 96); },
+    rebote: (c, h) => { ojo(c, this.lam.fos, 212, 130, h.q); const s = h.chain ? String(Math.min(99, h.chain)).padStart(2, ' ') : '  '; for (let i = 0; i < 2; i++) this.nixie(c, this.lam.nc, s[i]!, 286 + i * 37, 133, this.pop); },
+    escudo: (c, h) => { for (let i = 0; i < 3; i++) copia(c, this.lam.pla, i >= h.shield ? 3 : h.shield === 1 ? 1 : h.shield > 3 ? 2 : 0, -522 + i * 58, 112); },
+    grav: (c, h) => { escribe(c, this.lam.lcd, String(Math.round(h.g * 10)), -450, 165); floja(c, this.lam.lcd, -450, 165); c.fillStyle = 'rgba(255,181,74,.16)'; c.fillRect(-442, 162, 58, 6); c.fillStyle = '#ffb54a'; c.fillRect(-442, 162, 58 * Math.min(1, h.g / 60), 6); },
+    tiempo: (c, h) => { const z = Math.max(0, h.time); escribe(c, this.lam.vfd, `${Math.floor(z / 60)}:${(z % 60).toFixed(2).padStart(5, '0')}`, 545, 112); },
+    // el LCD es lento: debajo queda un resto de la cifra anterior
+    rival: (c, h) => { if (h.delta === undefined) return; const s = `${h.delta < 0 ? '-' : ''}${Math.abs(h.delta).toFixed(2)}`; if (this.resto) escribe(c, this.lam.lcd, this.resto, 540, 165, 0.24); this.resto = s; escribe(c, this.lam.lcd, s, 540, 165); floja(c, this.lam.lcd, 540, 165); },
+  };
+  private resto = '';
+  /** Una Nixie: las cifras apagadas detrás y, delante, la encendida; `mas` la pone al blanco. */
+  private nixie(c: C2, l: Lamina, ch: string, x: number, y: number, mas: number) { if (!this.fich) copia(c, l, 10, x, y); if (ch === ' ') return; copia(c, l, +ch, x, y); if (mas > 0) { c.globalCompositeOperation = 'lighter'; copia(c, l, +ch, x, y, mas * 0.8); c.globalCompositeOperation = 'source-over'; } }
 }

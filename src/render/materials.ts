@@ -26,6 +26,8 @@ const luz = Array.from({ length: 12 }, () => new THREE.Vector4(0, -9999, 0, 0)),
 const burns = Array.from({ length: 8 }, () => new THREE.Vector4(0, -9999, 0, 0.01)), burnT = Array.from({ length: 8 }, () => new THREE.Vector4()), uBurn: V = sharedArray(burns, 'vec4'), uBurnT: V = sharedArray(burnT, 'vec4'); let si = 0;
 /** Fogonazo que ilumina la pista (se calcula en su sombreador: no es una luz de la escena). */
 export const lightUp = (p: THREE.Vector3, k: number, c: [number, number, number]) => { let i = 0; for (let j = 1; j < 4; j++) if (luz[j]!.w < luz[i]!.w) i = j; luz[i]!.set(p.x, p.y, p.z, k); luzC[i]!.set(c[0], c[1], c[2], 1 + k * 0.05); fuego[i]![0] = k; fuego[i]![1] = 0; };
+/** Suma en `o[2]` y `o[3]` lo que llega de los fogonazos por la izquierda y por la derecha de una cámara (`e`, su matriz): es la luz del panel de mando. */
+export const porLados = (e: ArrayLike<number>, o: number[]) => { for (let i = 0; i < 4; i++) { const l = luz[i]!; if (l.w < 0.3) continue; const x = l.x - e[12]!, y = l.y - e[13]!, z = l.z - e[14]!, d2 = x * x + y * y + z * z, r = (x * e[0]! + y * e[1]! + z * e[2]!) / Math.sqrt(d2 + 1), E = (l.w * 46) / (d2 + 150); o[2] = Math.min(1, o[2]! + E * Math.min(1, Math.max(0.07, 0.52 - 1.4 * r))); o[3] = Math.min(1, o[3]! + E * Math.min(1, Math.max(0.07, 0.52 + 1.4 * r))); } };
 /** La nave: dónde da su sombra de contacto y dónde arden sus toberas. */
 export const nave = (p: THREE.Vector3 | null, a: THREE.Vector3, b: THREE.Vector3, k: number, c: THREE.Color) => { if (!p) { uNave.value.y = -9999; luz[4]!.w = luz[5]!.w = 0; return; } uNave.value.set(p.x, p.y, p.z, 1); luz[4]!.set(a.x, a.y, a.z, k); luz[5]!.set(b.x, b.y, b.z, k); luzC[4]!.set(c.r, c.g, c.b, 0.45); luzC[5]!.copy(luzC[4]!); };
 /** Los tres focos del arco `n` (0 o 1), reflejados en la pista desde lejos. */
@@ -78,7 +80,7 @@ const blando = (a: number, r: number, sol = 1): V => Fn(() => {
   const c: V = output.rgb.toVar(), cae = (m: V, al: V, rl: V): V => { const e: V = max(m.sub(al), 0).toVar(); return min(m, al).add(e.div(e.div(rl).add(1))).div(m); };
   // en hielo, nieve y losa clara el tope de la luz recibida es más bajo: el dibujo del suelo se sigue viendo bajo los focos
   const cl: V = smoothstep(0.2, 0.6, dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))).toVar(), lit: V = max(c.sub(emissive), 0).toVar(), ml: V = max(max(lit.r, lit.g), max(lit.b, 1e-4)).toVar();
-  c.subAssign(lit.mul(cae(ml, float(0.42), float(0.5)).oneMinus()).mul(cl)); if (sol < 1) c.subAssign(lit.mul(smoothstep(320, 80, positionView.z.negate())).mul(1 - sol)); // la escoria no devuelve el sol a ras
+  c.subAssign(lit.mul(cae(ml, float(0.42), float(0.5)).oneMinus()).mul(cl)); c.subAssign(lit.mul(min(pow(ml.div(0.4), -0.7), 1).oneMinus()).mul(cl.oneMinus())); /* suelo oscuro con el sol a ras: comprimido con una potencia y no con un tope, así el dibujo sigue ahí en vez de quedar en blanco */ if (sol < 1) c.subAssign(lit.mul(smoothstep(320, 80, positionView.z.negate())).mul(1 - sol)); // la escoria no devuelve el sol a ras
   const m: V = max(max(c.r, c.g), max(c.b, 1e-4)).toVar(); return vec4(c.mul(cae(m, float(a), float(r))), output.a);
 })();
 

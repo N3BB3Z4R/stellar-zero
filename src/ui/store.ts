@@ -1,7 +1,7 @@
 import { LANG0, setLang } from './i18n.ts';
 import type { Lang } from './i18n.ts';
 
-export interface Settings { lang: Lang; quality: 0 | 1 | 2 | 3 | -1; scale: number; gen: 0 | 1 | 2 /*no, sí, automático*/; motionBlur: number; shake: number; fov: number; bounceRing: boolean; wideWindow: boolean; slow: boolean; checkpoints: boolean; raiders: boolean; rev: number; ghost: boolean; colorblind: boolean; showFps: boolean; volumes: { master: number; engine: number; music: number; fx: number }; keys: Record<'left' | 'right' | 'up' | 'down' | 'jump' | 'restart' | 'pause' | 'turbo' | 'warp', string[]> }
+export interface Settings { lang: Lang; quality: 0 | 1 | 2 | 3 | -1; scale: number; gen: 0 | 1 | 2 /*no, sí, automático*/; motionBlur: number; shake: number; fov: number; bounceRing: boolean; wideWindow: boolean; slow: boolean; checkpoints: boolean; raiders: boolean; rev: number; ghost: boolean; colorblind: boolean; showFps: boolean; panel: 0 | 1 /*completo, compacto*/; volumes: { master: number; engine: number; music: number; fx: number }; keys: Record<'left' | 'right' | 'up' | 'down' | 'jump' | 'restart' | 'pause' | 'turbo' | 'warp', string[]> }
 export interface RunRecord { time: number; fuel: number; chain: number; shield: number; medal: 0 | 1 | 2 | 3; assisted: boolean; date: string; ghost?: number[] }
 /** `unlocked` es el número de niveles abiertos (índices 0..unlocked-1). `medal`: 3 oro, 2 plata, 1 bronce. */
 /** Mejor partida de La Huida. Va aparte: ese modo no lee ni escribe `best` ni `unlocked`. */
@@ -14,7 +14,7 @@ export function defaultSettings(): Settings {
   return {
     lang: LANG0, quality: -1, scale: 1, gen: 2, motionBlur: 0.35, shake: 0.7, fov: 1, bounceRing: true, wideWindow: false, slow: false,
     checkpoints: true, raiders: true, rev: 2, ghost: true, colorblind: false, showFps: false,
-    volumes: { master: 0.8, engine: 0.8, music: 0.7, fx: 0.8 },
+    panel: 0, volumes: { master: 0.8, engine: 0.8, music: 0.7, fx: 0.8 },
     keys: {
       left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'], up: ['ArrowUp', 'KeyW'], down: ['ArrowDown', 'KeyS'],
       jump: ['Space'], turbo: ['ShiftLeft', 'ShiftRight'], warp: ['KeyE', 'KeyF'], restart: ['KeyR'], pause: ['Escape', 'KeyP'],
@@ -33,7 +33,7 @@ function readSettings(raw: unknown): Settings {
   const old = r.rev !== d.rev; if (old) d.checkpoints = true; // ajustes de antes de que los puntos de control vinieran activados
   d.lang = r.lang === 'es' || r.lang === 'en' ? r.lang : d.lang;
   d.quality = [-1, 0, 1, 2, 3].includes(r.quality as number) ? r.quality as Settings['quality'] : d.quality;
-  d.gen = [0, 1, 2].includes(r.gen as number) ? r.gen as Settings['gen'] : d.gen; d.scale = num(r.scale, d.scale, 0.5, 1); d.motionBlur = old ? d.motionBlur : num(r.motionBlur, d.motionBlur, 0, 1);
+  d.gen = [0, 1, 2].includes(r.gen as number) ? r.gen as Settings['gen'] : d.gen; d.panel = r.panel === 1 ? 1 : 0; d.scale = num(r.scale, d.scale, 0.5, 1); d.motionBlur = old ? d.motionBlur : num(r.motionBlur, d.motionBlur, 0, 1);
   d.shake = num(r.shake, d.shake, 0, 1); d.fov = num(r.fov, d.fov, 0.8, 1.2);
   for (const k of ['master', 'engine', 'music', 'fx'] as const) d.volumes[k] = num(vol[k], d.volumes[k], 0, 1);
   for (const k of Object.keys(d.keys) as (keyof Settings['keys'])[]) {

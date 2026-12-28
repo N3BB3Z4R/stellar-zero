@@ -1,0 +1,9 @@
+/* panel compacto: medidas y sitio de cada lienzo los pone panelMini.ts */
+.mini { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.mini > div { position: absolute; will-change: transform; transform-origin: 50% 100%; }
+.mini canvas { position: absolute; }
+.mini .cable { transform-origin: 50% 0; will-change: transform; }
+.mini .raja, .mini .fan, .mini .fuego { opacity: 0; } .mini .fuego, .mini .brillo { will-change: opacity; } .mini .si { opacity: 1; }
+/* ensayo de ui.intro(): el contador de rebote, el fantasma, los fogonazos y los cristales rajados se pintan una vez con la pantalla en negro */
+.ec-hud.previa .mini .reb { transform: none !important; visibility: visible !important; opacity: .004; }
+.ec-hud.previa .mini .raja, .ec-hud.previa .mini .fan, .ec-hud.previa .mini .fuego { opacity: .004 !important; }

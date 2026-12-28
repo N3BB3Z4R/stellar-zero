@@ -27,6 +27,8 @@ export const QUALITY = [
 export type Quality = (typeof QUALITY)[number];
 /** Profundidad de la escena opaca, para que humo y fuego se fundan con lo que tocan. La textura la pone cada `Pipeline`. */
 export const sceneDepth: V = (TSL as any).texture(new THREE.DepthTexture(1, 1)); export const uDepthOn = uniform(0);
+/** Qué parte de la velocidad de la pista lleva en pantalla el polvo de la estela, que viaja con la nave. Dónde hay polvo lo dice el alfa de la imagen: 1, nada (`src/fx/wake.ts`). */
+export const uEstela = uniform(0.16);
 
 export class Pipeline {
   rp: THREE.RenderPipeline; q: Quality;
@@ -51,14 +53,14 @@ export class Pipeline {
     if (q.sss && !off.has('sss')) { const s = sss(depth, camera, sun); s.maxDistance.value = 0.7; s.thickness.value = 0.08; s.quality.value = 0.45; (s as any).useTemporalFiltering = true; this.parts.sss = s; add((n) => builtinShadowContext((s as V).getTextureNode().sample(screenUV).r.mul(farShadow()), sun, n)); } else add((n) => builtinShadowContext(farShadow(), sun, n));
     if (useSSR) { const r = ssr(prev, depth, nrm, { camera, stochastic: false, metalnessNode: null, roughnessNode: mr.g, reflectNonMetals: true } as any); r.maxDistance.value = 45; r.thickness.value = 0.6; r.quality.value = 0.35; r.maxLuminance.value = 8; (r as any).resolutionScale = 0.6; this.parts.ssr = r; const rv: V = r.getTextureNode().sample(screenUV), k = smoothstep(0.5, 0.18, mr.sample(screenUV).g); add((n) => builtinIndirectSpecularContext(rv.mul(k), n)); }
     if (ctx) beauty.contextNode = ctx;
-    const aa: V = taau(col, depth, vel, camera, mr); this.parts.aa = aa;
+    const aa: V = taau(col, depth, vel, camera, mr, uEstela); this.parts.aa = aa;
      this.parts.pre = pre; this.passes = [pre, beauty]; let img: V = convertToTexture(aa); this.eye = new Eye(beauty.renderTarget.texture); const view = this.lens;
     // desenfoque de movimiento por píxel, con longitud limitada y muestreo entramado
     if (!off.has('blur')) {
       const src = img, n = q.blur, blurred = Fn(() => {
-        const u = uv(), px: V = vec2(1).div(vec2(src.size())), base: V = src.sample(u), mk = (p: V) => mr.sample(p).b, e = vec2(1).div(vec2(mr.size())), near: V = smoothstep(0, 0.5, mk(u).mul(2).add(mk(u.add(e))).add(mk(u.sub(e))).add(mk(u.add(e.mul(vec2(1, -1))))).add(mk(u.add(e.mul(vec2(-1, 1))))).add(mk(u.add(vec2(e.x.mul(1.6), 0)))).add(mk(u.sub(vec2(e.x.mul(1.6), 0)))).add(mk(u.add(vec2(0, e.y.mul(1.6))))).add(mk(u.sub(vec2(0, e.y.mul(1.6))))).div(10));
-        const v0: V = vel.sample(u).xy.mul(vec2(0.5, -0.5)).mul(this.uBlur), len = length(v0), c0 = u.sub(vec2(0.5, 0.46)), v = v0.mul(min(float(1), float(0.016).add(this.uTun.mul(0.011)).div(max(len, 1e-5)))).add(c0.mul(smoothstep(0.17, 0.62, length(c0.mul(vec2(1, 0.8))))).mul(this.uTun.mul(0.062))).toVar(), pxs = length(v.div(px)), j: V = interleavedGradientNoise(screenCoordinate.xy).sub(0.5).mul(0.6), acc: V = vec4(base.rgb.mul(0.5), 0.5).toVar();
-        Loop({ start: int(0), end: int(n), type: 'int', condition: '<' }, ({ i }: V) => { const t = float(i).add(j).add(0.5).div(n).sub(0.5), p = u.add(v.mul(t)), vz: V = vel.sample(p).xy; const w = smoothstep(0, 0.35, length(vz).div(max(len.div(max(this.uBlur, 0.01)).mul(2), 1e-5))).add(0.05).mul(mk(p).oneMinus().max(0.001)); acc.addAssign(vec4(src.sample(p).rgb.mul(w), w)); });
+        const u = uv(), px: V = vec2(1).div(vec2(src.size())), base: V = src.sample(u), polvo: V = clamp(base.a.oneMinus(), 0, 1).toVar(), mk = (p: V) => mr.sample(p).b, e = vec2(1).div(vec2(mr.size())), near: V = smoothstep(0, 0.5, mk(u).mul(2).add(mk(u.add(e))).add(mk(u.sub(e))).add(mk(u.add(e.mul(vec2(1, -1))))).add(mk(u.add(e.mul(vec2(-1, 1))))).add(mk(u.add(vec2(e.x.mul(1.6), 0)))).add(mk(u.sub(vec2(e.x.mul(1.6), 0)))).add(mk(u.add(vec2(0, e.y.mul(1.6))))).add(mk(u.sub(vec2(0, e.y.mul(1.6))))).div(10));
+        const v0: V = vel.sample(u).xy.mul(vec2(0.5, -0.5)).mul(this.uBlur).mul(mix(float(1), uEstela, polvo)), len = length(v0), c0 = u.sub(vec2(0.5, 0.46)), v = v0.mul(min(float(1), float(0.016).add(this.uTun.mul(0.011)).div(max(len, 1e-5)))).add(c0.mul(smoothstep(0.17, 0.62, length(c0.mul(vec2(1, 0.8))))).mul(this.uTun.mul(0.062)).mul(polvo.mul(0.7).oneMinus())).toVar(), pxs = length(v.div(px)), j: V = interleavedGradientNoise(screenCoordinate.xy).sub(0.5).mul(0.6), acc: V = vec4(base.rgb.mul(0.5), 0.5).toVar();
+        Loop({ start: int(0), end: int(n), type: 'int', condition: '<' }, ({ i }: V) => { const t = float(i).add(j).add(0.5).div(n).sub(0.5), p = u.add(v.mul(t)), vz: V = vel.sample(p).xy, s: V = src.sample(p).toVar(); const w = smoothstep(0, 0.35, length(vz).div(max(len.div(max(this.uBlur, 0.01)).mul(2), 1e-5))).add(0.05).mul(mk(p).oneMinus().max(0.001)).mul(abs(s.a.sub(base.a)).oneMinus().max(0.02)) /* polvo con polvo y pista con pista: ninguno mancha al otro */; acc.addAssign(vec4(s.rgb.mul(w), w)); });
         // solo se desenfoca lo que de verdad corre por la pantalla: bajo unos píxeles de recorrido y en la silueta de la nave manda la imagen nítida
         return vec4(mix(base.rgb, acc.rgb.div(acc.a), smoothstep(3, 14, pxs).mul(near.oneMinus())), 1);
       })();
@@ -81,14 +83,14 @@ export class Pipeline {
     // three rehace el sombreador de cada efecto siempre que un material nuevo lo pide (setup() marca needsUpdate): medio segundo de tirón. Con una vez basta
     for (const n of [prev, ...Object.values(this.parts)]) if (n?.setup && n !== pre) { const o = n.setup; let r: unknown, done = false; n.setup = function (this: V, b: unknown) { if (!done) { r = o.call(this, b); done = true; return r; } if (!n.isRTTNode) return r; const qm = this._quadMesh; this._quadMesh = null; const v = o.call(this, b); this._quadMesh = qm; return v; }; } // las RTT sí deben prepararse en cada sombreador que las lee, sin rehacer el suyo
     this.rp.outputNode = vec4(clamp(rearView.over(uv(), out.rgb).add(grain), 0, 1), 1);
-    const see = new URLSearchParams(location.search).get('ver'); if (see) this.rp.outputNode = see === 'mask' ? vec4(vec3(mr.sample(uv()).b), 1) : vec4(abs(vel.sample(uv()).xy).mul(4), 0, 1);
+    const see = new URLSearchParams(location.search).get('ver'); if (see) this.rp.outputNode = see === 'mask' ? vec4(vec3(mr.sample(uv()).b), 1) : see === 'polvo' ? vec4(vec3((aa.getTextureNode() as V).sample(uv()).a.oneMinus()), 1) : vec4(abs(vel.sample(uv()).xy).mul(4), 0, 1);
   }
   look(w: WorldLook) { this.eye.jump.value = 1; this.uExposure.value = w.exposure; this.uSat.value = w.sat; this.uGrade.value.set(...w.grade); this.uLift.value = w.lift; this.uShaft.value.set(w.fogSun).multiplyScalar(w.name.startsWith('Ciudad') ? 0.35 : w.name.startsWith('Cintur') ? 0.5 : w.name.startsWith('Horiz') ? 0.6 : w.name.startsWith('Forja') ? 0.7 : 0.6); }
   sunAt(d: THREE.Vector3, cam: THREE.PerspectiveCamera) { const f = this.sv.set(0, 0, -1).transformDirection(cam.matrixWorld).dot(d); this.sv.copy(cam.position).addScaledVector(d, 1000).project(cam); this.uSunUv.value.set(this.sv.x * 0.5 + 0.5, 0.5 - this.sv.y * 0.5, Math.max(0, Math.min(1, f * 1.6 - 0.2))); }
   /** Con pantallas pequeñas sobra gráfica: se calcula a una fracción mayor para que 1080p no se vea pastoso. */
   fit(outH: number) { const s = Math.min(0.88, Math.max(this.q.scale, this.q.scale * this.q.maxH / outH)); if (Math.abs(s - this.scale) > 0.01) { this.scale = s; for (const p of this.passes) p.setResolutionScale(s); } }
   /** Con generación de fotogramas la imagen final se guarda en `shot`; el fotograma intermedio la adelanta medio paso con los vectores de movimiento. */
-  gen = false; private shot?: THREE.RenderTarget; private warp?: THREE.RenderPipeline; private uStep = uniform(0); private vt: V; private rr: THREE.WebGPURenderer;
+  gen = false; private shot?: THREE.RenderTarget; private warp?: THREE.RenderPipeline; private uStep = uniform(0); private vt: V; private pt?: V; private rr: THREE.WebGPURenderer;
   render(dt = 0.016) {
     this.lens.update(dt); this.draw(); this.eye.update(this.rr, dt);
   }
@@ -99,8 +101,8 @@ export class Pipeline {
   }
   between() { this.show(0.5); }
   private show(k: number) {
-    if (!this.shot) return; if (!this.warp) { const w = (this.warp = new THREE.RenderPipeline(this.rr)), T: V = (TSL as any).texture(this.shot.texture), v = (u: V) => this.vt.sample(u).xy.mul(vec2(0.5, -0.5)); w.outputColorTransform = false; w.outputNode = Fn(() => { const u: V = uv(), a = v(u).mul(this.uStep), b = v(clamp(u.sub(a), 0, 1)).mul(this.uStep); return vec4(T.sample(clamp(u.sub(b), 0.0005, 0.9995)).rgb, 1); })(); }
-    this.uStep.value = k; this.warp.render();
+    if (!this.shot) return; if (!this.warp) { const w = (this.warp = new THREE.RenderPipeline(this.rr)), T: V = (TSL as any).texture(this.shot.texture), P: V = (this.pt = (TSL as any).texture(this.parts.aa.getTextureNode().value)), v = (u: V) => this.vt.sample(u).xy.mul(vec2(0.5, -0.5)).mul(mix(float(1), uEstela, clamp(P.sample(u).a.oneMinus(), 0, 1))) /* el polvo de la estela va con la nave */; w.outputColorTransform = false; w.outputNode = Fn(() => { const u: V = uv(), a = v(u).mul(this.uStep), b = v(clamp(u.sub(a), 0, 1)).mul(this.uStep); return vec4(T.sample(clamp(u.sub(b), 0.0005, 0.9995)).rgb, 1); })(); }
+    this.pt!.value = this.parts.aa.getTextureNode().value; this.uStep.value = k; this.warp.render();
   }
   dispose() { this.rp.dispose(); this.warp?.dispose(); this.shot?.dispose(); for (const k in this.parts) this.parts[k]?.dispose?.(); }
 }
