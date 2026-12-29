@@ -18,6 +18,8 @@
 
 You fly a ship welded together from scrap, on roads hung over nothing. Behind you comes the **Harvester**, a rolling fortress that chews up the track as it goes. Drop below 250 km/h and it starts closing in; stay there and it swallows you. Around you, gangs of raiders dive, shoot, crash and burn. Ahead, there is always a gap that looks too wide.
 
+<p align="center"><img src="docs/harvester.jpg" alt="Too slow: the Harvester's teeth close over the ship" width="80%"></p>
+
 Stellar Zero is a speed-and-jump arcade game built with **WebGPU** and [three.js](https://threejs.org). It is inspired by *SkyRoads* and the other void racers of the nineties, with its own ship, tracks, worlds, physics, music and sound. There is nothing to install.
 
 ## Play
@@ -77,7 +79,7 @@ Three tracks each. Gravity and weather change from world to world, and every tra
 | 6 | **Storm City** | Rain, neon and a skyscraper that topples until its face becomes your road |
 | 7 | **Horizon** | A tunnel of water under a black hole |
 
-<p align="center"><img src="docs/shipyard.jpg" alt="Frozen Shipyard: a hull turned into a tunnel" width="49%"> <img src="docs/mountain.jpg" alt="The Fallen Mountain: raiders among the ruins" width="49%">
+<p align="center"><img src="docs/shipyard.jpg" alt="Frozen Shipyard: a hull turned into a tunnel" width="49%"> <img src="docs/mountain.jpg" alt="The Fallen Mountain: stone guardians over a flooded gorge" width="49%">
 <img src="docs/belt.jpg" alt="Asteroid Belt: a cracked moon and a ringed planet" width="49%"> <img src="docs/horizon.jpg" alt="Horizon: the last world" width="49%"></p>
 
 ## Under the hood
