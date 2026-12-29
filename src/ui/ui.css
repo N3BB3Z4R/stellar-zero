@@ -280,7 +280,7 @@
 .ec-hud .ruta .puntos i.ya { animation: ec-ya 900ms ease-out; }
 .ec-hud .ruta .yo { position: absolute; left: 0; top: 1.15em; z-index: 3; } .ec-hud .ruta .yo::before { content: ""; position: absolute; left: -.5em; border: .5em solid transparent; border-bottom: .75em solid #fff; border-top: 0; filter: drop-shadow(0 1px 2px rgb(0 0 0 / .8)); }
 .ec-hud .ruta span { position: absolute; top: 2.05em; left: 0; right: 0; text-align: center; font: 600 .95em var(--cond); font-stretch: 75%; letter-spacing: .06em; color: var(--bone); text-shadow: 0 0 .3em #06131a, 0 1px 2px #06131a, 0 0 .9em #06131a; }
-.ec-hud .caidos { position: absolute; top: 1.5em; right: 2em; padding: .1em .9em; font: 700 1.15em var(--cond); font-stretch: 75%; background: rgb(26 9 4 / .72); border-left: 4px solid #ff8a3c; color: #ffd9b8; transform: skewX(var(--lean)); }
+.ec-hud .caidos { position: absolute; top: 1.5em; right: 2em; padding: .1em .9em; font: 700 1.15em var(--cond); font-stretch: 75%; background: rgb(26 9 4 / .72); border-left: 4px solid #ff8a3c; color: #ffd9b8; transform: skewX(var(--lean)); transform-origin: 100% 0; }
 .ec-hud .jefe { position: absolute; top: 4.6em; left: 50%; width: min(34em, 46vw); transform: translateX(-50%) skewX(var(--lean)); display: grid; grid-template-columns: auto 1fr; gap: .1em .7em; align-items: baseline; color: #ffe2cc; text-shadow: 0 2px 8px #000; }
 .ec-hud .jefe[hidden] { display: none; }
 .ec-hud .jefe small { font: 700 .8em var(--cond); letter-spacing: .14em; color: #ff8a3c; }

@@ -421,7 +421,7 @@ export class Ui {
   }
 
   /** Saqueadores derribados en esta vuelta. */
-  wrecks(n: number): void { this.cuenta.derribos = n; const e = this.hud.caidos; e.hidden = !n; e.textContent = L.hud.wrecks(n); if (n) { e.classList.remove('pop'); void e.offsetWidth; e.classList.add('pop'); } }
+  wrecks(n: number, como: '' | 'muro' | 'vacio' | 'carambola' | 'choque' = ''): void { this.cuenta.derribos = n; const e = this.hud.caidos; e.hidden = !n; e.textContent = L.hud.wrecks(n) + (como && ' · ' + L.hud.fin[como]); if (n) { e.classList.remove('pop'); void e.offsetWidth; e.classList.add('pop'); } }
 
   /** Vida del Caudillo: nombre y barra que se va rompiendo. */
   boss(name: string | null, k: number): void { const e = this.hud.jefe; if (name === null) { e.hidden = true; return; } if (e.hidden) { e.hidden = false; e.children[0]!.textContent = L.hud.boss; e.children[1]!.textContent = name; } (e.querySelector('b') as HTMLElement).style.transform = `scaleX(${Math.min(1, k).toFixed(3)})`; e.classList.toggle('roto', k < 0.33); }

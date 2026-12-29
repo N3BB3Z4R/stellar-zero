@@ -26,6 +26,10 @@ export class Trazos {
   }
   /** Recta de `a` a `b`; con `arco`, comba hacia `U`. */
   linea(a: P3, b: P3, w: number, c: RGB, k = 1, o: { cola?: number; punta?: number; arco?: number; U?: P3 } = {}) { for (let j = 0; j < M; j++) { const u = j / (M - 1); A.lerpVectors(a, b, u); if (o.arco && o.U) A.addScaledVector(o.U, Math.sin(u * Math.PI) * o.arco); this.pt.set([A.x, A.y, A.z], j * 3); } this.cinta(w, c, k, o.cola ?? 0, o.punta ?? 0); }
+  /** Escuadra de `a` a `b` doblando en `e`: las esquinas de la mira. */
+  escuadra(a: P3, e: P3, b: P3, w: number, c: RGB, k = 1) { const m = (M - 1) / 2; for (let j = 0; j < M; j++) { const u = j / m; if (u <= 1) A.lerpVectors(a, e, u); else A.lerpVectors(e, b, u - 1); this.pt.set([A.x, A.y, A.z], j * 3); } this.cinta(w, c, k, 0, 0); }
+  /** Aro de radio `r` en el plano de `R` y `U`, en dos mitades. */
+  aro(p: P3, R: P3, U: P3, r: number, w: number, c: RGB, k = 1) { for (let h = 0; h < 2; h++) { for (let j = 0; j < M; j++) { const g = (h + j / (M - 1)) * Math.PI; A.copy(p).addScaledVector(R, Math.cos(g) * r).addScaledVector(U, Math.sin(g) * r); this.pt.set([A.x, A.y, A.z], j * 3); } this.cinta(w, c, k, 0, 0); } }
   /** Descarga quebrada de `a` a `b`: desviaciones de varios tamaños que cambian en cada llamada. */
   rayo(a: P3, b: P3, amp: number, w: number, c: RGB, k = 1, punta = 0.35) {
     const L = a.distanceTo(b), z = Math.min(amp, L * 0.16); X.subVectors(b, a).normalize(); B.set(X.y, X.z, X.x).cross(X).normalize(); const E = Y.clone().crossVectors(X, B), f = Math.random() * 9, h = Math.random() * 9; const bx = B.x, by = B.y, bz = B.z;
