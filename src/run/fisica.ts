@@ -23,12 +23,14 @@ function firme(lv: Level, st: State, s: number, x: number, y: number): boolean {
   for (const id of lv.bladeIndex[Math.floor(s / BUCKET)] ?? []) { const q = lv.blades[id]!; if (Math.abs(q.s - s) < 6 && Math.hypot(q.x - x, q.y - y) < q.r1 + 2) return false; }
   return suelo;
 }
-/** ¿Se sobrevive tres cuartos de segundo sin tocar nada, saliendo ahí dentro de `d` segundos? Es el tiempo que hay para situarse. */
-function vive(lv: Level, st: State, a: { s: number; x: number; y: number }, d: number): boolean { const c = cloneState(st), i: Input = { dir: 0, jump: false, thr: 0 }; parte(lv, c, 'cable', a, d, null); c.viaje = null; c.cables = 0; c.t += d; c.s = a.s; c.x = a.x; c.y = a.y + 0.3; c.v = Math.max(st.v, 62); c.vy = -1; for (let n = 0; n < 90 && !c.dead && !c.done; n++) step(lv, c, i); return !c.dead; }
+/** Segundos de vía libre que se buscan al aterrizar de un tirón o de un salto warp. */
+const LIBRE = 1.5;
+/** Segundos que se sobrevive sin tocar nada, saliendo ahí dentro de `d` segundos: el tiempo que hay para situarse. Como mucho, `LIBRE`. */
+function vive(lv: Level, st: State, a: { s: number; x: number; y: number }, d: number): number { const c = cloneState(st), i: Input = { dir: 0, jump: false, thr: 0 }; parte(lv, c, 'cable', a, d, null); c.viaje = null; c.cables = 0; c.t += d; c.s = a.s; c.x = a.x; c.y = a.y + 0.3; c.v = Math.max(st.v, 62); c.vy = -1; const t0 = c.t; while (!c.dead && !c.done && c.t - t0 < LIBRE) step(lv, c, i); return c.dead ? c.t - t0 : LIBRE; }
 /** Sitio desde `s` donde se puede aparecer: suelo firme y `libre` metros sin nada delante. Gana el que menos te cambia de carril, aunque quede un poco más lejos: un carril ajeno puede no llevar a ninguna parte. */
 export function salida(lv: Level, st: State, s: number, x: number, y: number, d = 0.4): { s: number; x: number; y: number } | null {
-  type Sitio = { s: number; x: number; y: number; c: number }; let reserva: Sitio | null = null, pruebas = 16; const malos: Sitio[] = [];
-  for (const [libre, alcance] of [[46, 130], [30, 130], [46, 240], [16, 240]] as const) {
+  type Sitio = { s: number; x: number; y: number; c: number }; let reserva: Sitio | null = null, mejor = -1, pruebas = 40; const malos: Sitio[] = [];
+  for (const [libre, alcance] of [[46, 130], [46, 240], [30, 240], [16, 240]] as const) {
     const l: Sitio[] = [];
     for (let q = Math.max(6, s); q < Math.min(s + alcance, lv.length - 6); q += 4) for (const id of lista(lv, q)) {
       const b = lv.blocks[id]!, n = fijo(st, b); if (!n || q < b.s0 + 2 || q > b.s1) continue; const top = topAt(b, q);
@@ -37,7 +39,7 @@ export function salida(lv: Level, st: State, s: number, x: number, y: number, d 
         if (ok) l.push({ s: q, x: px, y: top, c: Math.abs(px - x) + Math.abs(top - y) * 0.6 + (q - s) * 0.1 });
       }
     }
-    for (const k of l.sort((a, b) => a.c - b.c)) { if (malos.some((m) => Math.abs(m.s - k.s) < 12 && Math.abs(m.x - k.x) < 3)) continue; if (vive(lv, st, k, d)) return k; reserva ??= k; malos.push(k); if (!--pruebas) return reserva; }
+    for (const k of l.sort((a, b) => a.c - b.c)) { if (malos.some((m) => Math.abs(m.s - k.s) < 12 && Math.abs(m.x - k.x) < 3)) continue; const t = vive(lv, st, k, d); if (t >= LIBRE) return k; if (t > mejor) { mejor = t; reserva = k; } malos.push(k); if (!--pruebas) return reserva; }
   }
   return reserva;
 }

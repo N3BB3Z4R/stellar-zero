@@ -57,6 +57,7 @@ export interface State {
   tiltT: number; tiltSide: number; prevJump: boolean; pressAge: number;
   surf: Surf; ground: number; chain: number; best: number; support: number;
   grazeCd: number; emberT: number; lowWarned: boolean;
+  /** segundos que quedan de salida suave tras reaparecer */ sale?: number;
   dead: 0 | 1 | 2 | 3; // 1 choque, 2 caída, 3 sin combustible
   turbo: boolean; done: boolean; jumps: number; nears: number;
   /** atajo en curso (n), ya hecho (-n) o ninguno (0). Solo informa: no cambia la física */ atajo: number;

@@ -120,7 +120,7 @@ export function step(lv: Level, st: State, inp: Input, ev: SimEvent[] | null = n
   st.t += dt; if (K && antes(lv, st, inp, ev)) return;
   const pressed = inp.jump && !st.prevJump, released = !inp.jump && st.prevJump; st.prevJump = inp.jump;
   st.pressAge = pressed ? 0 : st.pressAge + dt;
-  if (st.grazeCd > 0) st.grazeCd -= dt;
+  if (st.grazeCd > 0) st.grazeCd -= dt; if (st.sale) st.sale = Math.max(0, st.sale - dt);
 
   // --- velocidad y combustible: se gasta por tiempo, no por distancia
   st.thr = Math.min(T.vMax, Math.max(T.vMin, st.thr + inp.thr * (inp.thr < 0 ? T.thrustDown : st.thr < T.vSoft ? T.thrustUp : T.thrustTop) * dt));
@@ -134,7 +134,7 @@ export function step(lv: Level, st: State, inp: Input, ev: SimEvent[] | null = n
     if (tb && !(st.surf === 'impulso' && st.mode !== 1)) st.v = move(st.v, T.vTurbo, T.turboAccel * (K ? K.empuje : 1) * dt);
     else if (st.mode !== 1 && st.surf === 'impulso' && st.ground >= 0) st.v = move(st.v, Math.max(T.vBoost, st.v), T.boostAccel * dt);
     else if (st.mode !== 1 && st.surf === 'freno' && st.ground >= 0 && st.v > T.vBrake) st.v = move(st.v, T.vBrake, T.brakeDecel * dt);
-    else st.v = move(st.v, st.thr, (st.v > st.thr ? (st.v > T.vSoft && inp.thr >= 0 ? T.boostDecay : T.thrustDown) : T.follow) * dt);
+    else st.v = move(st.v, st.thr, (st.v > st.thr ? (st.v > T.vSoft && inp.thr >= 0 ? T.boostDecay : T.thrustDown) : st.sale ? T.sale : T.follow) * dt);
   } else {
     st.turbo = false; st.v -= (T.vMax / T.emptyTime) * dt;
     if (st.v < 3) { st.v = 0; st.dead = 3; return; }

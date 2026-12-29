@@ -9,7 +9,7 @@ export const T = {
   // borde
   shipHalf: 2, supportHold: 0.5, tiltTime: 0.15,
   // velocidad
-  vMin: 30, vCruise: 60, vMax: 110, vSoft: 80, vBoost: 100, vTurbo: 135, thrustUp: 24, thrustTop: 14, loose: 0.018, looseMin: 0.22, thrustDown: 34, follow: 40, boostAccel: 70, boostDecay: 12, vBrake: 32, brakeDecel: 62,
+  vMin: 30, vCruise: 60, vMax: 110, vSoft: 80, vBoost: 100, vTurbo: 135, thrustUp: 24, thrustTop: 14, loose: 0.018, looseMin: 0.22, thrustDown: 34, follow: 40, /** lo que tira al reaparecer */ sale: 14, boostAccel: 70, boostDecay: 12, vBrake: 32, brakeDecel: 62,
   // por encima de vSoft la nave se vuelve nerviosa: cada m/s de más quita agarre lateral (loose) hasta looseMin
   // combustible y escudo
   turboDrain: 5, turboAccel: 45, bigAir: 1.5, bigLandFuel: 3,
