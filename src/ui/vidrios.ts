@@ -1,15 +1,15 @@
 // Aparatos de vidrio enteros, con su ampolla y su zócalo (`valvulas.ts` pinta solo la luz, para la chapa de Blender): tubos Nixie, válvulas de vacío, ampollas de plasma, ojo mágico, columnas de neón y cifras VFD y LCD.
 // Cada uno se pinta una vez, en su lámina, al cambiar de tamaño: ahí van los halos y los degradados. En carrera, `pon` solo copia. Medidas en unidades; `S`, píxeles por unidad.
-import { Cifras, lienzo, TAU } from './chatarra.ts';
+import { Cifras, tira, TAU } from './chatarra.ts';
 import type { C2 } from './chatarra.ts';
 
-/** Dibujos del mismo tamaño, uno al lado de otro. */
+/** Dibujos del mismo tamaño, uno al lado de otro. Se pintan todos antes de la primera copia. */
 class Lamina {
-  private k: HTMLCanvasElement; private c: C2; private a: number; private S: number; readonly w: number; readonly h: number;
-  constructor(n: number, w: number, h: number, S: number) { this.w = w; this.h = h; this.S = S; this.a = Math.ceil(w * S); this.k = lienzo(this.a * n, h * S); this.c = this.k.getContext('2d')!; }
+  private k: OffscreenCanvas; private b?: ImageBitmap; private c: C2; private a: number; private S: number; readonly w: number; readonly h: number;
+  constructor(n: number, w: number, h: number, S: number) { this.w = w; this.h = h; this.S = S; this.a = Math.ceil(w * S); [this.k, this.c] = tira(this.a * n, h * S); }
   pinta(i: number, f: (c: C2) => void): void { const { c, a, S } = this; c.save(); c.beginPath(); c.rect(i * a, 0, a, this.k.height); c.clip(); c.setTransform(S, 0, 0, S, i * a, 0); f(c); c.restore(); }
   /** `k`: opacidad. `y0`, `y1`: solo esa franja, de 0 a 1 desde arriba. */
-  copia(c: C2, i: number, x: number, y: number, k = 1, y0 = 0, y1 = 1): void { if (k <= 0.01 || y1 <= y0) return; const { a, S } = this, H = this.k.height, p = Math.round(y0 * H), q = Math.max(1, Math.round(y1 * H) - p), v = c.globalAlpha; c.globalAlpha = v * Math.min(1, k); c.drawImage(this.k, i * a, p, a, q, Math.round(x * S) / S, Math.round(y * S) / S + p / S, a / S, q / S); c.globalAlpha = v; }
+  copia(c: C2, i: number, x: number, y: number, k = 1, y0 = 0, y1 = 1): void { if (k <= 0.01 || y1 <= y0) return; const { a, S } = this, H = this.k.height, p = Math.round(y0 * H), q = Math.max(1, Math.round(y1 * H) - p), v = c.globalAlpha; c.globalAlpha = v * Math.min(1, k); c.drawImage((this.b ??= this.k.transferToImageBitmap()), i * a, p, a, q, Math.round(x * S) / S, Math.round(y * S) / S + p / S, a / S, q / S); c.globalAlpha = v; }
 }
 /** Trazo con halo: dos pasadas difusas y el núcleo. */
 const neon = (c: C2, S: number, t: () => void, g: number, halo: string, medio: string, nucleo: string, f = 1) => { c.lineCap = c.lineJoin = 'round'; c.shadowColor = halo; for (const [w, b, col] of [[g * 2.1, 9 * f, halo], [g * 1.5, 3.4 * f, medio]] as const) { c.shadowBlur = b * S; c.lineWidth = w; c.strokeStyle = col; t(); } c.shadowColor = 'transparent'; c.shadowBlur = 0; c.lineWidth = g * 0.82; c.strokeStyle = nucleo; t(); };

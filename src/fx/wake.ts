@@ -14,7 +14,7 @@ interface Polvo { c: [number, number, number]; a: number; h: number; e: [number,
 const POLVO: Polvo[] = [
   { c: [0.92, 0.74, 0.64], a: 0.95, h: 1, e: [0, 0, 0], p: 1, t: [1.2, 1.3, 1.7], cuerpo: [HUMO, BOLA], cresta: [RACIMO, BOLA] },
   { c: [0.78, 0.94, 1.08], a: 0.95, h: 1.1, e: [1.6, 2, 2.4], p: 1, t: [1.7, 2.1, 2.5], cuerpo: [HUMO, BOLA], cresta: [RACIMO, BOLA] },
-  { c: [0.96, 0.6, 0.33], a: 0.95, h: 0.95, e: [0, 0, 0], p: 1, t: [2.45, 1.42, 0.82], cuerpo: [HUMO, RACIMO], cresta: [RACIMO, BOLA] },
+  { c: [0.96, 0.6, 0.33], a: 0.95, h: 0.95, e: [0, 0, 0], p: 1, t: [2.2, 1.4, 0.9], cuerpo: [HUMO, RACIMO], cresta: [RACIMO, BOLA] },
   { c: [0.38, 0.35, 0.36], a: 0.9, h: 1.25, e: [1.5, 1.2, 0.8], p: 1, t: [1.2, 1.3, 1.6], cuerpo: [HUMO, VACIO], cresta: [VACIO, RACIMO] },
   { c: [0.34, 0.29, 0.28], a: 0.92, h: 1, e: [6, 1.7, 0.2], p: 0.45, t: [1.35, 1.15, 1.2], cuerpo: [HUMO, BOLA], cresta: [RACIMO, BOLA] },
   { c: [0.8, 0.92, 1.02], a: 0.72, h: 1, e: [1.6, 2.3, 2.8], p: 1, t: [1.9, 2.1, 2.4], cuerpo: [HUMO, RACIMO], cresta: [CHORRO, CHORRO] },

@@ -6,7 +6,7 @@ const A = process.argv, arg = (n: string, d: string) => { const i = A.indexOf('-
 const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-unsafe-webgpu', '--ignore-gpu-blocklist', '--mute-audio'] }), p = await b.newPage({ viewport: { width: W, height: H } }); const seen = new Map<string, number>(); p.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') { const k = m.text().slice(0, 500); seen.set(k, (seen.get(k) ?? 0) + 1); } }); p.on('pageerror', (e) => seen.set('[excepción] ' + e.message + (e.stack ?? '').slice(0, 300), 1));
 const fin = async (m: string, c = 1) => { console.log(m); for (const [k, n] of seen) console.log(n + '×', k); await b.close(); process.exit(c); };
 await p.goto(`http://localhost:${arg('port', process.env.PUERTO ?? '5191')}/?q=${arg('q', '2')}&nivel=${lv}&auto=${arg('v', '62')}`);
-for (let i = 0; ; i++) { if (await p.evaluate(() => (window as any).__ready && (window as any).__ec?.raiders)) break; if (i > 100 || [...seen.keys()].some((k) => k.startsWith('[excepción]'))) await fin('no arrancó'); await p.waitForTimeout(400); }
+for (let i = 0; ; i++) { if (await p.evaluate(() => !!((window as any).__ready && (window as any).__ec?.raiders))) break; if (i > 100 || [...seen.keys()].some((k) => k.startsWith('[excepción]'))) await fin('no arrancó'); await p.waitForTimeout(400); }
 await p.evaluate(() => { (window as any).__ec.raiders.cartel = []; });
 for (const sc of scenes) {
   const at = from + scenes.indexOf(sc) * +arg('paso', '420');

@@ -4,9 +4,9 @@ import type { Lang } from './i18n.ts';
 export interface Settings { lang: Lang; quality: 0 | 1 | 2 | 3 | -1; scale: number; gen: 0 | 1 | 2 /*no, sí, automático*/; motionBlur: number; shake: number; fov: number; bounceRing: boolean; wideWindow: boolean; slow: boolean; checkpoints: boolean; raiders: boolean; rev: number; ghost: boolean; colorblind: boolean; showFps: boolean; panel: 0 | 1 /*completo, compacto*/; volumes: { master: number; engine: number; music: number; fx: number }; keys: Record<'left' | 'right' | 'up' | 'down' | 'jump' | 'restart' | 'pause' | 'turbo' | 'warp', string[]> }
 export interface RunRecord { time: number; fuel: number; chain: number; shield: number; medal: 0 | 1 | 2 | 3; assisted: boolean; date: string; ghost?: number[] }
 /** `unlocked` es el número de niveles abiertos (índices 0..unlocked-1). `medal`: 3 oro, 2 plata, 1 bronce. */
-/** Mejor partida de La Huida. Va aparte: ese modo no lee ni escribe `best` ni `unlocked`. */
+/** Mejor partida de La Huida, una por ruta. Va aparte: ese modo no escribe `best` ni `unlocked`. */
 export interface HuidaRecord { mapas: number; derribos: number; tiempo: number; mejoras: number; completa: boolean; fecha: string }
-export interface Store { settings: Settings; best: Record<string, RunRecord>; unlocked: number; huida?: HuidaRecord; /** Atajos encontrados en cada nivel, por su número. */ atajos?: Record<string, number[]> }
+export interface Store { settings: Settings; best: Record<string, RunRecord>; unlocked: number; huida?: HuidaRecord; /** la ruta de los 21 mapas */ huidaLarga?: HuidaRecord; /** Atajos encontrados en cada nivel, por su número. */ atajos?: Record<string, number[]> }
 
 const KEY = 'stellar-zero:store', VERSION = 1;
 
@@ -54,6 +54,11 @@ function readRecord(raw: unknown): RunRecord | null {
   return rec;
 }
 
+function leeHuida(raw: unknown): HuidaRecord | undefined {
+  const h = obj(raw); if (typeof h.mapas !== 'number') return undefined;
+  return { mapas: num(h.mapas, 0, 0, 21), derribos: num(h.derribos, 0, 0, 1e5), tiempo: num(h.tiempo, 0, 0, 1e6), mejoras: num(h.mejoras, 0, 0, 99), completa: bool(h.completa, false), fecha: typeof h.fecha === 'string' ? h.fecha : '' };
+}
+
 export function loadStore(): Store {
   let raw: Obj = {};
   try { const p = obj(JSON.parse(localStorage.getItem(KEY) ?? 'null')); if (p.v === VERSION) raw = p; } catch { /* datos corruptos o sin acceso: se parte de cero */ }
@@ -63,13 +68,12 @@ export function loadStore(): Store {
   const forced = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('lang') : null;
   if (forced === 'es' || forced === 'en') settings.lang = forced;
   setLang(settings.lang);
-  const h = obj(raw.huida), huida: HuidaRecord | undefined = typeof h.mapas === 'number' ? { mapas: num(h.mapas, 0, 0, 21), derribos: num(h.derribos, 0, 0, 1e5), tiempo: num(h.tiempo, 0, 0, 1e6), mejoras: num(h.mejoras, 0, 0, 99), completa: bool(h.completa, false), fecha: typeof h.fecha === 'string' ? h.fecha : '' } : undefined;
   const atajos: Record<string, number[]> = {}; for (const [id, v] of Object.entries(obj(raw.atajos))) if (Array.isArray(v)) { const n = v.filter((q): q is number => Number.isInteger(q) && q > 0 && q < 100); if (n.length) atajos[id] = [...new Set(n)]; }
-  return { settings, best, unlocked: Math.floor(num(raw.unlocked, 1, 1, 999)), huida, atajos };
+  return { settings, best, unlocked: Math.floor(num(raw.unlocked, 1, 1, 999)), huida: leeHuida(raw.huida), huidaLarga: leeHuida(raw.huidaLarga), atajos };
 }
 
 export function saveStore(s: Store): void {
-  const put = (best: Store['best']) => localStorage.setItem(KEY, JSON.stringify({ v: VERSION, settings: s.settings, best, unlocked: s.unlocked, huida: s.huida, atajos: s.atajos }));
+  const put = (best: Store['best']) => localStorage.setItem(KEY, JSON.stringify({ v: VERSION, settings: s.settings, best, unlocked: s.unlocked, huida: s.huida, huidaLarga: s.huidaLarga, atajos: s.atajos }));
   try { put(s.best); } catch {
     // sin espacio: se sacrifican los fantasmas antes que los récords
     try { put(Object.fromEntries(Object.entries(s.best).map(([k, r]) => [k, { ...r, ghost: undefined }]))); } catch { /* almacenamiento no disponible */ }

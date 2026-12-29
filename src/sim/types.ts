@@ -46,7 +46,7 @@ export type SimEvent =
   | { t: 'crash' } | { t: 'fall' } | { t: 'boost' } | { t: 'brake' } | { t: 'shatter'; id: number } | { t: 'collapse'; id: number }
   | { t: 'arrive'; id: number } | { t: 'finish' } | { t: 'lowfuel' } | { t: 'empty' } | { t: 'tilt'; side: number } | { t: 'ember' } | { t: 'turbo' } | { t: 'bigland'; air: number }
   | { t: 'atajo'; id: number; /** false al subir la rampa, true al pisar la última pieza */ fin: boolean }
-  /** solo en La Huida */ | { t: 'aire' } | { t: 'burbuja' } | { t: 'warp' | 'cable'; s: number } | { t: 'llega'; k: 'warp' | 'cable' };
+  /** solo en La Huida */ | { t: 'aire' } | { t: 'burbuja' } | { t: 'warp' | 'cable'; s: number } | { t: 'llega'; k: 'warp' | 'cable' } | { t: 'ariete'; /** como en `rotos` */ id: number };
 
 export interface State {
   t: number; s: number; x: number; y: number; vx: number; vy: number; v: number; thr: number;
@@ -62,7 +62,7 @@ export interface State {
   /** atajo en curso (n), ya hecho (-n) o ninguno (0). Solo informa: no cambia la física */ atajo: number;
   /** [id, tiempo] de tramos pisados o activados; se comparte entre copias y nunca se muta */
   marks: ReadonlyArray<readonly [number, number]>; cells: ReadonlyArray<number>;
-  /** Mejoras de La Huida; en los mapas sueltos no existe nada de esto. */ kit?: Kit; aire?: number; regen?: number; cables?: number; viaje?: Viaje | null; viajeT?: number;
+  /** Mejoras de La Huida; en los mapas sueltos no existe nada de esto. */ kit?: Kit; aire?: number; regen?: number; cables?: number; viaje?: Viaje | null; viajeT?: number; arietes?: number; /** obstáculos reventados: el número del bloque, o -1 menos el del aspa */ rotos?: ReadonlyArray<number>;
 }
 
 /** Velocidad que pide la pista en `s`, si pide más de `v`. */

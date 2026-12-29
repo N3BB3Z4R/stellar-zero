@@ -4,7 +4,7 @@ import { T } from '../sim/tuning.ts';
 import type { Block, Input, Level, SimEvent, State } from '../sim/types.ts';
 
 /** Mejoras con efecto físico. Se comparte entre copias del estado y nunca se muta. */
-export interface Kit { /** saltos en el aire */ saltos: number; /** lo que gasta y empuja el turbo, 1 = de serie */ gasto: number; empuje: number; /** metros de más para coger celdas */ iman: number; /** escudos de más y segundos para recuperar uno (0 = no) */ escudo: number; regen: number; /** metros del warp */ warp: number }
+export interface Kit { /** saltos en el aire */ saltos: number; /** lo que gasta y empuja el turbo, 1 = de serie */ gasto: number; empuje: number; /** metros de más para coger celdas */ iman: number; /** veces que cunde el combustible */ dura: number; /** parte del agarre que se pierde al correr, 1 = de serie */ suelto: number; /** por cuánto se multiplica la nota de un rebote */ rebote: number; /** escudos de más y segundos para recuperar uno (0 = no) */ escudo: number; regen: number; /** metros del warp */ warp: number }
 /** Trayecto sin choques ni gravedad: salto warp o tirón del cable. */
 export interface Viaje { k: 'warp' | 'cable'; d: number; s0: number; x0: number; y0: number; s1: number; x1: number; y1: number }
 
@@ -65,6 +65,14 @@ export function saltaEnAire(st: State, cerca: boolean, ev: SimEvent[] | null): b
 }
 /** Se ha caído: si queda cable, vuelve a la pista. */
 export function rescata(lv: Level, st: State, ev: SimEvent[] | null): boolean { if (!st.cables) return false; const a = salida(lv, st, st.s + 14, st.x, st.y + 14, 0.85) ?? salida(lv, st, st.s - 90, st.x, st.y + 14, 0.85) ?? salida(lv, st, st.s - 220, st.x, st.y + 14, 0.85); if (!a) return false; st.cables--; parte(lv, st, 'cable', a, 0.85, ev); return true; }
+/** Lo que hay en los 21 mapas de frente. Si se añade otra clase, `rompe()` de track.ts tiene que saber quitarla de la vista. */
+const SE_ROMPE = new Set<Block['role']>(['wall', 'crane', 'press']);
+/** Choque de frente con un ariete de sobra: revienta lo que hay delante de la nave, aunque sean varias piezas pegadas, y se sigue. Suelos y techos aguantan: sin ellos no habría por dónde ir. */
+export function embiste(lv: Level, st: State, b: Block | null, ev: SimEvent[] | null, aspa = -1): boolean {
+  if (!st.arietes || (b && !SE_ROMPE.has(b.role))) return false; st.arietes--; st.grazeCd = Math.max(st.grazeCd, 0.6); const n = [b ? b.id : -1 - aspa], w = T.hitHalfW + 1.2;
+  if (b) for (const q of lv.blocks) { if (q === b || !SE_ROMPE.has(q.role) || q.s0 > b.s1 + 1.5 || q.s1 < b.s0 - 1.5 || st.rotos?.includes(q.id)) continue; const o = blockOffset(lv, st, q); if (q.x0 + o.x < st.x + w && q.x1 + o.x > st.x - w) n.push(q.id); }
+  st.rotos = [...(st.rotos ?? []), ...n]; for (const id of n) ev?.push({ t: 'ariete', id }); return true;
+}
 /** Escudo máximo. */
 export const tope = (st: State) => T.shield + (st.kit?.escudo ?? 0);
 export type { Block };

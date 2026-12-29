@@ -1,7 +1,8 @@
 // Panel de mando: chapa y cristales quietos, dos luces por lado que solo cambian de opacidad, y cada instrumento en su propio lienzo pequeño. Medidas en unidades de 1/200 del alto.
 import { L } from './i18n.ts';
 import type { WorldLook } from '../render/worlds.ts';
-import { copia, escribe, filamentos, floja, fosforo, type Lamina, lamina, nixies, ojo, osciloscopio, pantalla, plasma, puntos } from './valvulas.ts';
+import { copia, escribe, filamentos, floja, fosforo, type Lamina, lamina, nixies, ojo, pantalla, plasma, puntos } from './valvulas.ts';
+import type { Orden } from './osc-obrero.ts';
 import { type C2, type Capa, CAPAS, CEJA, encaja, esquina, lisa, monitor, TAU, VENT } from './chapa.ts';
 
 /** `luz`: sol por la izquierda y por la derecha, y fogonazos por la izquierda y por la derecha, de 0 a 1. `temblor`: ajuste de quien juega. */
@@ -29,14 +30,14 @@ export class Cockpit {
   mirror: { x: number; y: number; w: number; h: number; /** Golpe reciente: la imagen pierde el sincronismo. */ mal?: number } | null = null;
   private mx = 0; private my = 0; private mr = 0; private W = 0; private H = 0; private u = 1; private r = 1; private sig = '#ff7a59'; private look?: WorldLook; private fuego: readonly number[] = [9, 4, 1.4];
   /** Capas grandes: chapa, sol por cada lado, fuego por cada lado y cristales. En carrera solo se les toca la opacidad. */
-  private capa = {} as Record<'base' | 'izq' | 'der' | 'fizq' | 'fder' | 'brillo' | 'cristal', HTMLCanvasElement>; private osc = document.createElement('canvas'); private onda?: ReturnType<typeof osciloscopio>; private to = 0; private par = false; private nieve = 0; private lam = {} as { nv: Lamina; nc: Lamina; fil: Lamina; pla: Lamina; fos: Lamina; vfd: Lamina; lcd: Lamina; hueso: Lamina; rojo: Lamina; tur: Lamina; puntos: Lamina[] };
+  private capa = {} as Record<'base' | 'izq' | 'der' | 'fizq' | 'fder' | 'brillo' | 'cristal', HTMLCanvasElement>; private osc = document.createElement('canvas'); private hilo = new Worker(new URL('./osc-obrero.ts', import.meta.url), { type: 'module' }); private to = 0; private par = false; private nieve = 0; private lam = {} as { nv: Lamina; nc: Lamina; fil: Lamina; pla: Lamina; fos: Lamina; vfd: Lamina; lcd: Lamina; hueso: Lamina; rojo: Lamina; tur: Lamina; puntos: Lamina[] };
   private pz = {} as Record<Sitio, { k: HTMLCanvasElement; c: C2; key: string }>; private aguja = document.createElement('canvas'); private rajas: HTMLCanvasElement[] = []; private chis = document.createElement('canvas'); private ov = new Map<HTMLElement, number>();
   private fich?: Record<Capa, HTMLImageElement>; private nk = ''; private sucia = true; private tm = 0;
   private sx = 0; private sy = 0; private ax = 0; private ay = 0; private vy0 = 0; private pop = 0; private chain = 0; private t = 0; private ndl = 0; private nv = 0; private sh0 = 3; private rota = -9; private f0 = 0; private blink = false;
   private brasas = Array.from({ length: NB }, () => [0, 0, 0, 0, 0, 1]); private vivas = 0;
   constructor(parent: Element) {
     this.el.className = 'cabina'; const pon = (c: string) => { const k = c === 'aguja' ? this.aguja : c === 'osc' ? this.osc : c === 'chispas' ? this.chis : document.createElement('canvas'); k.className = c; this.el.append(k); return k; };
-    for (const n of ['base', 'izq', 'der', 'fizq', 'fder', 'brillo'] as const) this.capa[n] = pon(n); pon('osc').getContext('2d', { willReadFrequently: true }); for (const n of SITIOS) { const k = pon('pieza'); this.pz[n] = { k, c: k.getContext('2d')!, key: '' }; }
+    for (const n of ['base', 'izq', 'der', 'fizq', 'fder', 'brillo'] as const) this.capa[n] = pon(n); { const k = pon('osc').transferControlToOffscreen(); this.hilo.postMessage({ k } satisfies Orden, [k]); } for (const n of SITIOS) { const k = pon('pieza'); this.pz[n] = { k, c: k.getContext('2d')!, key: '' }; }
     pon('aguja'); for (const _ of RAJA) this.rajas.push(pon('raja')); this.capa.cristal = pon('cristal'); pon('chispas'); parent.appendChild(this.el);
     new ResizeObserver(() => { clearTimeout(this.tm); if (!this.el.clientWidth) return; if (this.nk && this.nk !== this.mide().join()) this.tm = window.setTimeout(() => this.resize(), 120); else this.resize(); }).observe(this.el); void this.trae();
   }
@@ -55,8 +56,10 @@ export class Cockpit {
     if (nk === this.nk && !this.sucia) return; this.nk = nk; this.sucia = false; this.pinta(e);
   }
   private label(c: C2, t: string, x: number, y: number, s = 9.5, al: CanvasTextAlign = 'center', col = 'rgba(236,230,216,.82)') { c.font = `600 ${s}px "Bahnschrift","Segoe UI Variable Display","Segoe UI",sans-serif`; c.textAlign = al; c.textBaseline = 'middle'; c.fillStyle = 'rgba(0,0,0,.6)'; c.fillText(t.toUpperCase(), x, y + 1); c.fillStyle = col; c.fillText(t.toUpperCase(), x, y); }
-  /** Coloca un lienzo pequeño y lo deja listo para pintar en unidades de la cabina, con el cero en el píxel `m`. */
-  private coloca(k: HTMLCanvasElement, x: number, y: number, w: number, h: number, m = this.W / 2) { const { W, H, u } = this, X = Math.round(W / 2 + x * u), Y = Math.round(y * u), s = k.style; k.width = Math.round(w * u); k.height = Math.round(h * u); s.left = `${(X / W) * 100}%`; s.top = `${(Y / H) * 100}%`; s.width = `${(k.width / W) * 100}%`; s.height = `${(k.height / H) * 100}%`; const c = k.getContext('2d')!; c.setTransform(u, 0, 0, u, m - X, -Y); return c; }
+  /** Pone un lienzo pequeño en su sitio de la cabina. Devuelve su esquina y su tamaño en píxeles. */
+  private situa(k: HTMLCanvasElement, x: number, y: number, w: number, h: number) { const { W, H, u } = this, X = Math.round(W / 2 + x * u), Y = Math.round(y * u), a = Math.round(w * u), b = Math.round(h * u), s = k.style; s.left = `${(X / W) * 100}%`; s.top = `${(Y / H) * 100}%`; s.width = `${(a / W) * 100}%`; s.height = `${(b / H) * 100}%`; return [X, Y, a, b] as const; }
+  /** Lo pone en su sitio y lo deja listo para pintar en unidades de la cabina, con el cero en el píxel `m`. */
+  private coloca(k: HTMLCanvasElement, x: number, y: number, w: number, h: number, m = this.W / 2) { const u = this.u, [X, Y, a, b] = this.situa(k, x, y, w, h), c = k.getContext('2d')!; k.width = a; k.height = b; c.setTransform(u, 0, 0, u, m - X, -Y); return c; }
 
   /** Reparte la luz de un lado: fuerte en su esquina y floja en la otra; el fuego, además, baña la chapa cercana aunque le toque sombra. */
   private haz(c: C2, d: string, col: string, e: number) {
@@ -82,7 +85,7 @@ export class Cockpit {
     if (fich) { /* los reflejos, más flojos sobre lo que se lee de reojo: velocidad, carga, escudos y rebote */ const q = this.capa.cristal.getContext('2d')!; q.setTransform(s, 0, 0, s, e * s, CEJA * s); q.globalCompositeOperation = 'destination-out'; q.fillStyle = 'rgba(0,0,0,.72)'; q.fillRect(-44, 138, 88, 47); q.fillStyle = 'rgba(0,0,0,.4)'; for (const n of ['carga', 'escudo', 'rebote'] as const) { const v = VENT[n]; q.fillRect(v[0], v[1], v[2], v[3]); } q.globalCompositeOperation = 'source-over'; }
     /* con margen vacío por debajo: por menos de 128 × 128 píxeles, Firefox no usa la gráfica y repintar cuesta cuatro veces más */ for (const n of SITIOS) { const [x, y, w, h] = SITIO[n]; this.coloca(this.pz[n].k, x, y, w, Math.max(h, 17e3 / (w * u * u)), Math.round(W / 2)); this.pz[n].key = ''; }
     for (const l of Object.values(this.lam).flat()) l.k.close(); this.lam = { nv: nixies(u, 14, 26), nc: nixies(u, 21, 40), fil: filamentos(u), pla: plasma(u), fos: fosforo(u), vfd: pantalla(u, 25, '#c9fff4', 'rgba(120,255,226,.07)', '#1fe0bd'), lcd: pantalla(u, 21, '#ffb54a', 'rgba(255,181,74,.08)'), hueso: pantalla(u, 32, BONE, 'rgba(236,230,216,.06)'), rojo: pantalla(u, 32, RED, 'rgba(236,230,216,.06)'), tur: lamina(u, 70, 18, 2, (q, i) => { q.font = '700 13px "Bahnschrift","Segoe UI",sans-serif'; q.textBaseline = 'middle'; q.fillStyle = i ? '#ffffff' : 'rgba(236,230,216,.13)'; q.fillText(G.turbo, -33, 0); }), puntos: puntos(u, NP, sig) };
-    /* el osciloscopio está en la esquina, que se encoge con la pantalla */ this.osc.hidden = g < 0.3; if (!this.osc.hidden) { const q = this.coloca(this.osc, -566 - 95 * g, 109, 70 * g, 54); this.osc.width = Math.round(70 * g * s); this.osc.height = Math.round(54 * s); this.onda = osciloscopio(q); } this.coloca(this.chis, 0, 0, 150, 110).setTransform(u, 0, 0, u, 75 * u, 40 * u);
+    /* el osciloscopio está en la esquina, que se encoge con la pantalla */ this.osc.hidden = g < 0.3; if (!this.osc.hidden) { const [, , w, h] = this.situa(this.osc, -566 - 95 * g, 109, 70 * g, 54); this.hilo.postMessage({ w, h } satisfies Orden); } this.coloca(this.chis, 0, 0, 150, 110).setTransform(u, 0, 0, u, 75 * u, 40 * u);
   }
 
   /** Cristal rajado: radios quebrados y un par de anillos alrededor del golpe, siempre iguales para que no bailen. */
@@ -124,7 +127,7 @@ export class Cockpit {
     // resplandor de los aparatos en el metal: sube con la carga y el turbo, y se hunde un instante con los golpes
     this.opa(this.capa.brillo, (0.3 + 0.45 * fu + (h.turbo ? 0.25 : 0)) * (br < 1.2 ? 1 - 0.5 * tic : 1)); this.nieve = Math.max(0, this.nieve - dt * 1.6); if (this.mirror?.mal) this.mirror.mal = Math.max(0, this.mirror.mal - dt * 4);
     // lo que no para de moverse va a 30 por segundo y en dos fotogramas alternos, para que nunca caiga todo en el mismo
-    const a30 = t - this.to > 1 / 40, b30 = this.par; if (a30) this.to = t; this.par = a30; if (b30 && !this.osc.hidden) this.onda?.(t, Math.min(1, h.speed / 110), h.turbo, this.nieve);
+    const a30 = t - this.to > 1 / 40, b30 = this.par; if (a30) this.to = t; this.par = a30; if (b30 && !this.osc.hidden) this.hilo.postMessage({ t, gas: Math.min(1, h.speed / 110), turbo: h.turbo, nieve: this.nieve } satisfies Orden);
     // cada instrumento se repinta solo cuando cambia lo suyo
     this.toca('ruta', `${Math.round(h.progress * NP)},${this.got},${this.marks.length},${this.death ?? ''},${h.ghost === undefined ? '' : Math.round(h.ghost * 232)}`, h);
     if (a30) this.toca('esfera', `${Math.round(h.speed * 6)},${this.ndl.toFixed(1)},${Math.round(h.thr)},${h.turbo}`, h);

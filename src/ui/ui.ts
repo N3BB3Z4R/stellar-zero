@@ -9,7 +9,7 @@ import { getLang, L, levelHint, levelName, setLang } from './i18n.ts';
 import { defaultSettings, saveStore } from './store.ts';
 import type { Settings, Store } from './store.ts';
 
-export interface RunResult { levelIndex: number; time: number; fuel: number; chain: number; shield: number; medal: 0 | 1 | 2 | 3; medals: [number, number, number]; record: boolean; assisted: boolean; prevBest?: number }
+export interface RunResult { levelIndex: number; time: number; fuel: number; chain: number; shield: number; medal: 0 | 1 | 2 | 3; medals: [number, number, number]; record: boolean; assisted: boolean; prevBest?: number; /** Las que esta medalla abre en La Huida. */ piezas?: ModId[] }
 export interface UiCallbacks { photo(): void; play(levelIndex: number): void; resume(): void; restart(): void; quit(): void; settings(s: Settings): void; preview(levelIndex: number): void; /** Pantalla de entrada de La Huida. */ huida(): void; sound(k: 'move' | 'ok' | 'back'): void; firstGesture(): void }
 /** `sections` (opcional): metros donde empieza cada tramo, para las marcas de la línea de progreso. */
 export interface LevelInfo { index: number; world: number; id: string; name: string; hint: string; length: number; sections?: number[]; /** Tiempos de oro, plata y bronce. */ medals?: [number, number, number]; /** Cuántos atajos tiene. */ atajos?: number }
@@ -18,7 +18,8 @@ export interface HudState { speed: number; thr: number; fuel: number; shield: nu
 
 import { Cockpit } from './cabina.ts';
 import type { WorldLook } from '../render/worlds.ts';
-import { bandaHuida } from '../run/pantallas.ts';
+import { avisoPiezas, bandaHuida } from '../run/pantallas.ts';
+import type { ModId } from '../run/mods.ts';
 
 import { PanelMini } from './panelMini.ts';
 import type { Panel } from './panelMini.ts';
@@ -200,8 +201,11 @@ export class Ui {
   /** Lo que falta para la medalla siguiente, si se corrió sin ayudas. */
   private queda(lv: LevelInfo) { const r = this.store.best[lv.id]; return r && !r.assisted && lv.medals ? falta(r.time, lv.medals, r.medal) : null; }
 
-  /** Lo mejor que se ha hecho en La Huida, en una línea. */
-  recordHuida(): string { const h = this.store.huida; return !h ? L.run.nunca : h.completa ? L.run.completa(clock(h.tiempo)) : L.run.record(h.mapas, h.derribos); }
+  /** Lo mejor que se ha hecho en La Huida, en una línea: en una de sus dos rutas o, sin decir cuál, en las que se hayan jugado. */
+  recordHuida(larga?: boolean): string {
+    const { huida: a, huidaLarga: b } = this.store, R = L.run, uno = (h: typeof a, of: number) => (!h ? R.nunca : h.completa ? R.completa(clock(h.tiempo)) : R.record(h.mapas, of, h.derribos)), corto = (h: NonNullable<typeof a>, of: number) => (h.completa ? clock(h.tiempo) : `${h.mapas}/${of}`);
+    return larga === undefined && a && b ? R.dos(corto(a, 7), corto(b, 21)) : (larga ?? (!a && !!b)) ? uno(b, 21) : uno(a, 7);
+  }
   /** Pantalla de otro módulo: pone el contenido y dice qué se elige, qué hace Esc y qué teclas propias tiene. */
   ajena(name: 'huida' | 'taller' | 'fin', html: string, f: (s: HTMLElement, item: (e: HTMLElement, ok: () => void, focus?: () => void) => void) => { filas: HTMLElement[][]; atras?: () => void; tecla?: (code: string) => boolean; en?: [number, number]; espera?: number }): HTMLElement {
     const s = this.open(name); s.innerHTML = html; const r = f(s, (e, ok, focus) => this.item(e, { ok, focus })); this.grid = r.filas; this.onBack = r.atras ?? null; this.tecla = r.tecla ?? null; this.lockUntil = performance.now() + (r.espera ?? 0); const [a, b] = r.en ?? [0, 0]; this.wantC = b; this.focus(a, b, false); return s;
@@ -340,7 +344,7 @@ export class Ui {
       <div class="meta">${lv ? `<span>${L.levels.world(lv.world + 1)}</span><span>${esc(levelName(lv.id, lv.name))}</span>` : ''}<span>${R.finish}</span></div>
       <div class="time">${clock(r.time)}</div>
       <div class="tags">${r.record ? `<b class="rec">${R.record}</b>` : ''}${d !== null ? `<span>${R.versus(delta(d))}</span>` : ''}${r.assisted ? `<b class="ec-tag">${R.assisted}</b>` : ''}</div>
-      <ul class="cuts">${cuts}</ul>${K.cerca === undefined ? '' : this.caza(Math.max(1, Math.round(K.cerca)))}
+      <ul class="cuts">${cuts}</ul>${avisoPiezas(r.piezas ?? [])}${K.cerca === undefined ? '' : this.caza(Math.max(1, Math.round(K.cerca)))}
       <dl class="stats">${stat(R.tank, String(Math.round(r.fuel)), R.tankGoal, r.fuel >= 25)}${stat(R.chain, '×' + r.chain, R.chainGoal, r.chain >= 3)}${stat(R.shield, `${Math.round(r.shield)}/3`, R.shieldGoal, r.shield >= 3)}${stat(R.derribos, String(K.derribos), R.derribosDe)}${hay ? stat(R.atajos, L.levels.deAtajos(van, hay), van >= hay ? R.atajosTodos : R.atajosFaltan(hay - van), van >= hay) : ''}</dl>
       <nav class="ec-menu row"></nav></div>${this.legend(L.legend.choose, L.legend.levels)}`;
     const list: [string, string, () => void][] = [[R.again, '', () => this.restart()], [L.menu.levels, '', () => this.quit()]];
@@ -450,7 +454,7 @@ export class Ui {
     e.setAttribute('aria-hidden', 'true'); u.root.classList.add('previa'); setTimeout(() => { u.root.classList.remove('previa'); e.remove(); }, 800);
   }
 
-  death(kind: 'choque' | 'caida' | 'vacio', progress: number, attempts: number): void {
+  death(kind: 'choque' | 'caida' | 'vacio' | 'cazado', progress: number, attempts: number): void {
     const p = Math.min(1, Math.max(0, progress));
     this.deathEl.innerHTML = `<b>${L.death[kind]}</b><div class="line"><i style="left:${p * 100}%"></i></div><span>${L.pct(Math.round(p * 100))}</span><span>${L.hud.attempt(attempts)}</span>`;
     this.hud.cab.death = p;

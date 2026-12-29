@@ -1,4 +1,4 @@
-import { antes, rescata, saltaEnAire, tope } from '../run/fisica.ts';
+import { antes, embiste, rescata, saltaEnAire, tope } from '../run/fisica.ts';
 import { T } from './tuning.ts';
 import type { Blade, Block, Input, Level, Motion, SimEvent, State } from './types.ts';
 
@@ -66,7 +66,7 @@ function support(lv: Level, st: State, up: number, down: number): typeof sup {
   let bestO = 0, cen = 0;
   for (let i = 0; i < list.length; i++) {
     const b = lv.blocks[list[i]];
-    if (b.role === 'roof' && b.th > 90) continue;
+    if (b.role === 'roof' && b.th > 90 || st.rotos?.includes(b.id)) continue;
     if (st.s < b.s0 - 1 || st.s > b.s1 + 0.3) continue;
     const dyn = b.motion || b.trigger; let ox = 0, oy = 0;
     if (dyn) { const o = blockOffset(lv, st, b); if (o.gone) continue; ox = o.x; oy = o.y; }
@@ -126,11 +126,11 @@ export function step(lv: Level, st: State, inp: Input, ev: SimEvent[] | null = n
   st.thr = Math.min(T.vMax, Math.max(T.vMin, st.thr + inp.thr * (inp.thr < 0 ? T.thrustDown : st.thr < T.vSoft ? T.thrustUp : T.thrustTop) * dt));
   if (st.fuel > 0) {
     const over = Math.max(0, (st.v - T.vCruise) / (T.vSoft - T.vCruise));
-    st.fuel = Math.max(0, st.fuel - lv.drain * T.drain * (1 + T.drainFast * over) * dt);
+    st.fuel = Math.max(0, st.fuel - lv.drain * T.drain * (1 + T.drainFast * over) * dt / (K ? K.dura : 1));
     if (st.fuel < 18 && !st.lowWarned) { st.lowWarned = true; ev?.push({ t: 'lowfuel' }); }
     if (st.fuel === 0) ev?.push({ t: 'empty' });
     const tb = !!inp.turbo && st.fuel > 0; if (tb && !st.turbo) ev?.push({ t: 'turbo' }); st.turbo = tb;
-    if (tb) st.fuel = Math.max(0, st.fuel - lv.drain * T.turboDrain * (K ? K.gasto : 1) * dt);
+    if (tb) st.fuel = Math.max(0, st.fuel - lv.drain * T.turboDrain * (K ? K.gasto : 1) * dt / (K ? K.dura : 1));
     if (tb && !(st.surf === 'impulso' && st.mode !== 1)) st.v = move(st.v, T.vTurbo, T.turboAccel * (K ? K.empuje : 1) * dt);
     else if (st.mode !== 1 && st.surf === 'impulso' && st.ground >= 0) st.v = move(st.v, Math.max(T.vBoost, st.v), T.boostAccel * dt);
     else if (st.mode !== 1 && st.surf === 'freno' && st.ground >= 0 && st.v > T.vBrake) st.v = move(st.v, T.vBrake, T.brakeDecel * dt);
@@ -141,7 +141,7 @@ export function step(lv: Level, st: State, inp: Input, ev: SimEvent[] | null = n
   }
 
   // --- rumbo: se fija al tocar o despegar; luego, solo un 10 % de corrección
-  const want = inp.dir * T.latV, grip = Math.max(T.looseMin, 1 - Math.max(0, st.v - T.vSoft - 5) * T.loose), latG = (want ? T.latAccel : T.latRelease) * grip, latA = T.latAir * grip;
+  const want = inp.dir * T.latV, suelto = Math.max(T.looseMin, 1 - Math.max(0, st.v - T.vSoft - 5) * T.loose), grip = K && K.suelto < 1 ? 1 - (1 - suelto) * K.suelto : suelto, latG = (want ? T.latAccel : T.latRelease) * grip, latA = T.latAir * grip;
   if (st.mode === 0) {
     const frost = st.surf === 'escarcha';
     st.vx = move(st.vx, want, (frost ? (inp.dir ? T.frostAccel : T.frostRelease) : latG) * dt);
@@ -179,7 +179,7 @@ export function step(lv: Level, st: State, inp: Input, ev: SimEvent[] | null = n
     const vy0 = st.vy; st.vy -= g * dt; st.y += (vy0 + st.vy) * 0.5 * dt; st.airT += dt; st.jumpT += dt;
     if (st.mode === 2) {
       st.bt += dt;
-      if (pressed) { const k = Math.min(1, st.bt / st.bdur); let q = 4 * k * (1 - k); if (assist) q = Math.min(1, q * 1.5); doJump(st, q, 0, ev); }
+      if (pressed) { const k = Math.min(1, st.bt / st.bdur); let q = 4 * k * (1 - k); if (assist) q = Math.min(1, q * 1.5); if (K && K.rebote > 1) q = Math.min(1, q * K.rebote); doJump(st, q, 0, ev); }
       else if (st.bt > st.bdur + 0.02) { st.mode = 1; st.coyote = 0; st.jumped = true; st.chain = 0; }
     } else {
       if (st.coyote > 0) { if (pressed) { st.vy = 0; doJump(st, 0, 0, ev); } st.coyote -= dt; }
@@ -213,7 +213,7 @@ export function step(lv: Level, st: State, inp: Input, ev: SimEvent[] | null = n
     for (let i = 0; i < idx.length; i++) {
       const b = lv.blocks[idx[i]];
       if (b.trigger?.type === 'arrive' && st.s > b.s0 - (b.trigger.dist ?? 120) && markOf(st, b.id) < 0) { st.marks = [...st.marks, [b.id, st.t]]; ev?.push({ t: 'arrive', id: b.id }); }
-      if (st.s + T.hitHalfL < b.s0 || prevS - T.hitHalfL > b.s1) continue;
+      if (st.s + T.hitHalfL < b.s0 || prevS - T.hitHalfL > b.s1 || st.rotos?.includes(b.id)) continue;
       let ox = 0, oy = 0;
       if (b.motion || b.trigger) { const o = blockOffset(lv, st, b); if (o.gone) continue; ox = o.x; oy = o.y; }
       const top = topAt(b, st.s) + oy, bot = Math.min(b.y0, b.y1) - b.th + oy, x0 = b.x0 + ox, x1 = b.x1 + ox;
@@ -223,7 +223,7 @@ export function step(lv: Level, st: State, inp: Input, ev: SimEvent[] | null = n
         const roofPen = st.y + T.hitH - bot;
         if (roofPen < 0.45 && st.y >= prevY - 0.02) { st.y -= roofPen; if (st.vy > 0) st.vy = 0; hurt(st, 0, ev); continue; }
         const fresh = prevS + T.hitHalfL <= b.s0 + 0.01 || (b.motion?.shape === 'press');
-        if ((fresh && pen > T.cornerForgive) || pen > 1.5) { if (st.v > T.crashV) { st.dead = 1; ev?.push({ t: 'crash' }); return; } st.v = 0; st.s = Math.min(st.s, b.s0 - T.hitHalfL); continue; }
+        if ((fresh && pen > T.cornerForgive) || pen > 1.5) { if (st.v > T.crashV) { if (K && embiste(lv, st, b, ev)) continue; st.dead = 1; ev?.push({ t: 'crash' }); return; } st.v = 0; st.s = Math.min(st.s, b.s0 - T.hitHalfL); continue; }
         const side = st.x < (x0 + x1) / 2 ? 1 : -1; st.x -= side * pen;
         if (st.vx * side > 0) { st.vx = 0; st.commitVx = 0; }
         hurt(st, side, ev); if (st.dead) return;
@@ -234,7 +234,7 @@ export function step(lv: Level, st: State, inp: Input, ev: SimEvent[] | null = n
   const bl = lv.bladeIndex[Math.floor(st.s / BUCKET)];
   if (bl) for (let i = 0; i < bl.length; i++) {
     const b = lv.blades[bl[i]];
-    if (Math.abs(st.s - b.s) < T.hitHalfL + 0.4 && bladeHit(b, st, lv.bpm)) { st.dead = 1; ev?.push({ t: 'crash' }); return; }
+    if (Math.abs(st.s - b.s) < T.hitHalfL + 0.4 && !st.rotos?.includes(-1 - b.id) && bladeHit(b, st, lv.bpm)) { if (K && embiste(lv, st, null, ev, b.id)) continue; st.dead = 1; ev?.push({ t: 'crash' }); return; }
     if (prevS <= b.s + 3 && st.s > b.s + 3 && Math.hypot(st.x - b.x, st.y - b.y) < b.r1) near(st, 0, ev);
   }
   // --- celdas

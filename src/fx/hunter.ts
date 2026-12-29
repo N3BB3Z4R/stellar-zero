@@ -1,4 +1,4 @@
-// La Cosechadora: una fortaleza que devora la pista detrás de ti. Lee la partida y nunca la cambia: mete miedo, no mata.
+// La Cosechadora: una fortaleza que devora la pista detrás de ti. Aquí solo se mueve y se ve: a quién caza lo deciden run/caza.ts en los mapas sueltos y run/huida.ts en La Huida.
 // Cuanto más lento vas, más cerca. Se percibe por la fauce que asoma sobre la cámara, su luz en la pista, los arpones, el temblor, el ruido y el monitor trasero.
 import * as THREE from 'three/webgpu';
 import * as TSL from 'three/tsl';
@@ -11,6 +11,7 @@ import type { WorldLook } from '../render/worlds.ts';
 import { uFogCol, uFogSun, uSun } from '../render/environment.ts';
 import { rearView } from '../render/rearview.ts';
 import { type Blasts, type Ctx, detonate } from './blast.ts';
+import { sitio } from '../run/caza.ts';
 const { attribute, abs, cameraPosition, dot, exp, float, length, max, mix, mx_noise_float, normalLocal, normalView, normalWorld, normalize, positionGeometry, positionViewDirection, positionWorld, pow, sin, smoothstep, time, uniform, uv, vec3, vec4 } = TSL as any;
 type V = any; type P3 = THREE.Vector3; const clamp = THREE.MathUtils.clamp, damp = THREE.MathUtils.damp, rnd = (a: number, b: number) => a + Math.random() * (b - a);
 export interface Fear { sound(e: { t: 'bocina' | 'boom' | 'ram' | 'pasa'; pan: number; dist: number }): void; collapse(dist: number): void; shake(k: number): void; roar(k: number): void }
@@ -19,7 +20,7 @@ const LINKS = 44, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Q2 = new 
 
 export class Hunter extends Colossal {
   /** Metros entre la fauce y la nave. */
-  d = 120; on = false; /** Distancia que manda La Huida; sin valor, la de siempre. */ mando: number | null = null; /** ¿Está en plena acometida? */ get embiste() { return this.lunge > 0; } private avg = 60; private lunge = 0; private next = 14; private drums: THREE.Object3D[] = []; private harp: Harpoon[] = []; private links: THREE.InstancedMesh; private nh = 5; private o = new Float64Array(12); private Y = 0; private t = 0; private arcs: number[] = []; private k = 0; private wild: [number, number][]; private lv: Level; private cu: Curve; private X: Ctx; private B: Blasts; private f: Fear;
+  d = 120; on = false; /** Distancia que manda La Huida; sin valor, la de siempre. */ mando: number | null = null; /** Metros que te ha ganado por ir demasiado despacio (run/caza.ts). */ caza = 0; /** Ya te tiene: la boca sigue de largo y te traga. */ traga = false; /** ¿Está en plena acometida? */ get embiste() { return this.lunge > 0; } private avg = 60; private lunge = 0; private next = 14; private drums: THREE.Object3D[] = []; private harp: Harpoon[] = []; private links: THREE.InstancedMesh; private nh = 5; private o = new Float64Array(12); private Y = 0; private t = 0; private arcs: number[] = []; private k = 0; private wild: [number, number][]; private lv: Level; private cu: Curve; private X: Ctx; private B: Blasts; private f: Fear;
   rear: THREE.Scene; cam = new THREE.PerspectiveCamera(56, 1.3, 1, 900); private rearRoot = new THREE.Group(); private rearTrack: { m: THREE.Mesh; c: THREE.Mesh; b: THREE.Sphere | null }[] = []; private rearDrums: THREE.Object3D[] = []; private uMaw = uniform(v3()); private turn = 0;
   constructor(mats: Materials, look: WorldLook, lv: Level, cu: Curve, track: THREE.Group, arcs: number[], X: Ctx, B: Blasts, f: Fear) {
     super(mats, look); this.lv = lv; this.cu = cu; this.X = X; this.B = B; this.f = f; this.arcs = arcs; const r = mulberry(77), L: Part[] = [], put = (slot: string, g: THREE.BufferGeometry, tint?: number) => L.push({ slot, g: prep(g, r()), tint }), org = (slot: string, g: THREE.BufferGeometry, tint?: number) => L.push({ slot, g: prep(g, r(), false), tint }), E = (x = 0, y = 0, z = 0) => new THREE.Euler(x, y, z);
@@ -63,7 +64,7 @@ export class Hunter extends Colossal {
   }
   override dispose() { super.dispose(); this.links.removeFromParent(); this.links.dispose(); for (const h of this.harp) h.o.removeFromParent(); uHunt.value.set(-9999, 0, 0, 0); }
   add2(scene: THREE.Scene) { scene.add(this.root, this.links, ...this.harp.map((h) => h.o)); }
-  reset(s: number) { this.d = 120; this.avg = 62; this.lunge = 0; this.next = rnd(11, 16); this.nh = rnd(6, 9); this.on = false; this.t = 0; this.k = this.arcs.findIndex((a) => a > s - 60); if (this.k < 0) this.k = 1e9; for (const h of this.harp) { h.on = false; h.o.position.y = -9000; } M.makeScale(0, 0, 0); for (let i = 0; i < LINKS * 4; i++) this.links.setMatrixAt(i, M); this.links.instanceMatrix.needsUpdate = true; }
+  reset(s: number) { this.d = 120; this.caza = 0; this.traga = false; this.avg = 62; this.lunge = 0; this.next = rnd(11, 16); this.nh = rnd(6, 9); this.on = false; this.t = 0; this.k = this.arcs.findIndex((a) => a > s - 60); if (this.k < 0) this.k = 1e9; for (const h of this.harp) { h.on = false; h.o.position.y = -9000; } M.makeScale(0, 0, 0); for (let i = 0; i < LINKS * 4; i++) this.links.setMatrixAt(i, M); this.links.instanceMatrix.needsUpdate = true; }
   private at(s: number, x: number, y: number, o: P3) { this.cu.at(Math.max(0, s), x, y, this.o as any, true); return o.set(this.o[0]!, this.o[1]!, this.o[2]!); }
 
   /** Se echa encima ya mismo, sin bocina: lo pide la cámara de la repetición. */
@@ -72,7 +73,7 @@ export class Hunter extends Colossal {
     dt = Math.min(dt, 0.033); this.t += dt; const wild = this.wild.some(([a, b]) => s > a && s - this.d < b); this.on = live && s > 150 && !wild; this.avg = damp(this.avg, v, 0.6, dt);
     // distancia: por la velocidad de los últimos segundos, y de vez en cuando una acometida
     this.next -= dt; if (this.lunge > 0) this.lunge -= dt; else if (this.next < 0 && this.on && tunnel < 0.05) { this.next = rnd(17, 27); if (this.avg < 88) { this.lunge = 3.6; this.f.sound({ t: 'bocina', pan: 0, dist: 4 }); this.f.sound({ t: 'bocina', pan: 0.3, dist: 14 }); } }
-    let want = this.avg < 60 ? 26 + clamp((this.avg - 40) / 20, 0, 1) * 36 : 62 + clamp((this.avg - 60) / 28, 0, 1) * 85; if (this.lunge > 0) want = Math.max(14.5, want * 0.27); if (tunnel > 0.05) want = Math.max(want, 85); if (!this.on) want = 210; else if (this.mando !== null) want = tunnel > 0.05 ? Math.max(this.mando, 60) : this.mando; this.d = damp(this.d, want, this.mando !== null ? (Math.abs(this.d - want) > 40 ? 1.4 : 6) : this.lunge > 0 ? 1.7 : 0.75, dt);
+    let want = sitio(this.avg) - this.caza; if (this.lunge > 0) want = Math.min(want, Math.max(14.5, sitio(this.avg) * 0.27)); if (tunnel > 0.05) want = Math.max(want, 85); if (!this.on) want = 210; else if (this.mando !== null) want = tunnel > 0.05 ? Math.max(this.mando, 60) : this.mando; this.d = damp(this.d, want, this.mando !== null ? (Math.abs(this.d - want) > 40 ? 1.4 : 6) : this.lunge > 0 || this.caza > 12 ? 1.7 : 0.75, dt); if (this.traga) this.d -= 13 * dt; else if (this.mando === null) this.d = Math.max(this.d, 13.2); // pegada a la popa, nunca a través de la nave
     const near = this.on ? clamp((105 - this.d) / 88, 0, 1) : 0, hs = s - this.d; this.Y = damp(this.Y, y, 1.6, dt); if (Math.abs(this.Y - y) > 60) this.Y = y;
     const bob = Math.sin(this.t * 5.3) * 0.22 + Math.sin(this.t * 13.1) * 0.12; this.at(hs, 0, this.Y + bob - 0.4, this.root.position); const o = this.o; M.makeBasis(V1.set(o[3]!, o[4]!, o[5]!), V2.set(o[6]!, o[7]!, o[8]!), V3.set(-o[9]!, -o[10]!, -o[11]!)); this.root.quaternion.setFromRotationMatrix(M).multiply(Q.setFromEuler(EU.set(Math.sin(this.t * 4.1) * 0.006 - (this.lunge > 0 ? 0.03 : 0), 0, Math.sin(this.t * 2.7) * 0.008))); if (!this.on && this.d > 180) this.root.position.y -= 4000;
     for (const g of this.drums) g.rotation.x -= g.userData.w * dt * 1.6; this.root.updateMatrixWorld();

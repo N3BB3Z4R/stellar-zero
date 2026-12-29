@@ -4,12 +4,14 @@ import * as TSL from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Curve } from '../track/curve.ts';
 import type { Level } from '../sim/types.ts';
-import { type Materials, SLOTS } from './materials.ts';
+import { type Materials, SLOTS, uAccent, uLine } from './materials.ts';
 import type { WorldLook } from './worlds.ts';
 import { casts } from './farshadow.ts';
 import { punto } from './luces.ts';
 import { fbm, mulberry } from './geo.ts';
-import { uFogCol, uFogD, uFogSun, uSun } from './environment.ts';
+import { uFogCol, uFogD, uFogSun, uSun, uZen } from './environment.ts';
+import { uHist, uVerde } from './pared.ts';
+import { escultura } from './esculturas.ts';
 const { Fn, int, abs, attribute, cameraPosition, clamp, normalView, normalWorld, positionViewDirection, reflectVector, dot, exp, float, floor, fract, length, max, mix, mx_noise_float, normalize, output, positionGeometry, positionWorld, pow, sin, smoothstep, step, time, uniform, uv, vec2, vec3, vec4 } = TSL as any;
 type V = any; type P3 = THREE.Vector3; const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 type Part = { slot: string; g: THREE.BufferGeometry; tint?: number };
@@ -35,9 +37,10 @@ export class Colossal {
     const pan = max(mo.w, 1), has = step(0.5, mo.w), q = pos.div(pan), g = abs(fract(q).sub(0.5)), n: V = abs((TSL as any).normalGeometry), ln = smoothstep(0.485, 0.497, max(max(g.x.mul(n.x.lessThan(0.6)), g.y.mul(n.y.lessThan(0.6))), g.z.mul(n.z.lessThan(0.6)))), id = fract(sin(dot(floor(q), vec3(12.9, 78.2, 37.7))).mul(43758.5));
     let c: V = a.col.mul(b.col.mul(1.6).add(0.25)).mul(mo.xyz).mul(mac.mul(0.6).add(0.65)).mul(vc.b.mul(0.35).add(0.8)); c = c.mul(mix(float(1), id.mul(0.35).add(0.78).mul(ln.mul(0.65).oneMinus()), has)); c = mix(c, c.mul(vec3(0.42, 0.3, 0.22)), drip.mul(mix(float(0.3), float(0.7), step(0.1, sl.z))));
     c = mix(c, c.mul(1.5).add(0.03), smoothstep(0.55, 0.95, vc.g).mul(0.6)).mul(vc.r.mul(0.55).add(0.45)); m.aoNode = vc.r; m.colorNode = mix(c, vec3(0.02), lit); m.roughnessNode = mix(a.orm.g.add(id.sub(0.5).mul(0.25).mul(has)).clamp(0.25, 1), float(0.5), lit); m.metalnessNode = sl.z.mul(lit.oneMinus()); m.normalNode = a.nrm;
-    const u = (h: THREE.ColorRepresentation): V => uniform(new THREE.Color(h)), blink = smoothstep(-0.2, 0.6, sin(time.mul(1.4).add(vc.b.mul(40)))).mul(0.7).add(0.5).mul(7), fire = sin(time.mul(1.7).add(pos.y.mul(0.05))).mul(0.15).add(1).mul(5); let em: V = u(L.accent).mul(blink).mul(is(1)).add(u(L.line).mul(blink).mul(is(2))).add(u(0xff5a14).mul(fire).mul(is(3)));
+    const blink = smoothstep(-0.2, 0.6, sin(time.mul(1.4).add(vc.b.mul(40)))).mul(0.7).add(0.5).mul(7), fire = sin(time.mul(1.7).add(pos.y.mul(0.05))).mul(0.15).add(1).mul(5); let em: V = uAccent.mul(blink).mul(is(1)).add(uLine.mul(blink).mul(is(2))).add(uniform(new THREE.Color(0xff5a14)).mul(fire).mul(is(3)));
     if (L.sunI <= 60) { const w = vec3(pos.x.add(pos.z), pos.y, 0).div(vec3(pan.mul(0.31), pan.mul(0.23), 1)), iw = fract(sin(dot(floor(w.xy), vec2(12.9, 78.2)).add(vc.b.mul(9))).mul(43758.5)), gw = abs(fract(w.xy).sub(0.5)), on = step(0.965, iw).mul(step(gw.x, 0.22)).mul(step(gw.y, 0.16)); em = em.add(mix(vec3(1, 0.62, 0.28), vec3(0.5, 0.85, 1), step(0.985, iw)).mul(on).mul(6).mul(has).mul(lit.oneMinus())); } // ventanas diminutas: son las que dicen cuánto mide esto
-    { const f = pow(abs(dot(normalize(normalView), positionViewDirection)).oneMinus(), 4), s = max(dot(reflectVector, uSun), 0), b = clamp(normalWorld.y.mul(-0.5).add(0.5), 0, 1); em = em.add(uFogSun.mul(pow(s, 2.5)).mul(1.6).add(uFogCol.mul(0.35)).mul(f).add(c.mul(uFogCol.mul(1.5).add(uFogSun.mul(0.6))).mul(b.mul(b).mul(0.9).add(0.2)).mul(L.weather === 'spores' ? 2.6 : 1)).mul(vc.r).mul(step(abs(kind.sub(0.5)), 0.25))); } // rebote desde abajo y canto a contraluz: sin ellos, lo gigante era una mancha negra
+    { const f = pow(abs(dot(normalize(normalView), positionViewDirection)).oneMinus(), 4), s = max(dot(reflectVector, uSun), 0), b = clamp(normalWorld.y.mul(-0.5).add(0.5), 0, 1); em = em.add(uFogSun.mul(pow(s, 2.5)).mul(1.6).add(uFogCol.mul(L.name === 'La Montaña Caída' ? 0.12 : 0.35)).mul(f).add(c.mul(L.name === 'La Montaña Caída' ? 0 : 1).mul(uFogCol.mul(1.5).add(uFogSun.mul(0.6))).mul(b.mul(b).mul(0.9).add(0.2)).mul(L.weather === 'spores' ? 2.6 : 1)).mul(vc.r).mul(step(abs(kind.sub(0.5)), 0.25))); } // rebote desde abajo y canto a contraluz: sin ellos, lo gigante era una mancha negra
+    if (L.name === 'La Montaña Caída') { /* piedra con historia: capas anchas, agua que baja oscura y musgo donde mira al cielo; en sombra, azul arriba y cálida por debajo */ const obra = step(abs(kind.sub(0.5)), 0.25).mul(step(sl.z, 0.1)).toVar(), arr = clamp(normalWorld.y.mul(0.5).add(0.5), 0, 1), y = positionWorld.y, capa = mx_noise_float(vec3(mac.mul(1.6), y.mul(0.03), mac)).mul(0.5).add(0.5), musgo = smoothstep(0.35, 0.8, normalWorld.y.add(mac.sub(0.5).mul(0.7))).mul(uHist.x.min(1)).mul(obra); const k: V = c.mul(mix(vec3(0.74, 0.68, 0.64), vec3(1.3, 1.26, 1.18), capa)).toVar(), d: V = mix(c, mix(k, uVerde.mul(a.col.g.mul(1.5).add(0.35)), musgo), obra).toVar(); m.colorNode = mix(d, vec3(0.02), lit); em = em.add(d.mul(uZen.mul(arr.mul(arr).mul(2.2).add(0.45)).add(uFogCol.mul(arr.mul(0.25).add(0.08))).add(uFogSun.mul(arr.oneMinus().pow(2).mul(0.2).add(0.03)))).mul(vc.r).mul(lit.oneMinus())); }
     m.emissiveNode = em;
     m.outputNode = Fn(() => { const d = positionWorld.sub(cameraPosition), l = length(d), nn = normalize(d), sn = max(dot(nn, uSun), 0), fc = mix(uFogCol, uFogSun, pow(sn, 5).mul(0.85)); return vec4(mix(output.rgb, fc, exp(l.mul(uFogD).mul(-0.42)).oneMinus().mul(0.93)), 1); })();
     this.mats.cache.set(key, m); return m;
@@ -53,8 +56,9 @@ export { beam, box, prep, trunk, v3 }; export type { Part };
 
 export class Mega extends Colossal {
   rebote = 1; private spin: { o: THREE.Object3D; ax: P3; w: number }[] = []; private beams: { m: THREE.Mesh; a: number; b: number; w: number }[] = []; s: number; private uK = uniform(0);
+  private nivel: number;
   constructor(mats: Materials, look: WorldLook, lv: Level, cu: Curve, h: (s: number) => number) {
-    super(mats, look);
+    super(mats, look); this.nivel = lv.index;
     const s = (this.s = lv.length - 230), o = new Float64Array(12), rnd = mulberry(lv.index * 313 + 5); cu.at(s, 0, 0, o as any, true);
     const fl = lv.blocks.filter((b) => b.role === 'floor' && b.s0 <= s && b.s1 >= s)[0], y = fl ? fl.y0 : 0; cu.at(s, 0, y, o as any, true);
     const F = v3(o[9], 0, o[11]).normalize(), U = v3(0, 1, 0), R = v3().crossVectors(F, U); this.root.position.set(o[0]!, o[1]!, o[2]!); this.root.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(R, U, F.clone().negate()));
@@ -97,13 +101,7 @@ export class Mega extends Colossal {
   // --- mundo 3: dos colosos de piedra que sostienen el puente entre montañas
   private statue(rnd: () => number) {
     const G = new THREE.Group(); G.scale.setScalar(0.64); this.root.add(G); const L: Part[] = [], st = (g: THREE.BufferGeometry, slot = 'concrete', tint = 0xffecd0) => L.push({ slot, g: prep(g, rnd()), tint }), blk = (w: number, h: number, d: number, p: P3, r?: THREE.Euler, round = 0.5) => { if (round === 0.5) { w *= 1.12; h *= 1.2; d *= 1.12; } const g = new THREE.BoxGeometry(w, h, d, 6, 8, 6), a = g.attributes.position!; for (let i = 0; i < a.count; i++) { let x = a.getX(i) / w * 2, y = a.getY(i) / h * 2, z = a.getZ(i) / d * 2; const l = Math.hypot(x, y, z), q = round * Math.max(Math.abs(x), Math.abs(y), Math.abs(z)) / l + (1 - round) * 1; x *= q * w * (0.5 + 0.08 * round); y *= (q * 0.6 + 0.4) * h * 0.5; z *= q * d * (0.5 + 0.08 * round); const k = 1 + fbm((x + p.x) * 0.06, (y + p.y) * 0.06, (z + p.z) * 0.06, 4) * 0.2; a.setXYZ(i, x * k, y * (0.98 + k * 0.02), z * k); } if (r) g.applyQuaternion(new THREE.Quaternion().setFromEuler(r)); st(g.translate(p.x, p.y, p.z)); };
-    for (const d of [-1, 1]) { const X = (x: number) => x * d;
-      blk(84, 70, 94, v3(X(128), -110, 0), undefined, 0.1); blk(68, 70, 74, v3(X(126), -54, 0), undefined, 0.1); // pedestal
-      blk(58, 104, 38, v3(X(125), 26, 0), undefined, 0.3); blk(20, 34, 40, v3(X(112), -12, 14)); blk(20, 34, 40, v3(X(138), -12, 14)); blk(64, 26, 44, v3(X(125), 78, 4)); // piernas y falda
-      for (let i = 0; i < 9; i++) blk(5.5, 92, 7, v3(X(100 + i * 6.3), 34, 20), undefined, 0.3); blk(56, 66, 38, v3(X(125), 122, 0)); blk(82, 24, 40, v3(X(125), 164, 0)); // pliegues, torso y hombros
-      blk(16, 22, 18, v3(X(125), 184, 4)); blk(28, 38, 32, v3(X(125), 210, 6)); blk(33, 9, 37, v3(X(125), 226, 5)); for (let i = 0; i < 5; i++) blk(5, 18 - Math.abs(i - 2) * 4, 5, v3(X(112 + i * 6.5), 238, 8)); // cuello, cabeza y corona
-      blk(7, 11, 7, v3(X(125), 207, 23)); st(box(6, 2.6, 2, v3(X(118), 214, 22.5)), 'glow'); st(box(6, 2.6, 2, v3(X(132), 214, 22.5)), 'glow'); // nariz y ojos
-      blk(18, 60, 20, v3(X(80), 188, 2), new THREE.Euler(0, 0, 0.42 * d)); blk(17, 62, 18, v3(X(66), 236, 2), new THREE.Euler(0, 0, 0.1 * d)); blk(26, 11, 26, v3(X(63), 270, 2)); blk(20, 78, 22, v3(X(170), 118, 6), new THREE.Euler(0.1, 0, 0.1 * d)); } // brazo alzado, palma y brazo caído
+    const k = this.nivel % 3; for (const d of [-1, 1]) { const m = new THREE.Mesh(escultura('guardia', { tile: 9, tinte: [0xfff0dc, 0xd8e4d0, 0xc8d0f0][k], ojos: ([2, 1, 3] as const)[k] }), this.surface()); m.name = 'colosal'; m.position.set(d * 84, -102, 0); m.scale.setScalar(2.62); m.rotation.y = d * -0.22; this.root.add(m); } // cargan el puente en la cabeza
     for (let i = 0; i < 13; i++) { const a = -Math.PI * 0.02 + (i / 12) * Math.PI * 1.04; blk(26, 20, 40, v3(Math.cos(a) * 78, 268 + Math.sin(a) * 26, 2), new THREE.Euler(0, 0, a + Math.PI / 2), 0.1); } blk(250, 14, 50, v3(0, 300, 2), undefined, 0.02); for (let i = 0; i < 17; i++) blk(8, 14, 54, v3(-120 + i * 15, 314, 2), undefined, 0.05);
     for (let i = 0; i < 40; i++) { const x = (rnd() - 0.5) * 240, h = 14 + rnd() * 46; st(beam(v3(x, 294, 28), v3(x + 2, 294 - h, 28), 1.2 + rnd()), 'moss', 0xa8c060); if (rnd() > 0.5) st(new THREE.IcosahedronGeometry(1.6 + rnd(), 1).translate(x + 2, 293 - h, 28), 'glow'); }
     this.add(L, 18, 0, G); // hogueras en las palmas

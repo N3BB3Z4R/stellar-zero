@@ -10,13 +10,13 @@ import { scorch } from '../render/materials.ts';
 import { BUCKET, blockOffset, topAt } from '../sim/sim.ts';
 import type { Level, State } from '../sim/types.ts';
 import type { Curve } from '../track/curve.ts';
-import { type Equipo, type ModId, cifra, dureza, nivel } from './mods.ts';
+import { type Equipo, type ModId, cifra, nivel } from './mods.ts';
 import { type RGB, Trazos } from './trazos.ts';
 const { abs, attribute, atan, dot, float, fract, length, mix, mx_noise_float, normalView, positionGeometry, positionLocal, positionViewDirection, pow, sin, smoothstep, time, uniform, uv, vec2, vec3, vec4 } = TSL as any;
 type V = any; type P3 = THREE.Vector3; type Marco = { p: P3; F: P3; R: P3; U: P3 }; type Blanco = ReturnType<Raiders['blancos']>[number];
 const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), rnd = (a: number, b: number) => a + Math.random() * (b - a), clamp = THREE.MathUtils.clamp, damp = THREE.MathUtils.damp;
-const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), CERO = new THREE.Matrix4().makeScale(0, 0, 0), COL = new THREE.Color(), AZUL: RGB = [3, 8, 14], VIOLETA: RGB = [6, 6, 17], ORO: RGB = [15, 6, 2.2], VERDE: RGB = [2, 13, 6], BLANCO: RGB = [13, 13, 14], C = (c: RGB, k = 1) => new THREE.Color(c[0] * k, c[1] * k, c[2] * k);
-const NC = 24, NM = 8, ND = 3, NA = 6, NT = 24, SITIOS = [[-4.7, 2.5, 1.6], [4.7, 2.5, 1.6], [-7, 4.6, -0.6]] as const;
+const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), CERO = new THREE.Matrix4().makeScale(0, 0, 0), COL = new THREE.Color(), AZUL: RGB = [3, 8, 14], VIOLETA: RGB = [6, 6, 17], ORO: RGB = [15, 6, 2.2], VERDE: RGB = [2, 13, 6], BLANCO: RGB = [13, 13, 14], CLARO: RGB = [8, 11, 15], C = (c: RGB, k = 1) => new THREE.Color(c[0] * k, c[1] * k, c[2] * k);
+const NC = 24, NM = 8, ND = 3, NA = 6, NT = 44, SITIOS = [[-4.7, 2.5, 1.6], [4.7, 2.5, 1.6], [-7, 4.6, -0.6]] as const;
 
 /** Pinta una pieza de un color (y brillo propio) para poder unir muchas en una sola malla. */
 export function tinta(g: THREE.BufferGeometry, c: number, e = 0): THREE.BufferGeometry { const n = g.index ? g.toNonIndexed() : g, k = n.attributes.position!.count, q = new THREE.Color(c), d = new Float32Array(k * 4); for (let i = 0; i < k; i++) d.set([q.r, q.g, q.b, e], i * 4); n.setAttribute('aT', new THREE.BufferAttribute(d, 4)); return n; }
@@ -27,17 +27,17 @@ export function chapa(borde = 0.9) {
   m.emissiveNode = aT.xyz.mul(aT.w).mul(sin(time.mul(9)).mul(0.2).add(1)).add(aT.xyz.mul(pow(abs(dot(normalView, positionViewDirection)).oneMinus(), 3)).mul(borde)); return m;
 }
 
-export interface Mundo { raiders: Raiders; blasts: Blasts; bx: Ctx; lv: Level; cu: Curve; tramo: number; suena(t: string, pan: number, dist: number): void; tiembla(k: number): void; nota(texto: string, tipo?: string): void; usa(m: ModId): void; /** aleja a la Cosechadora */ empuja(m: number, p: P3): void; /** metros a los que va, o null si no está */ maquina(): number | null }
+export interface Mundo { raiders: Raiders; blasts: Blasts; bx: Ctx; lv: Level; cu: Curve; suena(t: string, pan: number, dist: number): void; tiembla(k: number): void; nota(texto: string, tipo?: string): void; usa(m: ModId): void; /** aleja a la Cosechadora */ empuja(m: number, p: P3): void; /** metros a los que va, o null si no está */ maquina(): number | null }
 interface Cohete { on: boolean; t: number; d: number; a: P3; m: P3; n: P3; b: P3; r: Blanco | null; p: P3; w: number; dano: number }
 interface Mina { f: 0 | 1 | 2; t: number; s0: number; x0: number; y0: number; s1: number; x1: number; y1: number; p: P3; g: number }
 interface Aro { t: number; d: number; r: number; c: RGB; frente: boolean; quieto: P3 | null; b: THREE.Matrix4 }
-interface Bala { on: boolean; t: number; d: number; a: P3; b: P3; r: Blanco | null; dano: number }
+interface Bala { on: boolean; t: number; d: number; a: P3; b: P3; r: Blanco | null; dano: number; /** del cañón: más larga y clara */ larga: boolean }
 
 export class Armas {
   g = new THREE.Group(); private faros = new Faros(); private cintas = new Cintas(NC, new THREE.Color(0.35, 0.8, 1.5), 16); private trazos = new Trazos(); private mc: THREE.InstancedMesh; private mm: THREE.InstancedMesh; private md: THREE.InstancedMesh; private ma: THREE.InstancedMesh; private mv: THREE.InstancedMesh; private esfera: THREE.Mesh; private uE = uniform(0); private uG = uniform(0);
   private co: Cohete[] = []; private mi: Mina[] = []; private ar: Aro[] = []; private ba: Bala[] = []; private dr = SITIOS.map((q) => ({ o: v3(...q), v: v3(), p: v3(), t: Math.random(), n: 0, r: null as Blanco | null, giro: 0 }));
-  private m!: Mundo; private e: Equipo = {}; private vistos = new Map<Blanco, number>(); private a12 = new Float64Array(12); private t = 0; private cola: { n: number; dano: number } = { n: 0, dano: 6 }; private colaT = 0; private espera = 0; private tc = 2; private ta = 1.4; private tm = 3; private lado = 1; private ie = 0; private ultimo: State | null = null;
-  private lz = { r: null as Blanco | null, p: v3(), k: 0, calor: 0, tick: 0, frio: false }; private arco = { t: 0, n: [] as { r: Blanco; p: P3 }[] }; private esc = 0;
+  private m!: Mundo; private e: Equipo = {}; private a12 = new Float64Array(12); private t = 0; private cola: { n: number; dano: number } = { n: 0, dano: 6 }; private colaT = 0; private espera = 0; private tc = 2; private ta = 1.4; private tm = 3; private lado = 1; private ie = 0; private ultimo: State | null = null;
+  private lz = { r: null as Blanco | null, p: v3(), k: 0, calor: 0, tick: 0, frio: false }; private arco = { t: 0, n: [] as { r: Blanco; p: P3 }[] }; private esc = 0; private tk = 0; private nk = 0; /** Vueltas del cañón rotativo, de 0 a 1. */ giro = 0;
   constructor() {
     const metal = chapa();
     const inst = (g: THREE.BufferGeometry, mt: THREE.Material, n: number, orden = 0) => { const o = new THREE.InstancedMesh(g, mt, n); o.frustumCulled = false; o.castShadow = false; o.renderOrder = orden; o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); for (let i = 0; i < n; i++) o.setMatrixAt(i, CERO); this.g.add(o); return o; };
@@ -51,13 +51,13 @@ export class Armas {
     // burbuja: red de hexágonos que solo se marca en el contorno, y entera un instante al ganarla o perderla
     const em = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }); em.fog = false; { const s: V = vec2(1, 1.7320508), q: V = uv().mul(vec2(26, 15)), h1: V = fract(q.div(s)).sub(0.5).mul(s), h2: V = fract(q.sub(s.mul(0.5)).div(s)).sub(0.5).mul(s), hc: V = abs(TSL.select(dot(h1, h1).lessThan(dot(h2, h2)), h1, h2) as V), red: V = smoothstep(0.42, 0.49, dot(hc, s.mul(0.5)).max(hc.x)), fr: V = pow(abs(dot(normalView, positionViewDirection)).oneMinus(), 3); em.colorNode = vec4(vec3(0.16, 0.55, 0.8).mul(fr.mul(red.mul(1.1).add(0.4)).mul(this.uE).add(red.mul(0.7).add(fr).mul(this.uG))), float(1)); }
     this.esfera = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 24), em); this.esfera.scale.set(3.3, 1.7, 3.5); this.esfera.frustumCulled = false; this.esfera.renderOrder = 4; this.g.add(this.esfera, this.faros.mesh, this.cintas.mesh, this.trazos.mesh); this.g.name = 'armas';
-    for (let i = 0; i < NC; i++) this.co.push({ on: false, t: 0, d: 1, a: v3(), m: v3(), n: v3(), b: v3(), r: null, p: v3(), w: 0, dano: 6 }); for (let i = 0; i < NM; i++) this.mi.push({ f: 0, t: 0, s0: 0, x0: 0, y0: 0, s1: 0, x1: 0, y1: 0, p: v3(), g: Math.random() * 9 }); for (let i = 0; i < NA; i++) this.ar.push({ t: 1, d: 1, r: 1, c: AZUL, frente: false, quieto: null, b: new THREE.Matrix4() }); for (let i = 0; i < NT; i++) this.ba.push({ on: false, t: 0, d: 1, a: v3(), b: v3(), r: null, dano: 2 });
+    for (let i = 0; i < NC; i++) this.co.push({ on: false, t: 0, d: 1, a: v3(), m: v3(), n: v3(), b: v3(), r: null, p: v3(), w: 0, dano: 6 }); for (let i = 0; i < NM; i++) this.mi.push({ f: 0, t: 0, s0: 0, x0: 0, y0: 0, s1: 0, x1: 0, y1: 0, p: v3(), g: Math.random() * 9 }); for (let i = 0; i < NA; i++) this.ar.push({ t: 1, d: 1, r: 1, c: AZUL, frente: false, quieto: null, b: new THREE.Matrix4() }); for (let i = 0; i < NT; i++) this.ba.push({ on: false, t: 0, d: 1, a: v3(), b: v3(), r: null, dano: 2, larga: false });
   }
   /** Mapa nuevo. */
   entra(m: Mundo) { this.m = m; this.limpia(); }
   equipa(e: Equipo) { this.e = e; }
   /** Vuelta al control o mapa nuevo: nada en el aire. */
-  limpia() { for (const q of this.co) q.on = false; for (const q of this.mi) q.f = 0; for (const q of this.ar) q.t = 1; for (const q of this.ba) q.on = false; this.faros.limpia(); this.cintas.limpia(); this.cola.n = 0; this.lz.r = null; this.lz.k = 0; this.arco.t = 0; this.vistos.clear(); this.tc = 1.5; this.ta = 1.2; this.tm = 3; for (const d of this.dr) d.r = null; }
+  limpia() { for (const q of this.co) q.on = false; for (const q of this.mi) q.f = 0; for (const q of this.ar) q.t = 1; for (const q of this.ba) q.on = false; this.faros.limpia(); this.cintas.limpia(); this.cola.n = 0; this.lz.r = null; this.lz.k = 0; this.arco.t = 0; this.tc = 1.5; this.ta = 1.2; this.tm = 3; for (const d of this.dr) d.r = null; }
   dispose() { this.g.removeFromParent(); this.faros.dispose(); this.cintas.dispose(); this.trazos.dispose(); for (const o of [this.mc, this.mm, this.md, this.ma, this.mv]) { o.geometry.dispose(); (o.material as THREE.Material).dispose(); o.dispose(); } this.esfera.geometry.dispose(); (this.esfera.material as THREE.Material).dispose(); }
 
   // --- gatillos: los llama la partida con lo que dice la simulación
@@ -78,10 +78,9 @@ export class Armas {
   private at(s: number, x: number, y: number, o: P3) { this.m.cu.at(Math.max(0, s), x, y, this.a12, true); return o.set(this.a12[0]!, this.a12[1]!, this.a12[2]!); }
 
   update(dt: number, c: Marco, st: State, vivo: boolean, cam: P3) {
-    dt = Math.min(dt, 0.033); this.t += dt; this.ultimo = st; const m = this.m, run = c.F.clone().multiplyScalar(st.v), nariz = c.p.clone().addScaledVector(c.F, 2.6).addScaledVector(c.U, 0.75), ritmo = st.turbo ? 2 : 1, todos = m.raiders.blancos(st.s, -40, 300), k = dureza(m.tramo);
-    for (const r of todos) if (this.vistos.get(r) !== r.seed) { this.vistos.set(r, r.seed); r.hp *= k; } const cerca = todos.filter((r) => r.t > 1.5 && r.s > st.s - 3 && r.s < st.s + 95);
+    dt = Math.min(dt, 0.033); this.t += dt; this.ultimo = st; const m = this.m, run = c.F.clone().multiplyScalar(st.v), nariz = c.p.clone().addScaledVector(c.F, 2.6).addScaledVector(c.U, 0.75), ritmo = st.turbo ? cifra(this.e, 'furia') : 1, todos = m.raiders.blancos(st.s, -40, 300), cerca = todos.filter((r) => r.t > 1.5 && r.s > st.s - 3 && r.s < st.s + 95);
     this.trazos.empieza(cam); this.cintas.arrastra(run.clone().multiplyScalar(0.86), dt);
-    if (vivo && !st.dead) { this.enjambre(dt, c, st, cerca, ritmo); this.lanza(dt, c, st, cerca, nariz, run, ritmo); this.rayos(dt, c, st, cerca, nariz, run, ritmo); this.siembra(dt, c, st, ritmo); } else { this.lz.k = 0; this.cola.n = 0; }
+    if (vivo && !st.dead) { this.enjambre(dt, c, st, cerca, ritmo); this.lanza(dt, c, st, cerca, nariz, run, ritmo); this.rayos(dt, c, st, cerca, nariz, run, ritmo); this.siembra(dt, c, st, ritmo); this.canon(dt, c, st, cerca, run, ritmo); if (ritmo > 2) this.arde(c, run); } else { this.lz.k = 0; this.cola.n = 0; this.giro = damp(this.giro, vivo ? 0 : 0.12, 1.6, dt); }
     this.vuelan(dt, c, st, cam, run); this.minas(dt, c, st, todos, run); this.escolta(dt, c, st, cerca, run, vivo && !st.dead, ritmo); this.balas(dt, run, c); this.aros(dt, c); this.viaje(c, st);
     const extra = vivo && !st.dead && st.shield > 3; this.uE.value = damp(this.uE.value, extra ? 1 : 0, 6, dt); this.uG.value = Math.max(0, this.uG.value - dt * 1.8); this.esfera.visible = this.uE.value + this.uG.value > 0.02 && !st.dead; this.esfera.position.copy(c.p).addScaledVector(c.U, 0.75); this.esfera.quaternion.setFromRotationMatrix(M4.makeBasis(c.R, c.U, c.F.clone().negate()));
     this.trazos.acaba(); this.cintas.flush(); this.faros.update(dt);
@@ -139,16 +138,28 @@ export class Armas {
     }); this.mm.visible = hay; this.mm.instanceMatrix.needsUpdate = true;
   }
 
+  // --- cañón rotativo: tarda un momento en coger vueltas, y luego dispara al compás de tu velocidad
+  private canon(dt: number, c: Marco, st: State, cerca: Blanco[], run: P3, ritmo: number) {
+    const n = cifra(this.e, 'canon'); if (!n) return; let r: Blanco | null = null; for (const q of cerca) if (q.s > st.s + 2 && q.mode !== 2 && Math.abs(q.x - st.x) < 20 && (!r || q.s < r.s)) r = q;
+    this.giro = damp(this.giro, r ? 1 : 0.1, r ? 8 : 1.4, dt); if (!r || this.giro < 0.6) { this.tk = 0; return; } this.tk = Math.min(5, this.tk + dt * ritmo * n * clamp(st.v / 60, 0.6, 2.2)); // sin tope, con furia quedaban disparos pendientes para después del turbo
+    for (let z = 0; this.tk >= 1 && z < 4; z++) {
+      this.tk--; const b = this.ba.find((q) => !q.on); if (!b) return; this.nk++; b.on = true; b.larga = true; b.t = 0; b.a.copy(c.p).addScaledVector(c.R, -0.53 + rnd(-0.06, 0.06)).addScaledVector(c.U, 1 + rnd(-0.06, 0.06)).addScaledVector(c.F, 2.2); b.b.copy(r.p); b.d = Math.max(0.05, b.a.distanceTo(b.b) / 330); b.r = r; b.dano = 1.1;
+      this.faros.golpe(b.a, run, 0.75 + Math.random() * 0.5, [9, 12, 16], 0.045); if (this.nk % 2) { this.m.suena('shot', -0.15, 4); this.m.bx.P.emit({ p: b.a.clone().addScaledVector(c.F, -1.9), n: 1, v: run.clone().multiplyScalar(0.94).addScaledVector(c.R, -5).addScaledVector(c.U, 5), vel: 1.4, spread: 0.05, color: C(ORO, 0.35), size: 0.09, life: 0.7, grav: 26, drag: 0.2 }); } if (this.nk % 7 === 0) this.m.usa('canon');
+    }
+  }
+  /** Furia: los escapes al rojo mientras dura el turbo. */
+  private arde(c: Marco, run: P3) { for (const d of [-1, 1]) { const p = c.p.clone().addScaledVector(c.R, d * 0.95).addScaledVector(c.U, 1.05).addScaledVector(c.F, -0.9); this.faros.pon(p, 0.75 + Math.random() * 0.35, [15, 3.4, 1.2], 0.6 + Math.random() * 0.4, 0.4); if (Math.random() < 0.6) this.m.bx.P.emit({ p, n: 5, v: run.clone().multiplyScalar(0.8).addScaledVector(c.U, 4).addScaledVector(c.R, d * 2), vel: 2.4, spread: 0.12, color: new THREE.Color(12, 3.2, 0.9), size: 0.06, life: 0.4, drag: 1, stretch: 0.03 }); } }
+
   // --- drones
   private escolta(dt: number, c: Marco, st: State, cerca: Blanco[], run: P3, vivo: boolean, ritmo: number) {
     const n = cifra(this.e, 'drones'); this.md.visible = n > 0 && !st.dead; if (!n) return; for (let i = 0; i < ND; i++) {
-      const d = this.dr[i]!; if (i >= n) { this.md.setMatrixAt(i, CERO); continue; } const S = SITIOS[i]!, tx = S[0] - st.vx * 0.07, ty = S[1] + Math.sin(this.t * 2.3 + i * 2) * 0.3 - clamp(st.vy, -20, 20) * 0.045, tz = S[2] + Math.sin(this.t * 1.6 + i) * 0.4; d.v.x += ((tx - d.o.x) * 46 - d.v.x * 8) * dt; d.v.y += ((ty - d.o.y) * 40 - d.v.y * 8) * dt; d.v.z += ((tz - d.o.z) * 40 - d.v.z * 8) * dt; d.o.addScaledVector(d.v, dt); d.p.copy(c.p).addScaledVector(c.R, d.o.x).addScaledVector(c.U, d.o.y).addScaledVector(c.F, d.o.z);
+      const d = this.dr[i]!; if (i >= n) { this.md.setMatrixAt(i, CERO); continue; } const S = SITIOS[i]!, z = vivo ? 1 : 0.6 /* parada, se arriman: en el taller y en el resumen uno se cruzaba por delante de la cámara */, tx = S[0] * z - st.vx * 0.07, ty = S[1] * z + 0.3 * (1 - z) + Math.sin(this.t * 2.3 + i * 2) * 0.3 - clamp(st.vy, -20, 20) * 0.045, tz = S[2] + Math.sin(this.t * 1.6 + i) * 0.4; d.v.x += ((tx - d.o.x) * 46 - d.v.x * 8) * dt; d.v.y += ((ty - d.o.y) * 40 - d.v.y * 8) * dt; d.v.z += ((tz - d.o.z) * 40 - d.v.z * 8) * dt; d.o.addScaledVector(d.v, dt); d.p.copy(c.p).addScaledVector(c.R, d.o.x).addScaledVector(c.U, d.o.y).addScaledVector(c.F, d.o.z);
       if (d.r && (!d.r.on || d.r.mode === 2 || !cerca.includes(d.r))) d.r = null; if (!d.r) d.r = cerca[(i * 2 + 1) % Math.max(1, cerca.length)] ?? null; const mira = d.r ? clamp(-Math.atan2(d.r.p.clone().sub(d.p).dot(c.R), Math.max(4, d.r.p.clone().sub(d.p).dot(c.F))), -1.2, 1.2) : 0; d.giro = damp(d.giro, mira, 8, dt);
       Q.setFromRotationMatrix(M4.makeBasis(c.R, c.U, c.F.clone().negate())).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.12, d.giro, clamp(-d.v.x * 0.05, -0.5, 0.5)))); this.md.setMatrixAt(i, M4.compose(d.p, Q, v3(1, 1, 1))); this.faros.pon(d.p.clone().addScaledVector(c.F, -0.75), 0.55, AZUL, 0.8);
-      d.t -= dt * ritmo; if (vivo && d.r && d.t < 0) { d.n = (d.n + 1) % 4; d.t = d.n ? 0.075 : 0.75; const b = this.ba.find((z) => !z.on); if (b) { b.on = true; b.t = 0; b.a.copy(d.p).addScaledVector(c.F, 0.9).addScaledVector(c.U, -0.25); b.b.copy(d.r.p); b.d = Math.max(0.05, b.a.distanceTo(b.b) / 270); b.r = d.r; b.dano = 1.8; this.faros.golpe(b.a, run, 0.9, [5, 11, 16], 0.05); if (!d.n) { this.m.suena('shot', this.pan(d.p, c), 5); this.m.usa('drones'); } } }
+      d.t -= dt * ritmo; if (vivo && d.r && d.t < 0) { d.n = (d.n + 1) % 4; d.t = d.n ? 0.075 : 0.75; const b = this.ba.find((z) => !z.on); if (b) { b.on = true; b.t = 0; b.a.copy(d.p).addScaledVector(c.F, 0.9).addScaledVector(c.U, -0.25); b.b.copy(d.r.p); b.d = Math.max(0.05, b.a.distanceTo(b.b) / 270); b.r = d.r; b.dano = 1.8; b.larga = false; this.faros.golpe(b.a, run, 0.9, [5, 11, 16], 0.05); if (!d.n) { this.m.suena('shot', this.pan(d.p, c), 5); this.m.usa('drones'); } } }
     } this.md.instanceMatrix.needsUpdate = true;
   }
-  private balas(dt: number, run: P3, c: Marco) { for (const b of this.ba) { if (!b.on) continue; b.t += dt / b.d; b.a.addScaledVector(run, dt); if (b.r?.on) b.b.copy(b.r.p); else b.b.addScaledVector(run, dt); const p = b.a.clone().lerp(b.b, Math.min(1, b.t)); if (b.t >= 1) { b.on = false; if (b.r?.on && b.r.mode !== 2) { this.pega(b.r, b.dano); this.faros.golpe(p, run, 1.1, [6, 11, 16], 0.07); this.m.bx.P.emit({ p, n: 24, v: run.clone().multiplyScalar(0.85), vel: 10, spread: 0.2, color: C(AZUL, 0.8), size: 0.05, life: 0.3, drag: 0.8, stretch: 0.03 }); } continue; } const d = b.b.clone().sub(b.a).normalize(); this.trazos.linea(p, p.clone().addScaledVector(d, -Math.min(6, b.a.distanceTo(p) + 0.5)), 0.11, AZUL, 1.2, { punta: 0.8 }); } void c; }
+  private balas(dt: number, run: P3, c: Marco) { for (const b of this.ba) { if (!b.on) continue; b.t += dt / b.d; b.a.addScaledVector(run, dt); if (b.r?.on) b.b.copy(b.r.p); else b.b.addScaledVector(run, dt); const p = b.a.clone().lerp(b.b, Math.min(1, b.t)); if (b.t >= 1) { b.on = false; if (b.r?.on && b.r.mode !== 2) { this.pega(b.r, b.dano); this.faros.golpe(p, run, 1.1, [6, 11, 16], 0.07); this.m.bx.P.emit({ p, n: 24, v: run.clone().multiplyScalar(0.85), vel: 10, spread: 0.2, color: C(AZUL, 0.8), size: 0.05, life: 0.3, drag: 0.8, stretch: 0.03 }); } continue; } const d = b.b.clone().sub(b.a).normalize(); this.trazos.linea(p, p.clone().addScaledVector(d, -Math.min(b.larga ? 13 : 6, b.a.distanceTo(p) + 0.5)), b.larga ? 0.2 : 0.11, b.larga ? CLARO : AZUL, b.larga ? 1.7 : 1.2, { punta: 0.8 }); } void c; }
 
   // --- aros, warp y cable
   private aros(dt: number, c: Marco) {

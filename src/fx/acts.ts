@@ -11,6 +11,7 @@ import type { Curve } from '../track/curve.ts';
 import { type Materials, SLOTS, lightUp, scorch } from '../render/materials.ts';
 import type { WorldLook } from '../render/worlds.ts';
 import { punto } from '../render/luces.ts';
+import { cargaEsculturas } from '../render/esculturas.ts';
 import { insiste } from '../render/hilo.ts';
 import { type Blasts, type Ctx, detonate } from './blast.ts';
 import { uFogCol, uFogD, uFogSun, uHole, uSun } from '../render/environment.ts';
@@ -31,7 +32,7 @@ export function actSpot(lv: Level, cu: Curve): number {
   } return best;
 }
 const GLB = new Map<string, THREE.Object3D>();
-export const loadAct = async (w: number) => { const n = ['leviatan', 'acorazado', 'coloso'][w]; if (n && !GLB.has(n)) { const g = await insiste(() => new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}models/${n}.glb`)); GLB.clear(); GLB.set(n, g.scene); } };
+export const loadAct = async (w: number) => { if (w === 2) await cargaEsculturas(); const n = ['leviatan', 'acorazado', 'coloso'][w]; if (n && !GLB.has(n)) { const g = await insiste(() => new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}models/${n}.glb`)); GLB.clear(); GLB.set(n, g.scene); } };
 
 export class Act extends Colossal {
   s: number; avoid: { p: P3; r: number }[] = []; range: [number, number] = [-1500, 700]; light: THREE.PointLight | null = null;

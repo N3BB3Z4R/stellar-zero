@@ -14,25 +14,30 @@ const ROCKY = new Set(['coral', 'rock', 'basalt', 'sandstone']);
 
 /** Convierte los bloques del nivel en malla. Lo que se pisa y lo que se ve salen de los mismos datos. */
 export class TrackView {
-  group = new THREE.Group(); movers: Mover[] = []; private buckets = new Map<string, Geo>(); private o = new Float64Array(12);
+  group = new THREE.Group(); movers: Mover[] = []; /** Qué vértices son de cada muro fijo, para poder quitarlo de la vista. */ private muros = new Map<number, { m: THREE.Mesh; a: number; n: number; era?: Float32Array }[]>(); private buckets = new Map<string, Geo>(); private o = new Float64Array(12);
   lv: Level; cu: Curve; look: WorldLook; mats: Materials; assets: Assets;
   constructor(lv: Level, cu: Curve, look: WorldLook, mats: Materials, assets: Assets) {
     this.lv = lv; this.cu = cu; this.look = look; this.mats = mats; this.assets = assets; const sub = subidas(lv);
+    const de = new Map<number, Map<Geo, [number, number]>>(), malla = new Map<Geo, THREE.Mesh>();
     for (const b of lv.blocks) {
-      const dyn = !!(b.motion || b.trigger), sink = (key: string) => this.bucket(dyn ? `d${b.id}|${key}` : `${Math.floor((b.s0 + b.s1) / 2 / CHUNK)}|${key}`);
+      const dyn = !!(b.motion || b.trigger), suyos = b.role === 'wall' && !dyn ? new Map<Geo, [number, number]>() : null, sink = (key: string) => { const g = this.bucket(dyn ? `d${b.id}|${key}` : `${Math.floor((b.s0 + b.s1) / 2 / CHUNK)}|${key}`); if (suyos && !suyos.has(g)) suyos.set(g, [g.count, 0]); return g; };
       if (b.role === 'press' || b.role === 'crane' || b.role === 'rock' || b.role === 'pillar' || (b.role === 'gate' && dyn)) { if (this.piece(b)) continue; }
-      if (b.role === 'floor') this.floor(b, sink); else this.box(b, sink); const u = sub.get(b.id); if (u) this.sube(b, u.dh, u.desde, sink);
+      if (b.role === 'floor') this.floor(b, sink); else this.box(b, sink); const u = sub.get(b.id); if (u) this.sube(b, u.dh, u.desde, sink); if (suyos) { for (const [g, r] of suyos) r[1] = g.count - r[0]; de.set(b.id, suyos); }
     }
     for (const a of lv.atajos) this.rampa(a);
     const dynG = new Map<number, THREE.Group>();
     for (const [key, g] of this.buckets) {
       if (!g.i.length) continue; const [where, kind, slot] = key.split('|');
       const mat = kind === 'deck' ? mats.deck(slot, look) : kind === 'aviso' ? mats.aviso(look) : kind === 'strip' ? mats.slot('glow', 0xffffff, look) : kind === 'warn' ? mats.slot('glow2', 0xffffff, look) : mats.slot(slot, kind === 'side' ? look.sideTint : 0xffffff, look);
-      const m = new THREE.Mesh(g.build(), mat); m.castShadow = kind !== 'strip' && kind !== 'warn' && kind !== 'aviso' && !(kind === 'deck' && this.alSol(m.geometry, where[0] === 'd' ? 0.4 : 0.08)); m.receiveShadow = true; m.userData.sh = m.castShadow; m.geometry.computeBoundingSphere();
+      const m = new THREE.Mesh(g.build(), mat); malla.set(g, m); m.castShadow = kind !== 'strip' && kind !== 'warn' && kind !== 'aviso' && !(kind === 'deck' && this.alSol(m.geometry, where[0] === 'd' ? 0.4 : 0.08)); m.receiveShadow = true; m.userData.sh = m.castShadow; m.geometry.computeBoundingSphere();
       if (where[0] === 'd') { const id = +where.slice(1); if (lv.blocks[id].atajo && kind !== 'deck') m.castShadow = m.userData.sh = false; let q = dynG.get(id); /* cada cornisa va suelta: que solo su losa haga sombra */ if (!q) { q = new THREE.Group(); dynG.set(id, q); this.addMover(lv.blocks[id], q, new THREE.Vector3()); } q.add(m); } else { m.matrixAutoUpdate = false; this.group.add(m); }
     }
-    this.buckets.clear();
+    this.buckets.clear(); for (const [id, q] of de) this.muros.set(id, [...q].flatMap(([g, [a, n]]) => { const m = malla.get(g); return m && n ? [{ m, a, n }] : []; }));
   }
+  /** Quita de la vista un obstáculo reventado (ariete de La Huida): todos los vértices del muro a un mismo punto, sin mallas ni materiales nuevos. */
+  rompe(id: number) { for (const q of this.muros.get(id) ?? []) { const p = q.m.geometry.attributes.position as THREE.BufferAttribute, v = p.array as Float32Array, i = q.a * 3; if (q.era) continue; q.era = v.slice(i, i + q.n * 3); for (let k = 3; k < q.n * 3; k++) v[i + k] = v[i + (k % 3)]!; p.addUpdateRange(i, q.n * 3); p.needsUpdate = true; } for (const m of this.movers) if (m.b.id === id) m.hidden = true; }
+  /** Todo entero otra vez: el mismo nivel puede jugarse suelto después, sin volver a montarse. */
+  recompone() { for (const l of this.muros.values()) for (const q of l) if (q.era) { const p = q.m.geometry.attributes.position as THREE.BufferAttribute; (p.array as Float32Array).set(q.era, q.a * 3); p.addUpdateRange(q.a * 3, q.n * 3); p.needsUpdate = true; q.era = undefined; } for (const m of this.movers) m.hidden = false; }
   /** Losa que mira entera al sol: la sombra la hace la panza (se dibujan las caras de atrás), así que ella sobra. En bucles y barriles no se cumple. */
   private alSol(g: THREE.BufferGeometry, min: number) { const [x, y, z] = new THREE.Vector3(...this.look.sun).normalize().toArray(), n = g.attributes.normal!; for (let i = 0; i < n.count; i++) if (n.getX(i) * x + n.getY(i) * y + n.getZ(i) * z < min) return false; return true; }
   private turn = 0;

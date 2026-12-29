@@ -16,7 +16,7 @@
   <a href="https://github.com/N3BB3Z4R/stellar-zero/actions/workflows/pages.yml"><img src="https://github.com/N3BB3Z4R/stellar-zero/actions/workflows/pages.yml/badge.svg" alt="Deploy status"></a>
 </p>
 
-You fly a ship welded together from scrap, on roads hung over nothing. Behind you comes the **Harvester**, a rolling fortress that chews up the track as it goes. Around you, gangs of raiders dive, shoot, crash and burn. Ahead, there is always a gap that looks too wide.
+You fly a ship welded together from scrap, on roads hung over nothing. Behind you comes the **Harvester**, a rolling fortress that chews up the track as it goes. Drop below 250 km/h and it starts closing in; stay there and it swallows you. Around you, gangs of raiders dive, shoot, crash and burn. Ahead, there is always a gap that looks too wide.
 
 Stellar Zero is a speed-and-jump arcade game built with **WebGPU** and [three.js](https://threejs.org). It is inspired by *SkyRoads* and the other void racers of the nineties, with its own ship, tracks, worlds, physics, music and sound. There is nothing to install.
 
@@ -55,7 +55,9 @@ Keys can be remapped. The game starts in English; switch to Spanish in *Settings
 
 ## The Escape
 
-Seven worlds in a row, three lives, and this time the Harvester bites. After each map you stop at the workshop and choose one of three upgrades: heat lance, mines, arc lightning, escort drones, a second jump, a warp that takes you through walls. You can see each one bolted onto the ship, and all of them are gone when the run ends.
+Three lives, one more for every map you finish (up to five), and a Harvester in a hurry: a bite costs you a shield, and with no shield left, a life. Take the **quick route**, one random map from each world, in about 10 minutes, or the **full route**, all 21 back to back, in about 35. Each keeps its own best run.
+
+After each map you stop at the workshop and choose one of three upgrades. There are twenty, among them a heat lance, a rotary cannon, arc lightning, escort drones, a battering ram, a second jump and a warp that takes you through walls. You can see each one bolted onto the ship, and all of them are gone when the run ends. Twelve are there from the start, and the medals you win on the single tracks unlock the other eight.
 
 <p align="center"><img src="docs/workshop.jpg" alt="The workshop: choose one of three upgrades" width="80%"></p>
 

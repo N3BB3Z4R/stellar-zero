@@ -3,6 +3,8 @@
 export type C2 = CanvasRenderingContext2D; export type P = readonly (readonly [number, number])[];
 export const TAU = Math.PI * 2, BLANCO = '#c9bda3', ROJO = '#a32c19', AMARILLO = '#dc9d1e', NEGRO = '#17130f', ACERO = '#5d574f';
 export const lienzo = (w: number, h: number) => { const k = document.createElement('canvas'); k.width = Math.max(1, Math.round(w)); k.height = Math.max(1, Math.round(h)); return k; };
+/** Donde se pintan las láminas: al terminar pasan a mapa de bits suelto. En Firefox, copiar de un lienzo que siga vivo obliga a esperar a la gráfica. */
+export const tira = (w: number, h: number): [OffscreenCanvas, C2] => { const k = new OffscreenCanvas(Math.max(1, Math.round(w)), Math.max(1, Math.round(h))); return [k, k.getContext('2d', { willReadFrequently: true }) as unknown as C2]; };
 const azar = (s: number) => () => ((s = (s * 16807) % 2147483647) / 2147483647), paso = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 let M: Record<'salta' | 'borde' | 'mugre' | 'oxido', HTMLCanvasElement> | null = null;
@@ -81,10 +83,10 @@ export function raja(c: C2, x: number, y: number, s: number, l: number): void {
 const SEG: Record<string, number> = { '0': 0b1111110, '1': 0b0110000, '2': 0b1101101, '3': 0b1111001, '4': 0b0110011, '5': 0b1011011, '6': 0b1011111, '7': 0b1110000, '8': 0b1111111, '9': 0b1111011, '-': 1, ' ': 0 }, ORDEN = '0123456789- :.';
 /** Cifras de siete segmentos con halo, ya pintadas en una tira: en carrera solo se copian. */
 export class Cifras {
-  private k: HTMLCanvasElement; private a: number; private m: number; private h: number; private S: number;
+  private k: OffscreenCanvas; private c: C2; private b?: ImageBitmap; private a: number; private m: number; private h: number; private S: number;
   constructor(h: number, S: number, nucleo: string, halo: string, apagado = 'rgba(255,226,190,.055)') {
     this.h = h; this.S = S;
-    const w = h * 0.52, t = h * 0.125, m = (this.m = h * 0.3), a = (this.a = Math.ceil((w + m * 2) * S)), c = (this.k = lienzo(a * ORDEN.length, (h + m * 2) * S)).getContext('2d')!, H = h / 2;
+    const w = h * 0.52, t = h * 0.125, m = (this.m = h * 0.3), a = (this.a = Math.ceil((w + m * 2) * S)), H = h / 2; [this.k, this.c] = tira(a * ORDEN.length, (h + m * 2) * S); const c = this.c;
     const T = [[0, 0, w, 0], [w, 0, w, H], [w, H, w, h], [0, h, w, h], [0, H, 0, h], [0, 0, 0, H], [0, H, w, H]] as const, hex = (j: number) => { const [x0, y0, x1, y1] = T[j]!, l = Math.hypot(x1 - x0, y1 - y0), ux = (x1 - x0) / l, uy = (y1 - y0) / l, g = t * 0.14, n = t / 2, q = (d: number, e: number) => [x0 + ux * d - uy * e, y0 + uy * d + ux * e] as const; for (const [i, [X, Y]] of [q(g, 0), q(g + n, n), q(l - g - n, n), q(l - g, 0), q(l - g - n, -n), q(g + n, -n)].entries()) i ? c.lineTo(X, Y) : c.moveTo(X, Y); c.closePath(); };
     [...ORDEN].forEach((ch, i) => {
       c.save(); c.beginPath(); c.rect(i * a, 0, a, this.k.height); c.clip(); c.setTransform(S, 0, -0.09 * S, S, i * a + (m + h * 0.09) * S, m * S); const s = SEG[ch]; if (s !== undefined) { c.beginPath(); for (let j = 0; j < 7; j++) hex(j); c.fillStyle = apagado; c.fill(); }
@@ -93,7 +95,7 @@ export class Cifras {
     });
   }
   /** Corta lo pintado con una rejilla fina, como la de las pantallas fluorescentes. */
-  rejilla(): this { const c = this.k.getContext('2d')!, p = 2.4 * this.S, g = Math.max(0.5, 0.42 * this.S); c.save(); c.globalCompositeOperation = 'destination-out'; c.fillStyle = 'rgba(0,0,0,.5)'; for (let x = 0; x < this.k.width; x += p) c.fillRect(x, 0, g, this.k.height); for (let y = 0; y < this.k.height; y += p) c.fillRect(0, y, this.k.width, g); c.restore(); return this; }
+  rejilla(): this { const c = this.c, p = 2.4 * this.S, g = Math.max(0.5, 0.42 * this.S); c.save(); c.globalCompositeOperation = 'destination-out'; c.fillStyle = 'rgba(0,0,0,.5)'; for (let x = 0; x < this.k.width; x += p) c.fillRect(x, 0, g, this.k.height); for (let y = 0; y < this.k.height; y += p) c.fillRect(0, y, this.k.width, g); c.restore(); return this; }
   /** `x`: borde derecho. */
-  pon(c: C2, s: string, x: number, y: number): void { const { h, S, m, a } = this; for (let i = s.length - 1; i >= 0; i--) { const n = ORDEN.indexOf(s[i]!), sep = n > 11; x -= h * (sep ? 0.25 : 0.74); c.drawImage(this.k, n * a, 0, a, this.k.height, Math.round((x - m) * S) / S, Math.round((y - m) * S) / S, a / S, this.k.height / S); } }
+  pon(c: C2, s: string, x: number, y: number): void { const { h, S, m, a } = this, b = (this.b ??= this.k.transferToImageBitmap()); for (let i = s.length - 1; i >= 0; i--) { const n = ORDEN.indexOf(s[i]!), sep = n > 11; x -= h * (sep ? 0.25 : 0.74); c.drawImage(b, n * a, 0, a, b.height, Math.round((x - m) * S) / S, Math.round((y - m) * S) / S, a / S, b.height / S); } }
 }

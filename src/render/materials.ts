@@ -19,7 +19,7 @@ type V = any;
 /** [capa, metros por repetición, metal, clase] por vértice. Clase: 0 superficie, 1 y 2 luz, 3 cristal, 4 goma. */
 export const slotCode = (s: string): number[] => (s === 'glow' ? [0, 4, 0, 1] : s === 'glow2' ? [0, 4, 0, 2] :  s === 'glass' ? [3, 4, 1, 3] : s === 'rubber' ? [14, 1, 0, 4] : [Math.max(0, SLOTS.indexOf(s)), TILE[s] ?? 4, METAL[s] ?? 0, 0]);
 
-export const uSpeed = shared(0), uBeat = shared(0), uSnowCover = shared(0), uWet = shared(0), uShip = shared(new THREE.Vector3()), uAccent = shared(new THREE.Color()), uLine = shared(new THREE.Color()), uCb = shared(0), uLamp = shared(1), uHunt = shared(new THREE.Vector4(-9999, 0, 0, 0));
+export const uSpeed = shared(0), uBeat = shared(0), uSnowCover = shared(0), uWet = shared(0), uShip = shared(new THREE.Vector3()), uAccent = shared(new THREE.Color()), uLine = shared(new THREE.Color()), uInlay = shared(new THREE.Color()), uCb = shared(0), uLamp = shared(1), uHunt = shared(new THREE.Vector4(-9999, 0, 0, 0));
 
 /** Luces que la pista refleja como vetas alargadas (se calculan en su sombreador: no son luces de la escena). 0-3 explosiones, 4-5 toberas, 6-11 focos de los dos arcos siguientes. xyz y fuerza; color y tamaño en metros. */
 const luz = Array.from({ length: 12 }, () => new THREE.Vector4(0, -9999, 0, 0)), luzC = Array.from({ length: 12 }, () => new THREE.Vector4(1, 0.4, 0.1, 1)), uLuz: V = sharedArray(luz, 'vec4'), uLuzC: V = sharedArray(luzC, 'vec4'), fuego = Array.from({ length: 4 }, () => [0, 9] as [number, number]), uNave = shared(new THREE.Vector4(0, -9999, 0, 0)), FP = new THREE.Vector3();
@@ -122,7 +122,7 @@ export class Materials {
     const SC: V = texture(adsTexture(), vec2(ux.add(ad.mod(4)).div(4), clamp(au.y, 0.004, 0.996).add(float(1).sub(floor(ad.div(4)))).div(2))).rgb.mul(mix(dotk.mul(1.5), float(1), far)).mul(sin(au.y.mul(18).sub(time.mul(5))).mul(0.08).add(1)).mul(3.4);
       mat.colorNode = vec3(0.01); mat.roughnessNode = float(0.2); mat.emissiveNode = SC;
     } else if (slot === 'glow' || slot === 'glow2') {
-      const col = uniform(new THREE.Color(slot === 'glow' ? (look?.accent ?? 0x57e0d0) : (look?.line ?? 0xff7a59)));
+      const col = look ? (slot === 'glow' ? uAccent : uLine) : uniform(new THREE.Color(slot === 'glow' ? 0x57e0d0 : 0xff7a59));
       mat.colorNode = vec3(0.02); mat.roughnessNode = float(0.4); mat.emissiveNode = col.mul(vc.b.mul(0.5).add(0.75)).mul(uniform(slot === 'glow' ? 5 : 4));
     } else if (slot === 'glass') {
       mat.colorNode = vec3(0.015, 0.03, 0.04); mat.roughnessNode = float(0.05); mat.metalnessNode = float(0.9); mat.envMapIntensity = 1.5;
@@ -153,7 +153,7 @@ export class Materials {
       const lum = dot(col, vec3(0.3, 0.55, 0.15)), z = mx_noise_float(positionGeometry.mul(1.7)).mul(0.5).add(0.5), coat = smoothstep(0.4, 0.48, vc.b.mul(0.75).add(z.mul(0.35))).mul(smoothstep(0.62, 0.4, s.orm.b.add(edge.mul(0.35)))).toVar();
       col = mix(mix(vec3(lum), col, 0.5).mul(0.55), band.mul(lum.mul(1.15).add(0.28)), coat.mul(0.9)); rough = mix(rough, float(0.38), coat); mt = mt.mul(coat.mul(0.9).oneMinus());
     }
-    const g1 = is(1), g2 = is(2), gl = is(3), rb = is(4), any = g1.add(g2).add(gl).add(rb).min(1), A = uniform(new THREE.Color(raid ? 0xff1c08 : (look?.accent ?? 0x57e0d0))), B = uniform(new THREE.Color(raid ? 0xff5a10 : (look?.line ?? 0xff7a59)));
+    const g1 = is(1), g2 = is(2), gl = is(3), rb = is(4), any = g1.add(g2).add(gl).add(rb).min(1), A = look && !raid ? uAccent : uniform(new THREE.Color(raid ? 0xff1c08 : 0x57e0d0)), B = look && !raid ? uLine : uniform(new THREE.Color(raid ? 0xff5a10 : 0xff7a59));
     mat.colorNode = mix(col, vec3(0.015, 0.02, 0.025), any); mat.roughnessNode = clamp(mix(rough, mix(float(0.5), float(0.06), gl), any), 0.06, 1); mat.metalnessNode = mix(mt, gl.mul(0.9), any); mat.normalNode = normalize(mix(s.nrm, normalView, any)); mat.aoNode = mix(s.orm.r.mul(ao), float(1), any); // en la ciudad cada ventana elige entre luz fría, cálida y casi apagada
     let W: V = A.mul(4.5); if (!raid && look?.name.startsWith('Ciudad')) { const id = floor(vc.b.mul(255).add(0.5)).add(varying(float(instanceIndex)).mul(17)), h = fract(sin(id.mul(12.9898)).mul(43758.5)), h2 = fract(h.mul(77.7)); W = mix(mix(vec3(0.42, 0.72, 1).mul(1.6), vec3(1, 0.56, 0.22).mul(2.6), step(0.3, h)), A.mul(2.4), step(0.93, h)).mul(h2.mul(1.1).add(0.25)); W = mix(W, vec3(0.012, 0.018, 0.03), step(h, 0.92).mul(step(0.62, h))); } // cada ventana, entera, decide su luz
     { const nv = abs(dot(normalize(normalView), positionViewDirection)), body = pow(nv, 1.6).mul(0.8).add(0.2); mat.emissiveNode = W.mul(g1).add(B.mul(g2.mul(4))).mul(vc.b.mul(0.5).add(0.75)).mul(body).mul(/Monta/.test(look?.name ?? '') ? 0.42 : 1); } // el centro alumbra más que el canto: las bombillas y los bulbos tienen volumen
@@ -175,7 +175,7 @@ export class Materials {
     let col: V = s.col.mul(uniform(new THREE.Color(surf === 'normal' ? look.deckTint : 0xffffff))).mul(macro.mul(0.35).add(0.8)), rough: V = s.orm.g, metal: V = float((METAL[base] ?? 0) * 0.8), em: V = vec3(0), nxy: V = s.n.xy, ao: V = s.orm.r;
     // placas soldadas al tresbolillo, cada una de su padre: junta hundida con labio, tornillos y tono propio
     const PX = look.deck === 'sandstone' ? 6 : 6, PY = look.deck === 'sandstone' ? 9 : look.deck === 'asphalt' ? 36 : 18, row = u.x.add(303).div(PX), pu = vec2(row, u.y.div(PY).add(floor(row).mul(0.37))), pc0 = floor(pu), pf0 = fract(pu).sub(0.5), pf = abs(pf0).mul(vec2(PX, PY)), jx = float(PX / 2).sub(pf.x), jy = float(PY / 2).sub(pf.y), jd = min(jx, jy), joint = smoothstep(0.012, 0.045, jd).toVar(), pr = fract(sin(dot(pc0, vec2(12.98, 78.2))).mul(43758.5)).toVar(), pr2 = fract(pr.mul(57.31));
-    const inl: V = uniform(new THREE.Color(look.inlay)), nearD = smoothstep(90, 25, positionView.z.negate()).toVar(); let tone: V = float(1), wear: V = float(0);
+    const inl: V = uInlay, nearD = smoothstep(90, 25, positionView.z.negate()).toVar(); let tone: V = float(1), wear: V = float(0);
     if (surf === 'normal') {
       const gray = s.col.r.add(s.col.g).add(s.col.b).div(3), scr = nz(vec3(u.x.mul(9), u.y.mul(0.14), 3)).mul(0.5).add(0.5), fine = nz(vec3(u.x.mul(38), u.y.mul(0.5), 9)).mul(0.5).add(0.5), grime = nz(vec3(u.mul(vec2(0.35, 0.11)), 5)).mul(0.5).add(0.5);
       // acabado propio: unas pulidas y casi negras, otras satinadas y algún parche mate. Todas algo vencidas: el brillo rasante las dibuja una a una
