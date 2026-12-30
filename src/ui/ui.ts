@@ -1,29 +1,37 @@
 /** Interfaz DOM de Stellar Zero: menús, resultados y HUD mínimo. */
 import './ui.css';
-import { ATAJO, COSECHADORA, LOCK, medal, NAVE_LADO, wordmark } from './art.ts';
-import { Cuenta, falta, merecida } from './cuenta.ts';
-import { diagonalDiagram, escapeDiagram, fuelDiagram, heightDiagram, reboundDiagram, shortcutDiagram } from './howto.ts';
+import { ATAJO, COSECHADORA, medal, NAVE_LADO, wordmark } from './art.ts';
+import { Cuenta, falta } from './cuenta.ts';
+import { alterna, gana } from '../run/trofeos.ts';
+import { attackDiagram, crestDiagram, diagonalDiagram, driftDiagram, fuelDiagram, gateDiagram, harvesterDiagram, jumpDiagram, reboundDiagram, scrapDiagram, shieldDiagram, workshopDiagram } from './howto.ts';
 import type { Diagram } from './howto.ts';
 import { T } from '../sim/tuning.ts';
 import { getLang, L, levelHint, levelName, setLang } from './i18n.ts';
-import { defaultSettings, saveStore } from './store.ts';
+import { abierto, defaultSettings, saveStore, vigente } from './store.ts';
 import type { Settings, Store } from './store.ts';
 
-export interface RunResult { levelIndex: number; time: number; fuel: number; chain: number; shield: number; medal: 0 | 1 | 2 | 3; medals: [number, number, number]; record: boolean; assisted: boolean; prevBest?: number; /** Las que esta medalla abre en La Huida. */ piezas?: ModId[] }
-export interface UiCallbacks { photo(): void; play(levelIndex: number): void; resume(): void; restart(): void; quit(): void; settings(s: Settings): void; preview(levelIndex: number): void; /** Pantalla de entrada de La Huida. */ huida(): void; sound(k: 'move' | 'ok' | 'back'): void; firstGesture(): void }
+export interface RunResult { /** Veredicto y botón de los retos por enlace. */ reto?: FichaReto; levelIndex: number; time: number; fuel: number; chain: number; shield: number; medal: 0 | 1 | 2 | 3 | 4; /** Veces que se ha caído en la vuelta. */ caidas: number; medals: [number, number, number]; record: boolean; assisted: boolean; prevBest?: number; /** Las que esta medalla abre en La Huida. */ piezas?: ModId[] }
+export interface UiCallbacks { photo(): void; play(levelIndex: number): void; resume(): void; restart(): void; quit(): void; settings(s: Settings): void; preview(levelIndex: number): void; /** Se ha puesto o quitado un trofeo. */ trofeo(): void; /** Pantalla de entrada de La Huida. */ huida(): void; sound(k: 'move' | 'ok' | 'back'): void; firstGesture(): void }
 /** `sections` (opcional): metros donde empieza cada tramo, para las marcas de la línea de progreso. */
-export interface LevelInfo { index: number; world: number; id: string; name: string; hint: string; length: number; sections?: number[]; /** Tiempos de oro, plata y bronce. */ medals?: [number, number, number]; /** Cuántos atajos tiene. */ atajos?: number }
+/** `index`: número fijo del mapa (`TODOS`); `world`, índice de código de su mundo. La lista de la interfaz va en el orden del viaje, tres por mundo. */
+export interface LevelInfo { index: number; world: number; id: string; name: string; hint: string; length: number; sections?: number[]; /** Tiempos de oro, plata y bronce. */ medals?: [number, number, number]; /** Cuántos atajos tiene. */ atajos?: number; /** Primer consejo del mapa: en la entrada sale en vez de `hint`. */ aviso?: string }
 /** `ghostDelta`: segundos respecto al fantasma; positivo = vas por detrás. */
 export interface HudState { speed: number; thr: number; fuel: number; shield: number; progress: number; chain: number; q: number; time: number; fps: number; turbo: boolean; ghostDelta?: number; g: number; vx: number; vy: number; air: boolean; dt: number; /** Luz del panel, de `luzCabina`. */ luz?: readonly number[] }
 
 import { Cockpit } from './cabina.ts';
 import type { WorldLook } from '../render/worlds.ts';
 import { avisoPiezas, bandaHuida } from '../run/pantallas.ts';
+import { ENSAYO_VIDAS, Tablero } from '../run/tablero.ts';
 import type { ModId } from '../run/mods.ts';
+import { type FichaReto, firma } from '../run/pantallasReto.ts'; import { TR } from '../run/textosReto.ts';
 
 import { PanelMini } from './panelMini.ts';
 import type { Panel } from './panelMini.ts';
 import { SIGNALS } from './senales.ts';
+import { CORTA } from '../run/ruta.ts';
+import { enObras, numeroDe, siguiente, VIAJE } from '../levels/viaje.ts';
+import { viaje } from './viaje.ts';
+import type { Dir } from './viaje.ts';
 const ACTIONS: (keyof Settings['keys'])[] = ['left', 'right', 'up', 'down', 'jump', 'turbo', 'warp', 'restart', 'pause'];
 export const keyName = (c: string) => L.keys[c] ?? c.replace(/^Key|^Digit/, '').replace(/^Numpad/, 'Num ');
 
@@ -33,15 +41,16 @@ export function clock(s: number): string {
 }
 const delta = (d: number) => `${d < 0 ? '−' : '+'}${Math.abs(d).toFixed(2).replace('.', L.decimal)}`;
 /** Lo que hay que hacer para la medalla siguiente: segundos de menos o, si la marca ya vale, el tiempo a batir. */
-const objetivo = (q: { d: number; c: number }) => (q.d ? `${delta(-q.d)} s` : clock(q.c));
+export const objetivo = (q: { d: number; c: number }) => (q.d ? `${delta(-q.d)} s` : clock(q.c));
 const ICONO: Record<string, string> = { saq: '<svg viewBox="-12 -10 24 19"><path d="M-11 3-10-2-5-3-3-8 1-6 5-7 6-3 11-1V3Z"/><circle cx="-6" cy="4" r="3.4"/><circle cx="6.5" cy="4" r="3.4"/></svg>', jefe: '<svg viewBox="0 0 40 34"><path d="M4 32 1 8 11 18 20 2 29 18 39 8 36 32Z"/></svg>', coz: `<svg viewBox="-92 -108 134 146">${COSECHADORA}</svg>`, ata: ATAJO };
 export const esc = (s: string) => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
+const pestana = () => `<kbd>Q</kbd><kbd>E</kbd><kbd class="pad">LB</kbd><kbd class="pad">RB</kbd>${L.legend.tab}`;
 function div(cls: string, html = '', parent?: Element): HTMLDivElement {
   const d = document.createElement('div'); d.className = cls; d.innerHTML = html; parent?.appendChild(d); return d;
 }
 
-type Screen = 'huida' | 'taller' | 'fin' | 'loading' | 'title' | 'levels' | 'settings' | 'howto' | 'pause' | 'result' | 'error';
-interface Item { ok?: () => void; adjust?: (d: number) => void; focus?: () => void; sound?: 'ok' | 'back' | null }
+type Screen = 'reto' | 'firma' | 'tarjeta' | 'huida' | 'taller' | 'fin' | 'loading' | 'title' | 'levels' | 'settings' | 'howto' | 'pause' | 'result' | 'error';
+export interface Item { ok?: () => void; adjust?: (d: number) => void; focus?: () => void; sound?: 'ok' | 'back' | null }
 type Act = 'up' | 'down' | 'left' | 'right' | 'ok' | 'back' | 'prevTab' | 'nextTab' | 'start';
 
 /** Aviso rojo de los bordes y líneas de velocidad, pintados una sola vez y sin la gráfica. Como degradados CSS, Chrome los compilaba al aparecer: un tercio de segundo parado justo al romper la velocidad. */
@@ -69,6 +78,7 @@ export class Ui {
   private lockUntil = 0;
   private onBack: (() => void) | null = null;
   private onTab: ((d: number) => void) | null = null;
+  /** Flechas de una pantalla que no se mueve por filas (el viaje). */ private mueve: ((a: Dir, r: number) => void) | null = null;
   /** Teclas propias de una pantalla ajena (1, 2 y 3 en el taller). */ private tecla: ((code: string) => boolean) | null = null;
   /** Partida de La Huida en marcha: en la pausa no se puede reiniciar el mapa. */ enHuida = false;
   private from: 'title' | 'pause' = 'title';
@@ -81,9 +91,8 @@ export class Ui {
   private gestured = false;
   private diagrams: Diagram[] = [];
   private diagramT0 = 0;
-  private lastPreview = -1;
   private reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  private hud!: { root: HTMLElement; fps: HTMLElement; vignette: HTMLElement; ruta: HTMLElement; hecho: HTMLElement; puntos: HTMLElement; yo: HTMLElement; lejos: HTMLElement; prisa: HTMLElement; control: HTMLElement; caidos: HTMLElement; jefe: HTMLElement; cab: Panel };
+  private hud!: { root: HTMLElement; fps: HTMLElement; vignette: HTMLElement; ruta: HTMLElement; hecho: HTMLElement; puntos: HTMLElement; yo: HTMLElement; lejos: HTMLElement; prisa: HTMLElement; control: HTMLElement; caidos: HTMLElement; golpes: HTMLElement[]; sinesc: HTMLElement; jefe: HTMLElement; duelo: HTMLElement; cab: Panel };
   private hudCache: Record<string, string> = {};
   private toasts!: HTMLDivElement;
   private introEl!: HTMLDivElement;
@@ -99,7 +108,7 @@ export class Ui {
     this.buildHud();
     this.layer = div('ec-layer', '', this.el);
     this.applyFlags();
-    this.setWorld(this.levels[this.continueIndex()]?.world ?? 0);
+    this.setWorld(this.nivel(this.sigue())?.world ?? 0);
     addEventListener('keydown', e => this.onKey(e), true);
     addEventListener('pointerdown', () => this.gesture(), true); addEventListener('pagehide', () => this.guarda());
   }
@@ -120,13 +129,13 @@ export class Ui {
   }
 
   showTitle(): void {
-    const s = this.open('title'), i = this.continueIndex(), lv = this.levels[i];
-    const played = Object.keys(this.store.best).length > 0 || this.store.unlocked > 1;
+    const s = this.open('title'), i = this.sigue(), lv = this.nivel(i);
+    const played = Object.keys(this.store.best).length > 0 || this.store.unlocked > 1 || this.store.abiertos.length > 1;
     this.setWorld(lv?.world ?? 0); this.cb.preview(i); // detrás, el nivel del primer botón
     s.innerHTML = `<div class="ec-title">${wordmark()}<nav class="ec-menu"></nav></div>${this.legend(L.legend.choose, '')}`;
     const nav = this.q('.ec-menu');
     this.menu(nav, [
-      [played ? L.menu.resume : L.menu.start, lv ? `${lv.world + 1}·${lv.index % 3 + 1}  ${levelName(lv.id, lv.name)}` : '', () => this.play(i)],
+      [played ? L.menu.resume : L.menu.start, lv ? `${numeroDe(lv.world)}·${this.levels.indexOf(lv) % 3 + 1}  ${levelName(lv.id, lv.name)}` : '', () => this.play(i)],
       [L.run.title, this.recordHuida(), () => this.cb.huida()],
       [L.menu.levels, '', () => this.showLevelSelect()],
       [L.menu.settings, '', () => this.showSettings('title')],
@@ -136,79 +145,30 @@ export class Ui {
   }
 
   showLevelSelect(world?: number): void {
-    const s = this.open('levels');
-    const cur = this.current, start = world === undefined ? this.continueIndex() : cur?.world === world ? cur.index : world * 3; // al volver de un nivel, en él: ya está montado
-    s.innerHTML = `<header class="ec-head"><button class="ec-back">${L.menu.back}</button><h1>${L.menu.levels}</h1><span class="total"></span></header><button class="hu-banda">${bandaHuida(this.recordHuida())}</button>
-      <section class="ec-detail"></section><div class="ec-strip"></div>${this.legend(L.legend.play, L.legend.back)}`;
+    const s = this.open('levels'), cur = this.current, en = world === undefined || !cur || !this.nivel(cur.index) ? this.sigue() : cur.index; // al volver de un nivel, en él: ya está montado
     this.onBack = () => this.showTitle();
-    const strip = this.q('.ec-strip'), rows: HTMLElement[][] = [[], [], []];
-    const back = this.q('.ec-back');
-    this.item(back, { ok: () => this.showTitle(), sound: 'back' });
-    const banda = this.q('.hu-banda'); this.item(banda, { ok: () => this.cb.huida() });
-    let got = 0, atajos = 0, hay = 0;
-    SIGNALS.forEach((col, w) => {
-      const name = L.worlds[w];
-      const colEl = div('ec-world', `<div class="wh"><em>${w + 1}</em><span>${name}</span></div>`, strip);
-      colEl.style.setProperty('--sig', col); colEl.dataset.w = String(w);
-      for (let k = 0; k < 3; k++) {
-        const i = w * 3 + k, lv = this.levels[i], open = !!lv && i < this.store.unlocked;
-        const rec = lv ? this.store.best[lv.id] : undefined;
-        if (rec && !rec.assisted && lv!.medals) { const m = merecida(rec.time, lv!.medals, rec.medal); if (m > rec.medal) { rec.medal = m; this.sucio = true; } } // una marca de antes que ya baja del corte de ahora se lleva su medalla; ninguna baja
-        got += rec?.medal ?? 0;
-        const b = document.createElement('button');
-        b.className = 'ec-lv' + (open ? '' : ' locked');
-        b.innerHTML = `<i>${k + 1}</i><span class="n">${lv ? esc(levelName(lv.id, lv.name)) : L.levels.unbuilt}</span>`
-          + (open ? `<span class="t">${rec ? clock(rec.time) : '—:——'}</span>${medal(rec?.medal ?? 0)}` : `<span class="t">${LOCK}</span>`) + (open ? this.pieNivel(lv!) : '<span class="f"></span>');
-        if (lv) { atajos += this.vistos(lv); hay += lv.atajos ?? 0; }
-        colEl.appendChild(b); rows[k].push(b);
-        this.item(b, {
-          ok: () => open ? this.play(i) : this.deny(b),
-          focus: () => { this.setWorld(w); this.detail(w, k); if (this.lastPreview !== i) { this.lastPreview = i; this.cb.preview(i); } b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); },
-          sound: open ? 'ok' : 'back',
-        });
-      }
-    });
-    this.q('.total').innerHTML = `<span>${L.levels.points(`<b>${got}</b>`, SIGNALS.length * 9)}</span>${hay ? `<span class="ata">${ATAJO}${L.levels.totalAtajos(`<b>${atajos}</b>`, hay)}</span>` : ''}`;
-    this.grid = [[back], [banda], ...rows];
-    this.onTab = d => this.focus(Math.max(2, this.r), Math.min(6, Math.max(0, this.c + d)));
-    this.lastPreview = -1;
-    this.wantC = Math.floor(start / 3);
-    this.focus(2 + start % 3, this.wantC, false);
-  }
-
-  /** Última línea de cada casilla: segundos que faltan para la medalla siguiente y atajos encontrados. */
-  private pieNivel(lv: LevelInfo): string {
-    const q = this.queda(lv), n = lv.atajos ?? 0, v = this.vistos(lv);
-    return `<span class="f">${this.store.best[lv.id]?.assisted ? L.levels.assisted : q ? `${medal(q.m, 'mini')}${objetivo(q)}` : ''}</span>${n ? `<span class="a${v >= n ? ' si' : ''}" aria-label="${L.levels.atajos}: ${L.levels.deAtajos(v, n)}">${ATAJO}${v}/${n}</span>` : ''}`;
-  }
-  private detail(w: number, k: number): void {
-    const i = w * 3 + k, lv = this.levels[i], open = !!lv && i < this.store.unlocked, rec = lv ? this.store.best[lv.id] : undefined;
-    const meta = [L.levels.world(w + 1), L.worlds[w], lv ? `${Math.round(lv.length).toLocaleString(L.locale)} m` : ''].filter(Boolean);
-    const q = lv ? this.queda(lv) : null, na = lv?.atajos ?? 0, va = lv ? this.vistos(lv) : 0, ata = na ? `<div class="ata${va >= na ? ' si' : ''}"><dt>${L.levels.atajos}</dt><dd>${L.levels.deAtajos(va, na)}</dd></div>` : '';
-    let body: string;
-    if (!lv) body = `<p>${L.levels.unbuiltBody}</p>`;
-    else if (!open) body = `<p>${L.levels.locked}</p>`;
-    else body = `<p>${esc(levelHint(lv.id, lv.hint))}</p>` + (rec
-      ? `<dl><div><dt>${L.levels.best}</dt><dd>${clock(rec.time)}</dd></div>${q ? `<div><dt>${L.levels.para[q.m]}</dt><dd>${objetivo(q)}</dd></div>` : ''}${ata}<div><dt>${L.levels.tank}</dt><dd>${Math.round(rec.fuel)}</dd></div><div><dt>${L.levels.chain}</dt><dd>×${rec.chain}</dd></div><div><dt>${rec.assisted ? L.levels.assisted : L.levels.medal}</dt><dd>${medal(rec.medal, 'big')}</dd></div></dl>`
-      : `<dl><div><dt>${L.levels.best}</dt><dd class="none">${L.levels.none}</dd></div>${ata}</dl>`);
-    this.q('.ec-detail').innerHTML = `<div class="meta">${meta.map(m => `<span>${m}</span>`).join('')}</div><h2>${lv ? esc(levelName(lv.id, lv.name)) : L.levels.unbuilt}</h2>${body}`;
+    const v = viaje({ s, store: this.store, levels: this.levels, en, sigue: this.sigue(), banda: bandaHuida(this.recordHuida()), quieto: this.reduced.matches, item: (e, it, paso) => this.item(e, it, paso), foco: (e, son) => this.focusEl(e, son), volver: () => this.showTitle(), huida: () => this.cb.huida(), juega: i => this.play(i), niega: e => this.deny(e), mira: i => this.cb.preview(i), tinta: w => this.setWorld(w), suena: () => this.cb.sound('move'), sucio: () => { this.sucio = true; }, trofeo: n => { if (alterna(this.store.trofeos, n)) { this.sucio = true; this.guarda(); this.cb.trofeo(); } }, queda: lv => this.queda(lv), vistos: lv => this.vistos(lv) });
+    this.grid = v.filas; this.onTab = v.pestana; this.mueve = v.mueve; v.empieza();
   }
 
   /** Atajo completado: cuenta en esta vuelta y queda apuntado en su nivel. Se escribe en disco al abrir una pantalla, nunca en plena carrera. */
   atajo(id: number): void { this.cuenta.atajos.add(id); const lv = this.current; if (!lv || this.enHuida) return; const a = ((this.store.atajos ??= {})[lv.id] ??= []); if (!a.includes(id)) { a.push(id); this.sucio = true; } }
+  /** Arma de caudillo ganada: igual, se escribe al abrir una pantalla o al cerrar la pestaña. */
+  trofeo(n: number): boolean { const si = gana(this.store.trofeos, n); if (si) this.sucio = true; return si; }
   private guarda(): void { if (this.sucio) { this.sucio = false; saveStore(this.store); } }
   private vistos(lv: LevelInfo): number { return (this.store.atajos?.[lv.id] ?? []).filter(n => n <= (lv.atajos ?? 0)).length; }
   /** Lo que falta para la medalla siguiente, si se corrió sin ayudas. */
-  private queda(lv: LevelInfo) { const r = this.store.best[lv.id]; return r && !r.assisted && lv.medals ? falta(r.time, lv.medals, r.medal) : null; }
+  private queda(lv: LevelInfo) { const r = vigente(this.store.best[lv.id]); return r && !r.assisted && lv.medals ? falta(r.time, lv.medals, r.medal) : null; }
 
-  /** Lo mejor que se ha hecho en La Huida, en una línea: en una de sus dos rutas o, sin decir cuál, en las que se hayan jugado. */
+  /** Lo mejor que se ha hecho en La Huida, en una línea: en una de sus dos rutas o, sin decir cuál, en las que se hayan jugado. Con una partida a medias, eso es lo primero. */
   recordHuida(larga?: boolean): string {
-    const { huida: a, huidaLarga: b } = this.store, R = L.run, uno = (h: typeof a, of: number) => (!h ? R.nunca : h.completa ? R.completa(clock(h.tiempo)) : R.record(h.mapas, of, h.derribos)), corto = (h: NonNullable<typeof a>, of: number) => (h.completa ? clock(h.tiempo) : `${h.mapas}/${of}`);
-    return larga === undefined && a && b ? R.dos(corto(a, 7), corto(b, 21)) : (larga ?? (!a && !!b)) ? uno(b, 21) : uno(a, 7);
+    const { huida: a, huidaLarga: v, viaje, partida: p } = this.store, b = viaje ?? v, de = viaje ? viaje.de ?? VIAJE.length : 21, R = L.run, uno = (h: typeof a, of: number) => (!h ? R.nunca : h.completa ? R.completa(clock(h.tiempo)) : R.record(h.mapas, of, h.derribos)), corto = (h: NonNullable<typeof a>, of: number) => (h.completa ? clock(h.tiempo) : `${h.mapas}/${of}`);
+    if (larga === undefined && p) return R.aMedias(p.tramo + 1, p.ruta?.length ?? (p.larga ? 21 : CORTA));
+    return larga === undefined && a && b ? R.dos(corto(a, CORTA), corto(b, de)) : (larga ?? (!a && !!b)) ? uno(viaje, de) + (v ? ` · ${R.vieja(corto(v, 21))}` : '') : uno(a, CORTA);
   }
   /** Pantalla de otro módulo: pone el contenido y dice qué se elige, qué hace Esc y qué teclas propias tiene. */
-  ajena(name: 'huida' | 'taller' | 'fin', html: string, f: (s: HTMLElement, item: (e: HTMLElement, ok: () => void, focus?: () => void) => void) => { filas: HTMLElement[][]; atras?: () => void; tecla?: (code: string) => boolean; en?: [number, number]; espera?: number }): HTMLElement {
-    const s = this.open(name); s.innerHTML = html; const r = f(s, (e, ok, focus) => this.item(e, { ok, focus })); this.grid = r.filas; this.onBack = r.atras ?? null; this.tecla = r.tecla ?? null; this.lockUntil = performance.now() + (r.espera ?? 0); const [a, b] = r.en ?? [0, 0]; this.wantC = b; this.focus(a, b, false); return s;
+  ajena(name: 'huida' | 'taller' | 'fin' | 'reto' | 'firma' | 'tarjeta', html: string, f: (s: HTMLElement, item: (e: HTMLElement, ok: () => void, focus?: () => void) => void) => { filas: HTMLElement[][]; atras?: () => void; mueve?: (a: Dir) => void; tecla?: (code: string) => boolean; en?: [number, number]; espera?: number }): HTMLElement {
+    const s = this.open(name); s.innerHTML = html; const r = f(s, (e, ok, focus) => this.item(e, { ok, focus })); this.grid = r.filas; this.onBack = r.atras ?? null; this.tecla = r.tecla ?? null; this.mueve = r.mueve ?? null; this.lockUntil = performance.now() + (r.espera ?? 0); const [a, b] = r.en ?? [0, 0]; this.wantC = b; this.focus(a, b, false); return s;
   }
 
   private showSettings(from: 'title' | 'pause', tab = 0, row = 0): void {
@@ -216,7 +176,7 @@ export class Ui {
     const s = this.open('settings');
     const TABS = L.settings.tabs, T_ = L.settings;
     s.innerHTML = `<div class="ec-panel"><header class="ec-head"><button class="ec-back">${L.menu.back}</button><h1>${T_.title}</h1></header>
-      <div class="ec-tabs" role="tablist"></div><div class="ec-rows"></div><p class="ec-note"></p></div>${this.legend(L.legend.change, L.legend.back, L.legend.tab)}`;
+      <div class="ec-tabs" role="tablist"></div><div class="ec-rows"></div><p class="ec-note"></p><p style="margin:6px 0 0;font-size:13px;opacity:.55">${L.diario.linea}</p></div>${this.legend(L.legend.change, L.legend.back, pestana())}`;
     const goBack = () => from === 'pause' ? this.showPause() : this.showTitle();
     this.onBack = goBack;
     const back = this.q('.ec-back'); this.item(back, { ok: goBack, sound: 'back' });
@@ -254,7 +214,7 @@ export class Ui {
       segs.forEach((e, i) => e.addEventListener('click', ev => { ev.stopPropagation(); this.cb.sound('ok'); apply(i); }));
       show();
     };
-    type Flag = 'bounceRing' | 'wideWindow' | 'slow' | 'checkpoints' | 'raiders' | 'ghost' | 'colorblind' | 'showFps';
+    type Flag = 'bounceRing' | 'wideWindow' | 'slow' | 'checkpoints' | 'raiders' | 'ghost' | 'colorblind' | 'showFps' | 'abreTodos';
     const flag = (label: string, help: string, k: Flag, noMedal = false) =>
       choice(label + (noMedal ? `<b class="ec-tag">${T_.noMedal}</b>` : ''), help, [T_.no, T_.yes], () => +st[k], i => { st[k] = !!i; });
 
@@ -270,12 +230,12 @@ export class Ui {
       slider(...T_.shake, () => st.shake, v => { st.shake = v; }, 0, 1, 0.1);
       slider(...T_.fov, () => st.fov, v => { st.fov = v; }, 0.8, 1.2, 0.05);
       flag(...T_.bounceRing, 'bounceRing');
-      flag(...T_.ghost, 'ghost');
+      flag(...T_.ghost, 'ghost'); { const n = grid.length, F = TR().firmaFila, va = () => this.showSettings(from, 1, n); row_(F[0], F[1], `<span class="seg cur">${st.iniciales ?? TR().poner}</span>`, { ok: () => firma(this, this.store, va, va) }); }
       flag(...T_.colorblind, 'colorblind');
     } else if (tab === 2) {
       flag(...T_.wideWindow, 'wideWindow', true);
       flag(...T_.slow, 'slow', true);
-      flag(...T_.checkpoints, 'checkpoints', true); flag(...T_.raiders, 'raiders');
+      flag(...T_.checkpoints, 'checkpoints'); flag(...T_.raiders, 'raiders'); flag(...T_.abreTodos, 'abreTodos');
     } else if (tab === 3) {
       for (const k of ['master', 'engine', 'music', 'fx'] as const) slider(T_.volumes[k], T_.volumeHelp, () => st.volumes[k], v => { st.volumes[k] = v; }, 0, 1, 0.1);
     } else {
@@ -297,16 +257,16 @@ export class Ui {
   private showHowto(tab = 0): void {
     const s = this.open('howto');
     const h = L.howto, card = (n: number, [title, body]: [string, string], extra = '') => `<article><em>${n}</em><h2>${title}</h2><div class="d"></div><p>${body}${extra}</p></article>`;
+    const tarjetas = [[h.bounce, h.diagonal, h.jump], [h.crest, h.drift, h.fuel], [h.attacks, h.shield, h.harvester], [h.scrap, h.gates, h.workshop]][tab]!, turbo = h.turbo(keyName(this.store.settings.keys.turbo[0]), T.vTurbo * 6);
     s.innerHTML = `<header class="ec-head"><button class="ec-back">${L.menu.back}</button><h1>${L.menu.howto}</h1><div class="ec-tabs" role="tablist">${h.tabs.map((t, i) => `<button role="tab" class="${i === tab ? 'cur' : ''}" aria-selected="${i === tab}">${t}</button>`).join('')}</div></header>
-      <div class="ec-cards">${tab ? `${card(4, h.atajos)}${card(5, h.alturas)}${card(6, h.huida)}` : `${card(1, h.bounce)}${card(2, h.diagonal)}${card(3, h.fuel, ' ' + h.turbo(keyName(this.store.settings.keys.turbo[0]), T.vTurbo))}`}
-      </div><ul class="ec-more">${(tab ? h.mas : h.more).map(([c, t, b]) => `<li>${tab ? `<i class="dib ${c}">${ICONO[c]}</i>` : `<i class="${c}"></i>`}<div><h3>${t}</h3><p>${b}</p></div></li>`).join('')}</ul>${this.legend('', L.legend.back, L.legend.tab)}`;
+      <div class="ec-cards">${tarjetas.map((c, i) => card(tab * 3 + i + 1, c, c === h.fuel ? ' ' + turbo : '')).join('')}</div><ul class="ec-more">${h.lists[tab]!.map(([c, t, b]) => `<li>${ICONO[c] ? `<i class="dib ${c}">${ICONO[c]}</i>` : `<i class="${c}"></i>`}<div><h3>${t}</h3><p>${b}</p></div></li>`).join('')}</ul>${this.legend('', L.legend.back, pestana())}`;
     this.onBack = () => this.showTitle();
     const back = this.q('.ec-back'); this.item(back, { ok: () => this.showTitle(), sound: 'back' });
     const tabs = [...s.querySelectorAll<HTMLElement>('.ec-tabs button')], va = (i: number) => { if (i !== tab) this.showHowto(i); };
     tabs.forEach((b, i) => this.item(b, { ok: () => va(i), focus: () => va(i) }));
     this.grid = [[back], tabs]; this.wantC = tab; this.onTab = d => { this.cb.sound('move'); va((tab + d + tabs.length) % tabs.length); };
     const hosts = s.querySelectorAll<HTMLElement>('.d');
-    this.diagrams = tab ? [shortcutDiagram(hosts[0]), heightDiagram(hosts[1]), escapeDiagram(hosts[2])] : [reboundDiagram(hosts[0]), diagonalDiagram(hosts[1]), fuelDiagram(hosts[2])];
+    this.diagrams = [[reboundDiagram, diagonalDiagram, jumpDiagram], [crestDiagram, driftDiagram, fuelDiagram], [attackDiagram, shieldDiagram, harvesterDiagram], [scrapDiagram, gateDiagram, workshopDiagram]][tab]!.map((f, i) => f(hosts[i]!));
     this.diagramT0 = performance.now();
     this.diagrams.forEach(d => d.draw(d.still));
     this.focus(1, tab, false);
@@ -314,7 +274,7 @@ export class Ui {
 
   showPause(): void {
     const s = this.open('pause'), lv = this.current;
-    s.innerHTML = `<div class="ec-side">${lv ? `<div class="meta"><span>${L.levels.world(lv.world + 1)}</span><span>${esc(levelName(lv.id, lv.name))}</span></div>` : ''}<h1 class="ec-huge">${L.pause.title}</h1><nav class="ec-menu"></nav></div>${this.legend(L.legend.choose, L.legend.resume)}`;
+    s.innerHTML = `<div class="ec-side">${lv ? `<div class="meta"><span>${L.levels.world(numeroDe(lv.world))}</span><span>${esc(levelName(lv.id, lv.name))}</span></div>` : ''}<h1 class="ec-huge">${L.pause.title}</h1><nav class="ec-menu"></nav><p style="margin:14px 0 0;font-size:13px;opacity:.55">${L.diario.linea}</p></div>${this.legend(L.legend.choose, L.legend.resume)}`;
     const resume = () => { this.hideAll(); this.cb.resume(); };
     this.onBack = resume;
     this.menu(this.q('.ec-menu'), [
@@ -328,11 +288,11 @@ export class Ui {
   }
 
   showResult(r: RunResult): void {
-    const s = this.open('result'), lv = this.levels[r.levelIndex], next = this.levels[r.levelIndex + 1];
+    const s = this.open('result'), lv = this.nivel(r.levelIndex), next = siguiente(r.levelIndex);
     if (lv) { this.current = lv; this.setWorld(lv.world); }
     this.lockUntil = performance.now() + 600; // que un salto apurado no pulse ningún botón
     const names = [L.medals.gold, L.medals.silver, L.medals.bronze], R = L.result;
-    const cuts = r.medals.map((t, i) => {
+    const cuts = `<li class="${r.medal === 4 ? 'got top' : ''}">${medal(r.medal === 4 ? 4 : 0)}<span>${L.medals.platinum}</span><small>${R.platino}</small></li>` + r.medals.map((t, i) => {
       const got = !r.assisted && r.time <= t;
       return `<li class="${got ? 'got' : ''}${!r.assisted && r.medal === 3 - i ? ' top' : ''}">${medal(got ? 3 - i : 0)}<span>${names[i]}</span><b>${clock(t)}</b></li>`;
     }).join('');
@@ -341,14 +301,14 @@ export class Ui {
       `<div class="stat${got ? ' got' : ''}"><dt>${label}</dt><dd>${value}</dd><small>${got === undefined ? '' : got ? '◆ ' : '◇ '}${goal}</small></div>`;
     const K = this.cuenta, hay = lv?.atajos ?? 0, van = K.atajos.size;
     s.innerHTML = `<div class="ec-rep"><i></i>${L.replay}</div><div class="ec-side ec-result">
-      <div class="meta">${lv ? `<span>${L.levels.world(lv.world + 1)}</span><span>${esc(levelName(lv.id, lv.name))}</span>` : ''}<span>${R.finish}</span></div>
+      <div class="meta">${lv ? `<span>${L.levels.world(numeroDe(lv.world))}</span><span>${esc(levelName(lv.id, lv.name))}</span>` : ''}<span>${R.finish}</span></div>
       <div class="time">${clock(r.time)}</div>
       <div class="tags">${r.record ? `<b class="rec">${R.record}</b>` : ''}${d !== null ? `<span>${R.versus(delta(d))}</span>` : ''}${r.assisted ? `<b class="ec-tag">${R.assisted}</b>` : ''}</div>
-      <ul class="cuts">${cuts}</ul>${avisoPiezas(r.piezas ?? [])}${K.cerca === undefined ? '' : this.caza(Math.max(1, Math.round(K.cerca)))}
-      <dl class="stats">${stat(R.tank, String(Math.round(r.fuel)), R.tankGoal, r.fuel >= 25)}${stat(R.chain, '×' + r.chain, R.chainGoal, r.chain >= 3)}${stat(R.shield, `${Math.round(r.shield)}/3`, R.shieldGoal, r.shield >= 3)}${stat(R.derribos, String(K.derribos), R.derribosDe)}${hay ? stat(R.atajos, L.levels.deAtajos(van, hay), van >= hay ? R.atajosTodos : R.atajosFaltan(hay - van), van >= hay) : ''}</dl>
-      <nav class="ec-menu row"></nav></div>${this.legend(L.legend.choose, L.legend.levels)}`;
+      ${r.reto?.html ?? ''}<ul class="cuts">${cuts}</ul>${avisoPiezas(r.piezas ?? [])}${K.cerca === undefined ? '' : this.caza(Math.max(1, Math.round(K.cerca)))}
+      <dl class="stats">${stat(R.tank, String(Math.round(r.fuel)), R.tankGoal, r.fuel >= 25)}${stat(R.chain, '×' + r.chain, R.chainGoal, r.chain >= 3)}${stat(R.shield, L.pct(Math.round(r.shield)), R.shieldGoal, r.shield >= T.shield)}${stat(R.caidas, String(r.caidas), R.caidasMeta, r.caidas === 0)}${stat(R.derribos, String(K.derribos), R.derribosDe)}${hay ? stat(R.atajos, L.levels.deAtajos(van, hay), van >= hay ? R.atajosTodos : R.atajosFaltan(hay - van), van >= hay) : ''}</dl>
+      <nav class="ec-menu row"></nav>${r.reto?.boton ? '<p class="rt-copia" role="status"></p>' : ''}</div>${this.legend(L.legend.choose, L.legend.levels)}`;
     const list: [string, string, () => void][] = [[R.again, '', () => this.restart()], [L.menu.levels, '', () => this.quit()]];
-    if (next) list.unshift([R.next, '', () => this.play(r.levelIndex + 1)]);
+    if (r.reto?.boton) list.splice(r.reto.html ? 0 : 1, 0, r.reto.boton); if (next && abierto(this.store, next.id)) list.unshift([R.next, '', () => this.play(next.n)]);
     this.onBack = () => this.quit();
     this.menu(this.q('.ec-menu'), list, true);
     this.focus(0, 0, false);
@@ -378,17 +338,19 @@ export class Ui {
   // ───────────── HUD ─────────────
 
   private buildHud(): void {
-    const root = div('ec-hud', `<canvas class="vignette" width="256" height="144"></canvas><canvas class="rush" width="1280" height="720"></canvas><div class="fps"></div><div class="ruta" aria-hidden="true"><i class="hecho"></i><div class="puntos"></div><b class="yo"></b><span></span></div><div class="caidos" hidden></div><div class="jefe" hidden><small></small><strong></strong><i><b></b></i></div><div class="prisa" role="status"></div><div class="control" role="status"></div>`, this.el);
+    const root = div('ec-hud', `<canvas class="vignette" width="256" height="144"></canvas><canvas class="rush" width="1280" height="720"></canvas><div class="fps"></div><div class="ruta" aria-hidden="true"><i class="hecho"></i><div class="puntos"></div><b class="yo"></b><span></span></div><div class="caidos" hidden></div><div class="jefe" hidden><small></small><strong></strong><i><b></b></i></div><div class="duelo" hidden><strong></strong><div>${'<i></i>'.repeat(8)}</div><em></em></div><div class="prisa" role="status"></div><div class="control" role="status"></div><i class="golpe izq"></i><i class="golpe der"></i><div class="sinesc" role="status"></div>`, this.el);
     const g = (c: string) => root.querySelector<HTMLElement>('.' + c)!;
     pintar(root.querySelector('.vignette')!, root.querySelector('.rush')!);
-    this.hud = { root, fps: g('fps'), vignette: g('vignette'), ruta: g('ruta'), hecho: g('hecho'), puntos: g('puntos'), yo: g('yo'), lejos: g('ruta').lastElementChild as HTMLElement, prisa: g('prisa'), control: g('control'), caidos: g('caidos'), jefe: g('jefe'), cab: new Cockpit(root) };
+    this.hud = { root, fps: g('fps'), vignette: g('vignette'), ruta: g('ruta'), hecho: g('hecho'), puntos: g('puntos'), yo: g('yo'), lejos: g('ruta').lastElementChild as HTMLElement, prisa: g('prisa'), control: g('control'), caidos: g('caidos'), golpes: [g('golpe.izq'), g('golpe.der')], sinesc: g('sinesc'), jefe: g('jefe'), duelo: g('duelo'), cab: new Cockpit(root) };
     root.hidden = true;
     this.introEl = div('ec-intro', '', this.el);
     this.deathEl = div('ec-death', '', this.el);
     this.toasts = div('ec-toasts', '', this.el);
     this.toasts.setAttribute('role', 'status');
-    this.relabel();
+    this.relabel(); this.tablero = new Tablero(root);
   }
+  private tablero!: Tablero;
+  /** Vidas del mapa suelto; nada si se juega sin ellas. */ vidas(n: number | null, golpe = false): void { this.tablero.pon(n, golpe); }
 
   /** Tramos que exigen velocidad: el aviso sale bajo la brújula y se pone verde al alcanzarla. */
   private sprints: { s0: number; e: number; s1: number; v: number }[] = [];
@@ -409,6 +371,7 @@ export class Ui {
     { const i = u.cab.marks.findIndex((m, k) => k >= u.cab.got && m > p); this.put('lejos', i < 0 ? L.hud.toEnd(Math.round((1 - p) * len / 10) * 10) : L.hud.toGate(i + 1, Math.round((u.cab.marks[i]! - p) * len / 10) * 10), v => { u.lejos.textContent = v; }); }
     { const s = p * len, q = this.sprints.find((z) => s > z.s0 - 130 && s < z.e), ok = !!q && h.speed >= q.v - 4; this.put('prisa', !q ? '' : ok ? 'si' + (s > q.e - q.v * 0.42) : 'no' + q.v, (v) => { const e = u.prisa; e.className = 'prisa' + (v ? (ok ? ' si' : ' no') : ''); if (q) e.textContent = ok ? (s > q.e - q.v * 0.42 ? L.hud.fastOk : `${Math.round(q.v * 6)} KM/H ✓`) : (q.v > 105 ? L.hud.needTurbo : L.hud.faster)(Math.round(q.v * 6)); }); }
     this.put('fps', this.store.settings.showFps ? `${Math.round(h.fps)} fps` : '', v => { u.fps.textContent = v; });
+    this.put('sinesc', h.shield <= 0 ? L.hud.noShield : '', v => { u.sinesc.textContent = v; u.sinesc.classList.toggle('si', !!v); });
     this.put('turbo', h.turbo ? '1' : '', v => { u.root.classList.toggle('turbo', v === '1'); });
     this.put('low', h.fuel <= 0 ? '1' : h.fuel < 25 ? (Math.ceil((25 - h.fuel) / 25 * 10) / 10).toString() : '0', v => { u.vignette.style.opacity = v; });
   }
@@ -417,25 +380,30 @@ export class Ui {
   marks(at: number[], got: number): void { const u = this.hud; u.cab.marks = at; u.cab.got = got; u.puntos.innerHTML = at.map((m, i) => `<i class="${i < got ? 'si' : ''}${i === got - 1 ? ' ya' : ''}" style="left:${(m * 100).toFixed(2)}%">${i + 1}</i>`).join(''); }
   /** Cartel grande al cruzar un arco. */
   checkpoint(n: number, of: number, time: number, delta?: number): void {
-    const e = this.hud.control; e.innerHTML = `<em></em><div><small>${L.hud.gate}</small><strong>${n}<sub>/${of}</sub></strong></div><p>${L.hud.saved} <b>${clock(time)}</b>${delta === undefined ? '' : `<u class="${delta <= 0 ? 'bien' : 'mal'}">${delta <= 0 ? '−' : '+'}${Math.abs(delta).toFixed(2)}</u>`}</p>`; this.flash(e, 2600);
+    const e = this.hud.control; e.innerHTML = `<em></em><div><small>${L.hud.gate}</small><strong>${n}<sub>/${of}</sub></strong></div><p>${L.hud.saved} <b>${clock(time)}</b>${delta === undefined ? '' : `<u class="${delta <= 0 ? 'bien' : 'mal'}">${delta <= 0 ? '−' : '+'}${Math.abs(delta).toFixed(2).replace('.', L.decimal)}</u>`}</p>`; this.flash(e, 2600);
   }
 
   /** Saqueadores derribados en esta vuelta. */
-  wrecks(n: number, como: '' | 'muro' | 'vacio' | 'carambola' | 'choque' = ''): void { this.cuenta.derribos = n; const e = this.hud.caidos; e.hidden = !n; e.textContent = L.hud.wrecks(n) + (como && ' · ' + L.hud.fin[como]); if (n) { e.classList.remove('pop'); void e.offsetWidth; e.classList.add('pop'); } }
+  wrecks(n: number, como: '' | 'muro' | 'vacio' | 'carambola' | 'choque' | 'cola' = ''): void { this.cuenta.derribos = n; const e = this.hud.caidos; e.hidden = !n; e.textContent = L.hud.wrecks(n) + (como && ' · ' + L.hud.fin[como]); if (n) { e.classList.remove('pop'); void e.offsetWidth; e.classList.add('pop'); } }
 
+  /** El duelo: nombre, un trozo por vida que le queda y, en tres palabras, qué toca hacer. Se enciende con cada golpe y se encoge cuando no pasa nada. */
+  private duK = -1; duelo(name: string | null, k = 0, fase = 1, trampa = 0): void { const e = this.hud.duelo; if (name === null) { e.hidden = true; this.duK = -1; return; } const T = e.children[1]!, f = Math.max(1, fase); if (e.hidden) { e.hidden = false; e.children[0]!.textContent = name; if (f === 1) this.pista('nucleos'); } for (let i = 0; i < T.children.length; i++) T.children[i]!.className = i < k ? '' : i < this.duK ? 'salta' : 'roto'; e.dataset.f = String(k === 0 || f === 5 ? 3 : f); e.children[2]!.textContent = k === 0 || f === 5 ? L.duelo.cae : f === 2 ? L.duelo.tira(L.duelo.trampas[trampa] ?? '') : f === 1 ? L.duelo.coge : f === 3 ? L.duelo.remata : L.duelo.escapa; if (k < this.duK || this.duK < 0) { e.classList.remove('dado'); void e.offsetWidth; e.classList.add('dado'); } this.duK = k; }
   /** Vida del Caudillo: nombre y barra que se va rompiendo. */
-  boss(name: string | null, k: number): void { const e = this.hud.jefe; if (name === null) { e.hidden = true; return; } if (e.hidden) { e.hidden = false; e.children[0]!.textContent = L.hud.boss; e.children[1]!.textContent = name; } (e.querySelector('b') as HTMLElement).style.transform = `scaleX(${Math.min(1, k).toFixed(3)})`; e.classList.toggle('roto', k < 0.33); }
+  boss(name: string | null, k: number, n = 0): void { const e = this.hud.jefe; if (name === null) { e.hidden = true; return; } e.classList.toggle('trozos', n > 0); if (n) e.style.setProperty('--n', String(n)); if (e.hidden) { e.hidden = false; e.children[0]!.textContent = L.hud.boss; e.children[1]!.textContent = name; } (e.querySelector('b') as HTMLElement).style.transform = `scaleX(${Math.min(1, k).toFixed(3)})`; e.classList.toggle('roto', k < 0.33); }
 
   /** Hueco del monitor trasero, o nada si no cabe o la cabina está oculta. */
   private foto: HTMLElement | null = null;
   /** Rótulo del modo foto; el resto de la interfaz desaparece. */
-  photo(on: boolean): void { this.foto?.remove(); this.foto = null; if (!on) return; this.hideAll(); this.foto = div('ec-foto', L.photo.map(([k, t]) => `<span><kbd>${k}</kbd>${t}</span>`).join(''), this.el); }
+  photo(on: boolean): void { this.foto?.remove(); this.foto = null; if (!on) return; this.hideAll(); this.foto = div('ec-foto', L.photo.map(([k, t], i, l) => `<span><kbd>${k}</kbd>${i > l.length - 3 ? `<kbd class="pad">${i === l.length - 1 ? 'B' : 'A'}</kbd>` : ''}${t}</span>`).join(''), this.el); }
   /** Al cargar un nivel: tiñe el panel con su cielo, su sol y el color de sus explosiones. */ cabina(look: WorldLook, w: number, fuego: readonly number[]): void { this.luzMundo = [look, SIGNALS[w] ?? SIGNALS[0]!, fuego]; this.hud.cab.mundo?.(...this.luzMundo); }
   private luzMundo?: [WorldLook, string, readonly number[]];
-  mirror() { return this.hud.root.hidden || this.screen ? null : this.hud.cab.mirror; }
+  mirror() { this.tablero.coloca(this.hud.cab.mirror); return this.hud.root.hidden || this.screen ? null : this.hud.cab.mirror; }
   /** Raíz del marcador, para lo que añade La Huida. */ get marco(): HTMLElement { return this.hud.root; }
   /** Lo que el ensayo de `intro` debe pintar también. */ ensayo = '';
   hudVisible(v: boolean): void { this.hud.root.hidden = !v; if (!v) this.introEl.classList.remove('show'); }
+
+  /** Destello añil en el borde por el que llega el golpe (los dos si es de frente); rojo si ya no quedaba escudo. */
+  golpe(lado: number, seco: boolean): void { this.hud.golpes.forEach((e, i) => { if (lado && (lado < 0) !== !i) return; e.classList.toggle('seco', seco); e.getAnimations().forEach((a) => a.cancel()); e.animate({ opacity: [0, 1, 0.55, 0] }, { duration: 420, easing: 'ease-out' }); }); }
 
   toast(text: string, kind: 'info' | 'good' | 'warn'): void {
     const t = div('ec-toast ' + kind, '', this.toasts); t.textContent = text;
@@ -443,20 +411,23 @@ export class Ui {
     setTimeout(() => t.remove(), 2600);
   }
 
+  /** Consejo de manejo en su sitio: donde va el título, una idea y en grande. */
+  pista(k: string): void { this.introEl.innerHTML = `<p class="gran">${esc(L.avisos[k] ?? '')}</p>`; this.flash(this.introEl, 5000); }
+
   intro(info: LevelInfo, tramo = ''): void {
     this.current = info; this.setWorld(info.world);
     const u = this.hud;
     u.cab.death = undefined; this.hudCache = {};
-    this.introEl.innerHTML = `<div class="meta"><span>${L.levels.world(info.world + 1)}</span><span>${L.worlds[info.world] ?? ''}</span>${tramo ? `<span>${tramo}</span>` : ''}</div><h2>${esc(levelName(info.id, info.name))}</h2><p>${esc(levelHint(info.id, info.hint))}</p>`;
+    this.introEl.innerHTML = `<div class="meta"><span>${L.levels.world(numeroDe(info.world))}</span><span>${L.worlds[info.world] ?? ''}</span>${tramo ? `<span>${tramo}</span>` : ''}</div><h2>${esc(levelName(info.id, info.name))}</h2>${info.aviso ? `<p class="gran">${esc(L.avisos[info.aviso] ?? '')}</p>` : `<p>${esc(levelHint(info.id, info.hint))}</p>`}`;
     this.flash(this.introEl, 5000);
     // con la pantalla aún en negro se pintan una vez las capas que luego aparecen de golpe: si no, el navegador compila sus degradados en plena carrera (330 ms parado)
-    const e = div('ec-hud ensayo', `<div class="caidos pop">1</div><div class="jefe"><small>A</small><strong>A</strong><i><b></b></i></div><div class="prisa si">0</div><div class="control show"><em></em><div><small>A</small><strong>1<sub>/2</sub></strong></div><p>A <b>0</b><u class="bien">−0</u></p></div><div class="ec-death" style="opacity:1"><b>A</b><div class="line"><i></i></div><span>0</span></div><div class="ec-toasts"><div class="ec-toast good">A</div><div class="ec-toast warn">A</div></div>${this.ensayo}`, this.el);
+    const e = div('ec-hud ensayo', `<div class="caidos pop">1</div><div class="jefe trozos" style="--n:6"><small>A</small><strong>A</strong><i><b></b></i></div><div class="duelo dado" data-f="3"><strong>A</strong><div><i></i><i class="salta"></i><i class="roto"></i></div><em>¡A!</em></div><div class="duelo" data-f="1" style="top:30%"><strong>A</strong><div><i></i></div><em>A</em></div><div class="prisa si">0</div><i class="golpe izq"></i><i class="golpe der"></i><i class="golpe der seco"></i><div class="sinesc si">${L.hud.noShield}</div><div class="control show"><em></em><div><small>A</small><strong>1<sub>/2</sub></strong></div><p>A <b>0</b><u class="bien">−0</u></p></div><div class="ec-death" style="opacity:1"><b>A</b><div class="line"><i></i></div><span>0</span></div><div class="ec-toasts"><div class="ec-toast good">A</div><div class="ec-toast warn">A</div></div>${ENSAYO_VIDAS}${this.ensayo}`, this.el);
     e.setAttribute('aria-hidden', 'true'); u.root.classList.add('previa'); setTimeout(() => { u.root.classList.remove('previa'); e.remove(); }, 800);
   }
 
   death(kind: 'choque' | 'caida' | 'vacio' | 'cazado', progress: number, attempts: number): void {
     const p = Math.min(1, Math.max(0, progress));
-    this.deathEl.innerHTML = `<b>${L.death[kind]}</b><div class="line"><i style="left:${p * 100}%"></i></div><span>${L.pct(Math.round(p * 100))}</span><span>${L.hud.attempt(attempts)}</span>`;
+    this.deathEl.innerHTML = `<b>${L.death[kind]}</b><div class="line"><i style="left:${p * 100}%"></i></div><span>${L.pct(Math.round(p * 100))}</span>${attempts ? `<span>${L.hud.attempt(attempts)}</span>` : ''}`;
     this.hud.cab.death = p;
     this.flash(this.deathEl, 460);
   }
@@ -473,7 +444,7 @@ export class Ui {
     this.guarda();
     const same = this.screen === name;
     this.screen = name; this.capture = null; this.items.clear(); this.grid = []; this.diagrams = [];
-    this.onBack = this.onTab = this.tecla = null; this.r = this.c = this.wantC = 0; this.lockUntil = 0;
+    this.onBack = this.onTab = this.tecla = this.mueve = null; this.r = this.c = this.wantC = 0; this.lockUntil = 0;
     this.shownAt = performance.now();
     this.layer.replaceChildren(); this.layer.className = `ec-layer ${name}`;
     this.el.classList.add('menu'); this.introEl.classList.remove('show'); this.deathEl.classList.remove('show');
@@ -497,10 +468,10 @@ export class Ui {
     this.grid = row ? [els] : els.map(e => [e]);
   }
 
-  private item(e: HTMLElement, it: Item): void {
+  private item(e: HTMLElement, it: Item, paso = true): void {
     this.items.set(e, it);
-    e.addEventListener('pointermove', () => { if (!e.classList.contains('on') && !this.capture && !e.closest('.ec-tabs')) this.focusEl(e); });
-    e.addEventListener('click', ev => { if ((ev.target as HTMLElement).tagName === 'INPUT') return; this.focusEl(e, false); this.activate(); });
+    if (paso) e.addEventListener('pointermove', () => { if (!e.classList.contains('on') && !this.capture && !e.closest('.ec-tabs')) this.focusEl(e); });
+    e.addEventListener('click', ev => { if ((ev.target as HTMLElement).tagName === 'INPUT') return; if (this.sueltaTecla()) return; this.focusEl(e, false); this.activate(); });
   }
 
   private focusEl(e: HTMLElement, sound = true): void {
@@ -531,11 +502,12 @@ export class Ui {
   }
 
   private act(a: Act): void {
-    if (!this.screen || this.screen === 'loading') return;
+    if (!this.screen || this.screen === 'loading' || this.sueltaTecla()) return;
     if (a === 'ok') this.activate();
     else if (a === 'back') { if (this.onBack && performance.now() >= this.lockUntil) { this.cb.sound('back'); this.onBack(); } }
     else if (a === 'start') { if (this.screen === 'pause') this.act('back'); else this.act('ok'); }
     else if (a === 'prevTab' || a === 'nextTab') this.onTab?.(a === 'nextTab' ? 1 : -1);
+    else if (this.mueve) this.mueve(a, this.r);
     else if (a === 'up' || a === 'down') {
       const r = this.r + (a === 'up' ? -1 : 1);
       const caja = this.layer.firstElementChild, ayuda = this.screen === 'howto';
@@ -579,6 +551,9 @@ export class Ui {
     } else if (k === 'Tab') e.preventDefault();
   }
 
+  /** Un clic o el mando mientras se espera una tecla lo cancelan, como Esc. */
+  private sueltaTecla(): boolean { const k = this.capture; if (k) this.bind(k, 'Escape'); return !!k; }
+
   private bind(action: keyof Settings['keys'], code: string): void {
     const keys = this.store.settings.keys;
     this.capture = null;
@@ -599,7 +574,7 @@ export class Ui {
     const out = new Set<Act>();
     for (const p of navigator.getGamepads?.() ?? []) {
       if (!p) continue;
-      const map: [number, Act][] = [[0, 'ok'], [1, 'back'], [4, 'prevTab'], [5, 'nextTab'], [9, 'start'], [12, 'up'], [13, 'down'], [14, 'left'], [15, 'right']];
+      const map: [number, Act][] = [[0, 'ok'], [1, 'back'], [4, 'prevTab'], [5, 'nextTab'], [6, 'prevTab'], [7, 'nextTab'], [9, 'start'], [12, 'up'], [13, 'down'], [14, 'left'], [15, 'right']];
       for (const [i, a] of map) if (p.buttons[i]?.pressed) out.add(a);
       const [x = 0, y = 0] = p.axes;
       if (x < -0.55) out.add('left'); if (x > 0.55) out.add('right');
@@ -626,7 +601,9 @@ export class Ui {
 
   // ───────────── varios ─────────────
 
-  private continueIndex(): number { return Math.max(0, Math.min(this.store.unlocked, this.levels.length) - 1); }
+  private nivel(n: number): LevelInfo | undefined { return this.levels.find(l => l.index === n); }
+  /** El mapa por el que se va: el primero abierto y acabado de construir que aún no se ha corrido o, si no queda ninguno, el último abierto. */
+  sigue(): number { const a = this.levels.filter(l => this.store.abiertos.includes(l.id)), b = a.filter(l => !enObras(l.id)); return (b.find(l => !this.store.best[l.id]) ?? b.at(-1) ?? a.at(-1) ?? this.levels[0]!).index; }
   private setWorld(w: number): void { this.el.style.setProperty('--sig', SIGNALS[w] ?? SIGNALS[0]); this.hud?.cab.theme(SIGNALS[w] ?? SIGNALS[0]!); }
   private applyFlags(): void { this.el.classList.toggle('cb', this.store.settings.colorblind); this.panel(); }
   /** Panel completo o compacto, según el ajuste: el que entra hereda lo que sabía el otro. */
@@ -638,7 +615,7 @@ export class Ui {
     if (changed && this.screen === 'settings') this.showSettings(this.from, 0, 2);
   }
   private deny(e: HTMLElement): void { e.classList.remove('deny'); void e.offsetWidth; e.classList.add('deny'); }
-  private play(i: number): void { const lv = this.levels[i]; if (!lv) return; this.current = lv; this.hideAll(); this.cb.play(i); }
+  private play(i: number): void { const lv = this.nivel(i); if (!lv) return; this.current = lv; this.hideAll(); this.cb.play(i); }
   private restart(): void { this.hideAll(); this.cb.restart(); }
   private quit(): void { if (!this.enHuida) this.showLevelSelect(this.current?.world); this.cb.quit(); }
 }

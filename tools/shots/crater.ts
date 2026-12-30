@@ -1,0 +1,15 @@
+// La luna en serie, con alguien que surfea la pared. node tools/shots/crater.ts <metro> <velocidad> <instantes en s> [etiqueta] [altura 0-1: 0 va por el fondo] → out/cr_<etiqueta>_<i>.jpg
+//   PUERTO y NIVEL (40), por entorno.
+import { writeFileSync } from 'node:fs'; import { chromium } from 'playwright-core';
+const [, , metro = '300', vel = '90', ts = '0,1,2,3,4,5,6,7,8', tag = 'x', alt = '0.78'] = process.argv, b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-unsafe-webgpu', '--ignore-gpu-blocklist', '--mute-audio'] }), p = await b.newPage({ viewport: { width: 1600, height: 900 } }), seen = new Set<string>();
+p.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') seen.add(m.text().slice(0, 900)); }); p.on('pageerror', (e) => seen.add('[excepción] ' + e.message + (e.stack ?? '').slice(0, 400)));
+await p.goto(`http://localhost:${process.env.PUERTO ?? 5288}/?q=2&nivel=${process.env.NIVEL ?? 40}&auto=0`); await p.waitForFunction(() => (window as any).__ready && (window as any).__ec?.mode === 'run', undefined, { timeout: 90000 });
+const r = await p.evaluate(async ([s0, v, T, alt]) => {
+  const g = (window as any).__ec, lv = g.lv, out: string[] = [], log: string[] = [], c = document.createElement('canvas'); c.width = 960; c.height = 540; const k = c.getContext('2d')!; let t0 = -1, i = 0, fin: () => void;
+  g.pilot = (st: any, inp: any) => { st.fuel = 90; st.shield = 100; inp.thr = 0; inp.jump = false; inp.dir = 0; const q = lv.crateres.find((q: any) => st.s > q.s0 - 260 && st.s < q.s1), dx = q ? st.x - q.cx : 0, u = q ? Math.max(0, (Math.abs(dx) - q.f) / (q.W - q.f)) : 0, y = q ? lv.perfil.ky[Math.round((q.s0 + q.s1) / 8)] : 0, l = y ? -Math.sign(y) : 1; if (!q || st.s < q.s0 || !alt) inp.dir = dx > 3 ? -1 : dx < -3 ? 1 : 0; else { const e = dx * l > 0 ? u : -u; inp.dir = e < alt - 0.05 ? l : e > alt + 0.05 ? -l : 0; } };
+  const f = lv.blocks.find((b: any) => b.role === 'floor' && b.s0 <= s0 && b.s1 > s0); for (const e of [g.st, g.prev]) { e.s = s0; e.x = f ? Math.max(f.x0 + 4, Math.min(f.x1 - 4, 0)) : 0; e.y = f ? f.y0 : 0; e.v = e.thr = v; e.mode = 0; e.vy = 0; } g.camInit = true; g.raiders?.reset(s0);
+  const listo = new Promise<void>((r) => { fin = r; setTimeout(r, 40000); }), pi = g.pipe, was = pi.render.bind(pi);
+  pi.render = (d: number) => { was(d); if (t0 < 0) t0 = g.st.t; const t = g.st.t - t0; if (i < T.length && t >= T[i]!) { k.drawImage(g.canvas, 0, 0, 960, 540); out.push(c.toDataURL('image/jpeg', 0.88)); log.push(`${i}: ${t.toFixed(1)} s · m ${Math.round(g.st.s)} · x ${g.st.x.toFixed(0)} y ${g.st.y.toFixed(0)} · ${g.st.v.toFixed(0)} m/s · modo ${g.st.mode} · muerto ${g.st.dead}`); i++; if (i >= T.length) fin(); } };
+  await listo; pi.render = was; return { out, log };
+}, [+metro, +vel, ts.split(',').map(Number), +alt] as [number, number, number[], number]);
+r.out.forEach((d, i) => writeFileSync(`tools/shots/out/cr_${tag}_${String(i).padStart(2, '0')}.jpg`, Buffer.from(d.split(',')[1]!, 'base64'))); console.log(r.log.join('\n')); console.log([...seen].join('\n') || 'consola limpia'); await b.close();

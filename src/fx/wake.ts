@@ -19,6 +19,13 @@ const POLVO: Polvo[] = [
   { c: [0.34, 0.29, 0.28], a: 0.92, h: 1, e: [6, 1.7, 0.2], p: 0.45, t: [1.35, 1.15, 1.2], cuerpo: [HUMO, BOLA], cresta: [RACIMO, BOLA] },
   { c: [0.8, 0.92, 1.02], a: 0.72, h: 1, e: [1.6, 2.3, 2.8], p: 1, t: [1.9, 2.1, 2.4], cuerpo: [HUMO, RACIMO], cresta: [CHORRO, CHORRO] },
   { c: [0.56, 0.5, 0.86], a: 0.85, h: 1.15, e: [5, 3.6, 7], p: 1, t: [1.3, 1.25, 1.8], cuerpo: [HUMO, VACIO], cresta: [VACIO, RACIMO] },
+  { c: [0.88, 0.9, 0.86], a: 0.8, h: 1.05, e: [0.6, 0.7, 0.7], p: 1, t: [1.7, 1.7, 1.6], cuerpo: [HUMO, RACIMO], cresta: [CHORRO, BOLA] },
+  { c: [0.84, 0.95, 1], a: 0.78, h: 1.15, e: [0.8, 1.1, 1.2], p: 1, t: [1.7, 1.9, 2], cuerpo: [HUMO, RACIMO], cresta: [CHORRO, CHORRO] },
+  { c: [0.74, 0.55, 0.5], a: 0.95, h: 1.15, e: [0, 0, 0], p: 1, t: [1.9, 1.35, 1.5], cuerpo: [HUMO, RACIMO], cresta: [RACIMO, BOLA] },
+  { c: [0.32, 0.22, 0.22], a: 0.9, h: 1, e: [7, 1.3, 0.2], p: 0.45, t: [1.4, 1.05, 1.05], cuerpo: [HUMO, BOLA], cresta: [RACIMO, BOLA] },
+  { c: [0.86, 0.88, 0.78], a: 0.62, h: 1, e: [0.9, 0.8, 0.4], p: 1, t: [1.6, 1.7, 1.5], cuerpo: [HUMO, RACIMO], cresta: [CHORRO, BOLA] },
+  { c: [0.62, 0.62, 0.64], a: 0.95, h: 1.3, e: [0, 0, 0], p: 1, t: [1.6, 1.6, 1.65], cuerpo: [HUMO, RACIMO], cresta: [RACIMO, HUMO] },
+  { c: [0.9, 0.96, 1.04], a: 0.95, h: 1.3, e: [2, 2.2, 2.4], p: 1, t: [1.8, 2, 2.4], cuerpo: [HUMO, RACIMO], cresta: [RACIMO, BOLA] },
 ];
 /** Una bocanada, en ejes de la nave y con el suelo en y = 0: x a la derecha, z hacia atrás. `a` es la edad, de 0 a 1. */
 interface Bocanada { on: boolean; a: number; T: number; x: number; y: number; z: number; vx: number; vy: number; vz: number; g: number; r0: number; r1: number; rot: number; vr: number; flip: number; f: number[]; op: number; s: number }

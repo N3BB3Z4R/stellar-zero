@@ -3,7 +3,7 @@ import * as THREE from 'three/webgpu';
 const { PI, cos, sin, max, min, abs, hypot } = Math, v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 export interface Aleta { o: THREE.Object3D; q: THREE.Quaternion; /** −1 izquierda, 1 derecha */ lado: number; /** 0 junto al casco, 1 en la punta */ fuera: number; a: number; v: number }
 /** Clases de `aMore.w` propias de estas piezas. */
-export const FORRO = 5, PETALO = 6;
+export const FORRO = 5, PETALO = 6, /** esmalte y luces de las placas de escudo */ PLACA = 7;
 /** Fila trasera de planchas del ala derecha: nodo y caja [x, y, z] donde cabe entera. */
 const PLANCHAS: [string, number, number, number, number, number, number][] = [
   ['in', 0.495, 0.685, 0.37, 0.505, 0.68, 1.32], ['in', 0.68, 0.88, 0.37, 0.46, 0.67, 1.2], ['in', 0.88, 1.08, 0.375, 0.46, 0.77, 1.17], ['in', 1.08, 1.3, 0.38, 0.456, 0.88, 1.29],

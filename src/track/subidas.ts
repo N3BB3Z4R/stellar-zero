@@ -6,6 +6,7 @@ export interface Subida { b: Block; dh: number; desde: Block[] }
 /** Todas las subidas de un nivel, por bloque. */
 export function subidas(lv: Level): Map<number, Subida> {
   const out = new Map<number, Subida>(), atras = (2.7 * 20 * 38) / lv.g, suelo = lv.blocks.filter((b) => b.role === 'floor' && !b.atajo);
+  if (lv.vagones) return out; // en el convoy los avisos van con cada vehículo
   for (const b of suelo) {
     if (b.s0 < 30) continue; let h = -1e9; const desde: Block[] = [];
     for (const q of suelo) {

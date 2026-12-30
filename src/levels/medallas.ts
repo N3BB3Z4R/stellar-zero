@@ -24,8 +24,10 @@ const SIN_ATAJO = 0.65;
 
 /** Lo que ahorra el atajo menos generoso del nivel a ritmo de oro; así vale cualquiera de ellos, y nunca hacen falta todos. Donde no hay (w1l2), saltarse las placas de freno. */
 export function premio(lv: Level): number { const t = crucero(lv, RITMO.oro); return lv.atajos.length ? Math.min(...lv.atajos.map((a) => t - crucero(lv, RITMO.oro, [a.id]))) : Math.max(SIN_ATAJO, t - crucero(lv, RITMO.oro, [], true)); }
+/** Con el manejo nuevo mandan las cuestas, los rebotes y el combustible, no un gas constante: medias de punta a punta. El bot hace 97 m/s de media con el gas en 95. */
+const MEDIA = [97, 80, 62] as const;
 /** Oro, plata y bronce, en segundos. Al oro no se llega solo con ir deprisa: falta la mitad de lo que da un atajo (la otra mitad es margen para equivocarse) o un segundo de turbo. */
-export function medallas(lv: Level): [number, number, number] { let m = hechas.get(lv); if (!m) hechas.set(lv, (m = [crucero(lv, RITMO.oro) - premio(lv) / 2, crucero(lv, RITMO.plata) * 1.02, crucero(lv, RITMO.bronce) * 1.03])); return m; }
+export function medallas(lv: Level): [number, number, number] { let m = hechas.get(lv); if (!m) hechas.set(lv, (m = lv.perfil ? [lv.length / MEDIA[0], lv.length / MEDIA[1], lv.length / MEDIA[2]] : [crucero(lv, RITMO.oro) - premio(lv) / 2, crucero(lv, RITMO.plata) * 1.02, crucero(lv, RITMO.bronce) * 1.03])); return m; }
 const hechas = new WeakMap<Level, [number, number, number]>();
 /** Una medalla ganada no se pierde: si cambian los tiempos a batir, se queda la mejor. */
-export const conserva = (ganada: number | undefined, nueva: number) => Math.max(ganada ?? 0, nueva) as 0 | 1 | 2 | 3;
+export const conserva = (ganada: number | undefined, nueva: number) => Math.max(ganada ?? 0, nueva) as 0 | 1 | 2 | 3 | 4;

@@ -1,6 +1,7 @@
 // Sound bench for the audio system (engine-lab.html).
 import { GameAudio, type AudioEvent, type ShipAudio, type Volumes } from './audio.ts';
-import { SONGS } from './music.ts';
+import { PARTES } from './canciones.ts';
+import { MENU, SONGS } from './music.ts';
 import type { P, Passer } from './passers.ts';
 
 const audio = GameAudio.create();
@@ -103,15 +104,17 @@ const events: [string, () => AudioEvent][] = [
 for (const [name, go] of [['Avispa de frente', () => foe('wasp', 4, 2.6, -180, 0, 107, 3)], ['Tres avispas', () => { for (let i = 0; i < 3; i++) foe('wasp', (i - 1) * 7 + 2, 3, -190 - i * 17, 0, 107, 3.5); }], ['Mastín te adelanta', () => foe('hound', -4.2, 0.3, 70, 0, -28, 6)], ['Camión te adelanta', () => foe('truck', 4.6, 0.4, 60, 0, -18, 7)], ['Buitre cruza', () => foe('vulture', -80, 8, -14, 34, 0, 5)]] as const) button('events', name, go);
 for (const [name, make] of events) button('events', name, () => audio.event(make()));
 
-let simStart = 0;
+let simStart = 0, desde = 0;
 let playing = false;
 const now = (): number => (performance.now() - simStart) / 1000;
-SONGS.slice(0, 7).forEach((song, i) => button('worlds', `${i}. ${song.name} (${song.bpm})`, () => {
-  audio.setWorld(i, song.bpm);
-  simStart = performance.now();
-  audio.startMusic(0);
-  playing = true;
-}));
+const pon = (i: number, bar: number): void => { const { bpm } = SONGS[i]!; desde = (bar * 240) / bpm; audio.setWorld(i, bpm); simStart = performance.now() - desde * 1000; audio.startMusic(desde); playing = true; };
+SONGS.slice(0, MENU).forEach((song, i) => { button('worlds', `${i}. ${song.name} (${song.bpm})`, () => pon(i, 0)); for (const [q, bar] of (PARTES[song.name] ?? []).slice(1, -1)) button('worlds', `… ${q}`, () => pon(i, bar)); });
+// La capa del jefe, sobre lo que esté sonando: entra, pierde un sexto por botón y muere.
+let vida = 0; button('worlds', 'Jefe: entra', () => { vida = 6; audio.jefe(1); }); button('worlds', 'Jefe: un sexto menos', () => { if (vida > 0) audio.jefe(--vida / 6); }); button('worlds', 'Jefe: se va', () => { vida = 0; audio.jefe(null); });
+// Las reglas de la Selva y la Luna, y lo que cambia el oído entero.
+for (const [n, k] of [['floja', 0.1], ['buena', 0.75], ['perfecta', 1]] as const) button('events', `Rama: salida ${n}`, () => { audio.rama('pisa', 0.3 + 0.7 * k); setTimeout(() => audio.rama('suelta', k), 1200); });
+slider('ship', 'Cráter: altura', 0, 1, 0, (v) => audio.crater(v, 0.8)); slider('ship', 'Bajo el agua', 0, 1, 0, (v) => audio.sumerge(v)); slider('ship', 'Vacío', 0, 1, 0, (v) => audio.vacio(v)); slider('ship', 'Nieve honda', 0, 1, 0, (v) => audio.nieve(v)); slider('ship', 'Surco', 0, 1, 0, (v) => audio.surco(v)); slider('ship', 'Hielo', 0, 1, 0, (v) => audio.hielo(v)); button('events', 'Grieta que canta', () => audio.grieta(1)); button('events', 'Grieta lejos', () => audio.grieta(0.1, -0.7)); button('events', 'Placa que se rompe', () => audio.rompeHielo(0.3, 0.4)); button('events', 'Rompen el hielo por debajo', () => audio.rompeHielo(1)); button('worlds', 'Vacío: el del mundo', () => audio.vacio(null));
+button('scenes', 'Diez segundos bajo el agua', () => { scene(70, 0.8); audio.sumerge(1); later(10000, () => audio.sumerge(0)); }); button('scenes', 'Vuelo largo', () => { scene(80, 0.8); ship.airborne = true; later(3000, () => { ship.airborne = false; audio.event({ t: 'land', v: 16, surf: 'normal' }); }); });
 button('worlds', 'Música del menú', () => { audio.menuMusic(); playing = false; });
 button('worlds', 'Parar música', () => { audio.stopMusic(); playing = false; });
 let paused = false;

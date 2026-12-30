@@ -2,6 +2,7 @@
 import * as THREE from 'three/webgpu';
 import type { Assets } from '../render/assets.ts';
 import type { WorldLook } from '../render/worlds.ts';
+import { paraFuera } from '../render/ventana.ts';
 import type { Particles } from './particles.ts';
 import { clamp, de, type P3, pintura, rnd, t3, tocan } from './banda.ts';
 
@@ -48,7 +49,7 @@ export class Gente {
       if (a.para && a.t > 0.42) { // cuelga del paracaídas, meciéndose, y se va quedando atrás
         a.g = 'cuelga'; const k = 1 - Math.exp(-3.2 * dt); a.v.lerp(t3().copy(run).multiplyScalar(0.8).addScaledVector(U, -2.2).addScaledVector(R, Math.sin(a.f) * 5), k); Q.setFromRotationMatrix(M.makeBasis(R, U, t3().copy(F).negate())).multiply(A_Q.setFromEuler(E.set(Math.sin(a.t * 2.6 + a.f) * 0.22, a.f, Math.cos(a.t * 2.1 + a.f) * 0.26))); a.q.slerp(Q, k * 1.6 > 1 ? 1 : k * 1.6);
       } else { a.v.addScaledVector(U, -G * 0.6 * dt); const w = a.w.length(); if (w > 0.01) a.q.premultiply(Q.setFromAxisAngle(t3().copy(a.w).divideScalar(w), w * dt)); }
-      a.p.addScaledVector(a.v, dt); const n = a.arde ? tocan(240, dt) : 0; if (n) P.emit({ p: a.p, n, v: de(a.v).multiplyScalar(0.85), vel: 1.2, spread: 0.4, color: FUEGO, size: 0.24, life: 0.3, drag: 1 }); if (a.t > (a.para ? 5 : 2.7)) a.on = false;
+      a.p.addScaledVector(a.v, dt); { const w = paraFuera(a.p, 1, R); if (w) a.p.addScaledVector(R, w * (1 - Math.exp(-6 * dt))); } /* nadie cuelga delante de la pista */ const n = a.arde ? tocan(240, dt) : 0; if (n) P.emit({ p: a.p, n, v: de(a.v).multiplyScalar(0.85), vel: 1.2, spread: 0.4, color: FUEGO, size: 0.24, life: 0.3, drag: 1 }); if (a.t > (a.para ? 5 : 2.7)) a.on = false;
     } if (!nada || this.cu?.visible) this.pinta();
   }
 

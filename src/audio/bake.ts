@@ -1,33 +1,37 @@
 // Sonidos horneados: se calculan muestra a muestra una sola vez, en otro hilo y desde el menú, y en carrera solo se lanzan.
 // Una explosión entera cuesta así una docena de nodos sin automatizar, y cada motor enemigo, cuatro.
+import { recetasBanda } from './bake-banda.ts';
+import { recetasM2 } from './bake-m2.ts';
+import { recetasSelva } from './bake-selva.ts';
+import { recetasNieve } from './bake-nieve.ts';
 export type Motor = 'wasp' | 'hound' | 'moto' | 'buggy' | 'truck' | 'vulture' | 'boss';
 export interface Baked {
   crack: AudioBuffer[]; body: AudioBuffer[]; sub: AudioBuffer[]; debris: AudioBuffer[]; rumble: AudioBuffer[]; whoosh: AudioBuffer[]; puff: AudioBuffer[]; plate: AudioBuffer[];
   /** Bucles: viento, presión en los oídos y motores de los saqueadores (el Doppler sale de cambiarles la velocidad). */
-  wind: AudioBuffer[]; press: AudioBuffer[]; motor: Partial<Record<Motor, AudioBuffer>>;
+  wind: AudioBuffer[]; press: AudioBuffer[]; aviso: AudioBuffer[]; carga: AudioBuffer[]; agua: AudioBuffer[]; chorro: AudioBuffer[]; losa: AudioBuffer[]; rotura: AudioBuffer[]; motor: Partial<Record<Motor, AudioBuffer>>;
 }
 /** Un canal por elemento. */
-type Raw = Float32Array<ArrayBuffer>[];
+export type Raw = Float32Array<ArrayBuffer>[];
 const TAU = Math.PI * 2, exp = Math.exp;
 
 /** Filtro de estado variable, estable hasta un sexto del muestreo. */
-class Svf {
+export class Svf {
   low = 0; band = 0; private f = 0.1; private d = 1; private sr: number;
   constructor(sr: number, hz = 1000, q = 0.7) { this.sr = sr; this.set(hz, q); }
   set(hz: number, q: number): void { this.f = 2 * Math.sin((Math.PI * Math.min(hz, this.sr / 6.5)) / this.sr); this.d = 1 / q; }
   run(x: number): number { this.low += this.f * this.band; const h = x - this.low - this.d * this.band; this.band += this.f * h; return h; }
 }
-const rng = (seed: number) => { let s = seed | 0 || 1; return (): number => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return (s | 0) / 2147483648; }; };
-const bell = (t: number, c: number, a: number, b: number): number => { const u = (t - c) / (t < c ? a : b); return 1 / (1 + u * u); };
+export const rng = (seed: number) => { let s = seed | 0 || 1; return (): number => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return (s | 0) / 2147483648; }; };
+export const bell = (t: number, c: number, a: number, b: number): number => { const u = (t - c) / (t < c ? a : b); return 1 / (1 + u * u); };
 
 /** Un canal por función; se iguala al pico pedido y se cierra sin chasquido. */
-function make(sr: number, sec: number, fs: ((t: number, i: number) => number)[], peak = 0.95, fade = 0.03): Raw {
+export function make(sr: number, sec: number, fs: ((t: number, i: number) => number)[], peak = 0.95, fade = 0.03): Raw {
   const n = Math.floor(sec * sr), b: Raw = fs.map(() => new Float32Array(n)); let m = 1e-6;
   fs.forEach((f, c) => { const d = b[c]!; for (let i = 0; i < n; i++) { const v = f(i / sr, i); d[i] = v; const a = v < 0 ? -v : v; if (a > m) m = a; } });
   const z = Math.max(1, Math.floor(fade * sr)); for (const d of b) { for (let i = 0; i < n; i++) d[i]! *= (peak / m) * Math.min(1, (n - i) / z); } return b;
 }
 /** Cose el final con el principio para que el bucle no se note. */
-const loop = (b: Raw, x: number): Raw => b.map((s) => { const n = s.length - x, d = new Float32Array(n); for (let i = 0; i < n; i++) d[i] = i < x ? s[i]! * Math.sqrt(i / x) + s[n + i]! * Math.sqrt(1 - i / x) : s[i]!; return d; });
+export const loop = (b: Raw, x: number): Raw => b.map((s) => { const n = s.length - x, d = new Float32Array(n); for (let i = 0; i < n; i++) d[i] = i < x ? s[i]! * Math.sqrt(i / x) + s[n + i]! * Math.sqrt(1 - i / x) : s[i]!; return d; });
 
 /** Chasquido: dos o tres roturas pegadas, secas y con pegada en medios. */
 function crack(sr: number, k: number): Raw {
@@ -102,15 +106,17 @@ function motor(sr: number, k: Motor): Raw {
 
 /** Todo lo que hay que hornear: nombre («crack.0», «motor.wasp») y cómo se hace. */
 export function recipes(sr: number): [string, () => Raw][] {
-  const o: [string, () => Raw][] = [], add = (k: string, n: number, f: (sr: number, i: number) => Raw): void => { for (let i = 0; i < n; i++) o.push([`${k}.${i}`, () => f(sr, i)]); };
-  add('crack', 3, crack); add('body', 3, body); add('sub', 2, sub); add('debris', 3, debris); add('rumble', 2, rumble); add('whoosh', 3, whoosh); add('puff', 2, puff); add('plate', 3, plate); add('wind', 1, wind); add('press', 1, press); for (const k of Object.keys(M) as Motor[]) o.push([`motor.${k}`, () => motor(sr, k)]); return o;
+  const o = [...recetasBanda(sr), ...recetasSelva(sr), ...recetasNieve(sr)], add = (k: string, n: number, f: (sr: number, i: number) => Raw): void => { for (let i = 0; i < n; i++) o.push([`${k}.${i}`, () => f(sr, i)]); };
+  add('crack', 3, crack); add('body', 3, body); add('sub', 2, sub); add('debris', 3, debris); add('rumble', 2, rumble); add('whoosh', 3, whoosh); add('puff', 2, puff); add('plate', 3, plate); add('wind', 1, wind); add('press', 1, press); for (const k of Object.keys(M) as Motor[]) o.push([`motor.${k}`, () => motor(sr, k)]); o.push(...recetasM2(sr)); return o;
 }
 const done = new Map<number, Promise<Baked>>();
+/** Instrumentos de bake-banda.ts y bake-selva.ts, a mano en cuanto salen del horno; van los primeros. */
+export const banda: Record<string, AudioBuffer> = {};
 /** Hornea en otro hilo para no parar la imagen; si no se puede, en este y a ratos. `now`, aquí y de un tirón (pruebas). */
 export function bake(sr: number, now = false): Promise<Baked> {
   const had = done.get(sr); if (had) return had;
-  const b: Baked = { crack: [], body: [], sub: [], debris: [], rumble: [], whoosh: [], puff: [], plate: [], wind: [], press: [], motor: {} }, listo = new Set<string>();
-  const put = (k: string, raw: Raw): void => { const q = new AudioBuffer({ length: raw[0]!.length, numberOfChannels: raw.length, sampleRate: sr }), [a, i] = k.split('.') as [keyof Baked, string]; raw.forEach((d, c) => q.copyToChannel(d, c)); (b[a] as Record<string, AudioBuffer>)[i] = q; listo.add(k); };
+  const b: Baked = { crack: [], body: [], sub: [], debris: [], rumble: [], whoosh: [], puff: [], plate: [], wind: [], press: [], aviso: [], carga: [], agua: [], chorro: [], losa: [], rotura: [], motor: {} }, listo = new Set<string>();
+  const put = (k: string, raw: Raw): void => { const q = new AudioBuffer({ length: raw[0]!.length, numberOfChannels: raw.length, sampleRate: sr }), [a, i] = k.split('.') as [keyof Baked, string]; raw.forEach((d, c) => q.copyToChannel(d, c)); ((a as string) === 'banda' ? banda : (b[a] as Record<string, AudioBuffer>))[i] = q; listo.add(k); };
   const p = new Promise<Baked>((ok) => {
     if (now) { for (const [k, f] of recipes(sr)) put(k, f()); ok(b); return; }
     const solo = (): void => { const r = recipes(sr).filter(([k]) => !listo.has(k)), go = (): void => { const q = r.shift(); if (!q) { ok(b); return; } put(q[0], q[1]()); setTimeout(go, 60); }; go(); };

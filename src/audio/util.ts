@@ -120,10 +120,10 @@ export function noise(ctx: BaseAudioContext, dest: AudioNode, t: number, o: Nois
 }
 
 /** Lanza un sonido ya horneado. `to` mueve el lado a lo largo de `glide` segundos. */
-export function play(ctx: BaseAudioContext, dest: AudioNode, t: number, b: AudioBuffer | undefined, o: { gain: number; rate?: number; pan?: number; to?: number; glide?: number; lp?: number }): void {
+export function play(ctx: BaseAudioContext, dest: AudioNode, t: number, b: AudioBuffer | undefined, o: { gain: number; rate?: number; pan?: number; to?: number; glide?: number; lp?: number; /** Segundos hasta que se apaga, si no llega al final. */ dur?: number }): void {
   if (!b || o.gain <= 0) return; const s = ctx.createBufferSource(), g = ctx.createGain(), nodes: AudioNode[] = [g]; s.buffer = b; s.playbackRate.value = o.rate ?? 1; g.gain.value = o.gain; let h: AudioNode = s;
   if (o.lp !== undefined) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = 0.5; f.frequency.value = o.lp; h.connect(f); h = f; nodes.push(f); } h.connect(g); const d = panTo(ctx, dest, o.pan ?? (o.to ? 0.001 : 0), nodes);
-  if (o.to !== undefined && d !== dest) { const p = (d as StereoPannerNode).pan; p.setValueAtTime(clamp(o.pan ?? 0, -1, 1), t); p.linearRampToValueAtTime(clamp(o.to, -1, 1), t + (o.glide ?? 0.4)); } g.connect(d); s.start(t); dispose(s, nodes);
+  if (o.to !== undefined && d !== dest) { const p = (d as StereoPannerNode).pan; p.setValueAtTime(clamp(o.pan ?? 0, -1, 1), t); p.linearRampToValueAtTime(clamp(o.to, -1, 1), t + (o.glide ?? 0.4)); } g.connect(d); s.start(t); if (o.dur) { g.gain.setValueAtTime(o.gain, t + o.dur); g.gain.setTargetAtTime(0, t + o.dur, 0.08); s.stop(t + o.dur + 0.6); } dispose(s, nodes);
 }
 
 /** Struck body: decaying sine partials. */

@@ -4,7 +4,7 @@ import { T } from '../sim/tuning.ts';
 import type { Block, Input, Level, SimEvent, State } from '../sim/types.ts';
 
 /** Mejoras con efecto físico. Se comparte entre copias del estado y nunca se muta. */
-export interface Kit { /** saltos en el aire */ saltos: number; /** lo que gasta y empuja el turbo, 1 = de serie */ gasto: number; empuje: number; /** metros de más para coger celdas */ iman: number; /** veces que cunde el combustible */ dura: number; /** parte del agarre que se pierde al correr, 1 = de serie */ suelto: number; /** por cuánto se multiplica la nota de un rebote */ rebote: number; /** escudos de más y segundos para recuperar uno (0 = no) */ escudo: number; regen: number; /** metros del warp */ warp: number }
+export interface Kit { /** saltos en el aire */ saltos: number; /** lo que gasta y empuja el turbo, 1 = de serie */ gasto: number; empuje: number; /** metros de más para coger celdas */ iman: number; /** veces que cunde el combustible */ dura: number; /** parte del agarre que se pierde al correr, 1 = de serie */ suelto: number; /** por cuánto se multiplica la nota de un rebote */ rebote: number; /** placas de más y, pasada la mitad del escudo, segundos para recuperar cada una (0 = no) */ escudo: number; regen: number; /** metros del warp */ warp: number; /** lo que dura un vuelo por el peso y las alas, 1 = de serie */ vuelo: number; /** agarre a cualquier velocidad, 1 = de serie */ agarre: number; /** con el turbo puesto, embestir no gasta arietes */ cuna?: boolean }
 /** Trayecto sin choques ni gravedad: salto warp o tirón del cable. */
 export interface Viaje { k: 'warp' | 'cable'; d: number; s0: number; x0: number; y0: number; s1: number; x1: number; y1: number }
 
@@ -54,13 +54,15 @@ function parte(lv: Level, st: State, k: Viaje['k'], a: { s: number; x: number; y
 }
 /** Antes de cada paso. Devuelve true si la nave va de viaje y el paso normal no toca. */
 export function antes(lv: Level, st: State, inp: Input, ev: SimEvent[] | null): boolean {
-  const K = st.kit!, dt = T.dt; if (st.mode !== 1) st.aire = K.saltos; if (st.shield < T.shield + K.escudo && K.regen) { st.regen = (st.regen ?? 0) + dt; if (st.regen > K.regen) { st.regen = 0; st.shield++; ev?.push({ t: 'burbuja' }); } }
+  const K = st.kit!, dt = T.dt; if (st.mode !== 1) st.aire = K.saltos;
   if (!st.viaje && inp.warp && K.warp) { const a = salida(lv, st, st.s + K.warp, st.x, st.y) ?? { s: Math.min(lv.length - 1, st.s + K.warp), x: st.x, y: st.y }; parte(lv, st, 'warp', a, Math.min(0.6, Math.max(0.24, (a.s - st.s) / 380)), ev); }
   const j = st.viaje; if (!j) return false; st.prevJump = inp.jump; st.pressAge = 9; st.viajeT = (st.viajeT ?? 0) + dt; const k = Math.min(1, st.viajeT / j.d), e = j.k === 'warp' ? k : k * k * (3 - 2 * k), h = j.k === 'cable' ? Math.sin(Math.PI * k) * 7 : 0;
   st.s = j.s0 + (j.s1 - j.s0) * e; st.x = j.x0 + (j.x1 - j.x0) * e; st.y = j.y0 + (j.y1 - j.y0) * (j.k === 'cable' ? 1 - (1 - e) * (1 - e) : e) + h;
   if (k >= 1) { st.viaje = null; st.y = j.y1; st.v = j.k === 'warp' ? Math.max(st.v, 62) : 62; st.thr = Math.max(st.thr, 60); st.vy = -1; st.mode = 1; st.commitT = 0; st.commitVx = 0; st.grazeCd = 0.8; ev?.push({ t: 'llega', k: j.k }); if (st.s >= lv.length) { st.done = true; ev?.push({ t: 'finish' }); } }
   return true;
 }
+/** Gravedad de la nave en el aire. El peso divide la gravedad del perfil entera, no la suma de fuera: así el salto llano dura justo `vuelo` veces lo de siempre, se cae con la misma fuerza (el rebote no cambia) y una cresta que lanza sigue lanzando, un poco menos. */
+export const pesa = (K: Kit, g: number) => (g > 0 ? g / K.vuelo : g * K.vuelo);
 /** Segundo salto: en el aire, salvo que el suelo esté a punto de llegar (ahí la pulsación es para el rebote). */
 export function saltaEnAire(st: State, cerca: boolean, ev: SimEvent[] | null): boolean {
   if (!st.aire || cerca) return false; st.aire--; st.vy = Math.max(st.vy, 0) * 0.25 + T.jumpV * 0.96; st.commitT = 0; st.jumpT = 0; st.jumped = true; st.cut = true; st.slip = false; st.pressAge = 9; st.jumps++; ev?.push({ t: 'aire' }); return true;
@@ -71,10 +73,10 @@ export function rescata(lv: Level, st: State, ev: SimEvent[] | null): boolean { 
 const SE_ROMPE = new Set<Block['role']>(['wall', 'crane', 'press']);
 /** Choque de frente con un ariete de sobra: revienta lo que hay delante de la nave, aunque sean varias piezas pegadas, y se sigue. Suelos y techos aguantan: sin ellos no habría por dónde ir. */
 export function embiste(lv: Level, st: State, b: Block | null, ev: SimEvent[] | null, aspa = -1): boolean {
-  if (!st.arietes || (b && !SE_ROMPE.has(b.role))) return false; st.arietes--; st.grazeCd = Math.max(st.grazeCd, 0.6); const n = [b ? b.id : -1 - aspa], w = T.hitHalfW + 1.2;
+  const gratis = !!st.kit?.cuna && st.turbo; if ((!gratis && !st.arietes) || (b && !SE_ROMPE.has(b.role))) return false; if (!gratis) st.arietes!--; st.grazeCd = Math.max(st.grazeCd, 0.6); const n = [b ? b.id : -1 - aspa], w = T.hitHalfW + 1.2;
   if (b) for (const q of lv.blocks) { if (q === b || !SE_ROMPE.has(q.role) || q.s0 > b.s1 + 1.5 || q.s1 < b.s0 - 1.5 || st.rotos?.includes(q.id)) continue; const o = blockOffset(lv, st, q); if (q.x0 + o.x < st.x + w && q.x1 + o.x > st.x - w) n.push(q.id); }
   st.rotos = [...(st.rotos ?? []), ...n]; for (const id of n) ev?.push({ t: 'ariete', id }); return true;
 }
 /** Escudo máximo. */
-export const tope = (st: State) => T.shield + (st.kit?.escudo ?? 0);
+export const tope = (st: State) => T.shield + (st.kit?.escudo ?? 0) * T.placa;
 export type { Block };

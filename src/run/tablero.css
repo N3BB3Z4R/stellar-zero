@@ -1,0 +1,18 @@
+/* Las tres vidas de un mapa suelto, en el borde del monitor trasero: la fauce se come una nave por caída. */
+.vd { position: absolute; right: 1em; top: 70%; transform: translateY(-100%); display: grid; justify-items: end; gap: .25em; }
+.vd[hidden] { display: none; }
+.vd-l { position: relative; display: flex; gap: .3em; padding: .25em .8em .2em 2.5em; background: rgb(6 19 26 / .82); border-bottom: 3px solid #ffb38a; }
+.vd-l .hu-v { position: relative; width: 1.9em; height: 1.7em; transition: opacity .3s; }
+.vd-l .hu-v.no { opacity: .22; }
+.vd-l .hu-f { position: absolute; left: .55em; top: .3em; width: 1.9em; height: 1.55em; color: #ff8a52; stroke: #06131a; stroke-width: 1.5; transform: translateX(calc(var(--n, 0) * 2.2em)); transition: transform .35s cubic-bezier(.5, 0, .3, 1.5); }
+.vd-l .roja { position: absolute; inset: 0; background: #ff3d1c; opacity: 0; }
+.vd-l.muerde .roja { animation: vd-roja .7s ease-out both; }
+.vd-l.muerde .hu-f { color: #fff1d8; }
+@keyframes vd-roja { 0% { opacity: .95; } 100% { opacity: 0; } }
+.vd.fin .vd-l { background: rgb(92 24 8 / .92); border-color: #ff3d1c; }
+.vd.fin .hu-f { animation: vd-late .55s steps(2, jump-none) infinite; }
+@keyframes vd-late { to { opacity: .35; } }
+.vd-t { padding: .12em 1.1em; font: 700 1.65em/1.2 var(--cond); font-stretch: 75%; letter-spacing: .04em; white-space: nowrap; color: #ffe2cc; background: rgb(92 24 8 / .92); transform: skewX(var(--lean)); opacity: 0; }
+.vd-t.va { animation: vd-dice 2.1s both; }
+@keyframes vd-dice { 0% { opacity: 0; } 5%, 85% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .vd-l .hu-f, .vd-l .hu-v { transition: none; } .vd.fin .hu-f, .vd-l.muerde .roja { animation: none; } }

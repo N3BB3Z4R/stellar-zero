@@ -1,9 +1,10 @@
 import * as THREE from 'three/webgpu';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { glb } from './glb.ts';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { type Materials, resplandor, slotCode } from './materials.ts';
 import type { WorldLook } from './worlds.ts';
 import { insiste } from './hilo.ts';
+import { CON } from './arquitectura.ts';
 export interface Piece { name: string; lod: { geo: THREE.BufferGeometry; slot: string }[][]; size: THREE.Vector3; min: THREE.Vector3; max: THREE.Vector3 }
 /** Lo mismo que `mergeVertices` de three (igual redondeo, igual orden) para atributos de coma flotante sin índice. Aquel monta un texto por vértice: 100-160 ms por pieza con el menú parado. */
 export function suelda(g: THREE.BufferGeometry) {
@@ -19,17 +20,17 @@ export function suelda(g: THREE.BufferGeometry) {
 }
 /** Carga perezosa de piezas del kit. Si falta una, se omite sin romper la partida. */
 export class Assets {
-  loader = new GLTFLoader(); pieces = new Map<string, Piece | null>(); pend = new Map<string, Promise<Piece | null>>(); mats: Materials;
-  constructor(m: Materials) { this.mats = m; }
-  async load(names: Iterable<string>, onP?: (p: number) => void) { const l = [...new Set(names)]; let d = 0; await Promise.all(l.map((n) => this.one(n).then(() => onP?.(++d / l.length)))); }
+  pieces = new Map<string, Piece | null>(); pend = new Map<string, Promise<Piece | null>>(); mats: Materials;
+  constructor(m: Materials) { this.mats = m; } /** Suelta el hilo entre pieza y pieza, que se preparan de una en una. */ respira?: () => Promise<void>; private cola: Promise<void> = Promise.resolve();
+  async load(names: Iterable<string>, onP?: (p: number) => void) { const l = [...new Set([...names].flatMap((n) => [n, ...(CON[n] ?? [])]))]; let d = 0; await Promise.all(l.map((n) => this.one(n).then(() => onP?.(++d / l.length)))); }
   one(name: string): Promise<Piece | null> {
     let p = this.pend.get(name); if (p) return p;
-    p = insiste(() => this.loader.loadAsync(`${import.meta.env.BASE_URL}models/${name}.glb`)).then((g) => {
+    p = insiste(() => glb(name)).then(async (g) => { const suelto = () => (this.respira ? (this.cola = this.cola.then(this.respira)) : null); await suelto();
       const lod: Piece['lod'] = [[], []], box = new THREE.Box3(); g.scene.updateMatrixWorld(true);
       g.scene.traverse((o: any) => { if (!o.isMesh) return; let n: any = o, k = 0; while (n) { if (/_lod1/.test(n.name)) k = 1; n = n.parent; } const geo = o.geometry.clone().applyMatrix4(o.matrixWorld); if (!geo.attributes.color) geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count * 4).fill(0.7), 4)); if (k === 0) { geo.computeBoundingBox(); box.union(geo.boundingBox); } const sl = o.material.name.replace(/\.\d+$/, ''); lod[k].push({ geo, slot: name === 'billboard' && sl === 'glow' ? 'screen' : sl }); });
       for (const k of [0, 1]) if (lod[k].length) { const scr = lod[k].filter((q) => q.slot === 'screen'); for (const { geo } of scr) if (!geo.attributes.uv) geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count * 2), 2)); lod[k] = lod[k].filter((q) => q.slot !== 'screen'); // una sola malla por pieza: la superficie va en un atributo
         const gs = lod[k].map(({ geo, slot }) => { const g = geo.index ? geo.toNonIndexed() : geo, n = g.attributes.position.count, q = new THREE.BufferGeometry(), c = g.attributes.color, nm = g.attributes.normal, nr = new Float32Array(n * 3), col = new Float32Array(n * 4); for (let i = 0; i < n; i++) { nr[i * 3] = nm.getX(i); nr[i * 3 + 1] = nm.getY(i); nr[i * 3 + 2] = nm.getZ(i); col[i * 4] = c.getX(i); col[i * 4 + 1] = c.getY(i); col[i * 4 + 2] = c.getZ(i); col[i * 4 + 3] = 1; } const code = slotCode(slot), a = new Float32Array(n * 4); for (let i = 0; i < n; i++) a.set(code, i * 4); q.setAttribute('position', new THREE.BufferAttribute(new Float32Array(g.attributes.position.array), 3)); q.setAttribute('normal', new THREE.BufferAttribute(nr, 3)); q.setAttribute('color', new THREE.BufferAttribute(col, 4)); q.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2), 2)); q.setAttribute('aSlot', new THREE.BufferAttribute(a, 4)); return q; });
-        lod[k] = [{ geo: suelda(resplandor(mergeGeometries(gs)!)), slot: 'kit' }, ...scr]; }
+        await suelto(); let geo = mergeGeometries(gs)!; await suelto(); geo = resplandor(geo) as typeof geo; await suelto(); lod[k] = [{ geo: suelda(geo), slot: 'kit' }, ...scr]; await suelto(); }
       if (!lod[1].length) lod[1] = lod[0]; const pc: Piece = { name, lod, size: box.getSize(new THREE.Vector3()), min: box.min.clone(), max: box.max.clone() }; this.pieces.set(name, pc); return pc;
     }).catch((e) => { console.warn('pieza no disponible:', name, e?.message ?? e); this.pieces.set(name, null); this.pend.delete(name); /* el nivel siguiente la vuelve a pedir */ return null; });
     this.pend.set(name, p); return p;

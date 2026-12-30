@@ -14,7 +14,7 @@
     import { Ui } from '/src/ui/ui.ts';
     import { Tuner } from '/src/ui/tuner.ts';
     import { loadStore } from '/src/ui/store.ts';
-    import { LEVELS } from '/src/levels/index.ts';
+    import { TODOS } from '/src/levels/index.ts'; import { VIAJE } from '/src/levels/viaje.ts';
 
     // fondo de pega: cielo, pista en fuga y nave
     const cv = document.getElementById('bg');
@@ -37,8 +37,8 @@
     }
     bg(); addEventListener('resize', bg);
 
-    const count = +(new URLSearchParams(location.search).get('levels') ?? 21);
-    const levels = LEVELS.slice(0, count).map((f, index) => { const l = f(); return { index, world: l.world, id: l.id, name: l.name, hint: l.hint, length: l.length, sections: l.sections.map(s => s.s), atajos: l.atajos.length, medals: [l.length / 88 + 1.5, l.length / 74 + 1.5, l.length / 60 + 3] }; });
+    const count = +(new URLSearchParams(location.search).get('levels') ?? 42);
+    const levels = VIAJE.slice(0, count).map(({ n: index, mundo: world }) => { const l = TODOS[index](); return { index, world, id: l.id, name: l.name, hint: l.hint, length: l.length, sections: l.sections.map(s => s.s), atajos: l.atajos.length, medals: [l.length / 88 + 1.5, l.length / 74 + 1.5, l.length / 60 + 3] }; });
     const fresh = new URLSearchParams(location.search).has('fresh');
     const store = loadStore();
     if (!fresh && !Object.keys(store.best).length) {

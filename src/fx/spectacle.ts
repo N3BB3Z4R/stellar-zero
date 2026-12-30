@@ -7,6 +7,7 @@ import { punto } from '../render/luces.ts';
 import type { Level } from '../sim/types.ts';
 import type { Curve } from '../track/curve.ts';
 import type { Materials } from '../render/materials.ts';
+import { uFogD } from '../render/environment.ts';
 import type { WorldLook } from '../render/worlds.ts';
 const { abs, attribute, cross, dot, float, fract, mix, mx_noise_float, normalView, normalize, positionGeometry, positionViewDirection, pow, smoothstep, time, sign, uniform, uv, varying, vec3 } = TSL as any;
 type V = any;
@@ -17,8 +18,8 @@ export class Freighter extends Colossal {
   constructor(mats: Materials, look: WorldLook, lv: Level, cu: Curve, h: (s: number) => number, cue: Cues, act = -9999) {
     super(mats, look); this.lv = lv; this.cu = cu; this.h = h; this.cue = cue; const rnd = mulberry(lv.index * 77 + 9);
     // dos pasadas por nivel, lejos de bucles, barriles, arcos bajos y de la pieza final
-    const bad = lv.sections.map((q, i) => [q.name, q.s, lv.sections[i + 1]?.s ?? lv.length] as const).filter(([n]) => n === 'Bucle' || n === 'Barril' || n === 'Fachada'); const ok = (s: number) => s + 620 < lv.length - 700 && (s + 1250 < act - 420 || s - 330 > act + 420) && !bad.some(([, a, b]) => s + 700 > a - 80 && s - 320 < b + 80);
-    for (const f of [0.17, 0.52]) for (let d = 0; d < 0.2; d += 0.02) { const s = lv.length * (f + d); if (ok(s) && !this.at.some((q) => Math.abs(q - s) < 1100)) { this.at.push(s); break; } }
+    const bad = lv.sections.map((q, i) => [q.name, q.s, lv.sections[i + 1]?.s ?? lv.length] as const).filter(([n]) => n === 'Bucle' || n === 'Barril' || n === 'Fachada'); const ok = (s: number) => (!lv.sinGesta || lv.world === 11) && !(lv.duelo && s > lv.duelo.s0 - 1700 && s < lv.duelo.s1 + 400) && !(lv.world === 13 && lv.claros?.some(([a, z]) => s + 1250 > a - 100 && s - 330 < z)) && s + 620 < lv.length - 700 && !(lv.sinGesta && lv.claros?.some(([a, z]) => s + 1300 > a && s - 330 < z)) /* donde el mapa tiene su propia imagen, no pasa */ && (s + 1250 < act - 420 || s - 330 > act + 420) && !bad.some(([, a, b]) => s + 700 > a - 80 && s - 320 < b + 80);
+    if (!lv.sinCarguero) for (const f of [0.17, 0.52]) for (let d = 0; d < 0.2; d += 0.02) { const s = lv.length * (f + d); if (ok(s) && !this.at.some((q) => Math.abs(q - s) < 1100)) { this.at.push(s); break; } }
     const L: Part[] = [], put = (slot: string, g: THREE.BufferGeometry, tint?: number) => L.push({ slot, g: prep(g, rnd()), tint }), pal = [0xb8653a, 0x4f7d86, 0xc9a24a, 0x8d9499, 0x7a4038];
     // proa hacia -Z; mide 210 m. Quilla, costillas, contenedores, puente y toberas
     put('metal_plate', box(26, 9, 170, v3(0, 0, -4))); put('metal_plate', box(18, 6, 186, v3(0, -7, -2))); put('rust', box(8, 5, 190, v3(0, -12, 0)));
@@ -38,10 +39,10 @@ export class Freighter extends Colossal {
   override dispose() { super.dispose(); this.lamp.removeFromParent(); this.lamp.dispose(); }
   reset(s: number) { this.on = false; this.root.visible = false; this.lamp.intensity = 0; this.k = this.at.findIndex((q) => q > s); if (this.k < 0) this.k = 99; }
   update(s: number, v: number, dt: number) {
-    if (!this.on) { if (this.k >= this.at.length || s < this.at[this.k]!) return; this.on = true; this.said = false; this.rel = -330; this.side = this.k % 2 ? -1 : 1; this.k++; this.root.visible = true; this.root.quaternion.identity(); this.lift = 0; this.lamp.intensity = 1300; }
-    const slow = this.rel < -150 ? 95 : this.rel < 90 ? 58 : this.rel < 430 ? 34 : 34 + (this.rel - 430) * 0.4; this.rel += slow * dt; if (this.rel > -120 && !this.said) { this.said = true; this.cue.pass(); } if (this.rel > 1500 || s + this.rel > this.lv.length - 420) this.lift += dt * (30 + this.lift * 0.8); if (this.rel > 2100 || this.lift > 500) { this.on = false; this.root.visible = false; this.lamp.intensity = 0; return; }
+    if (!this.on) { if (this.k >= this.at.length || s < this.at[this.k]!) return; this.on = true; this.said = false; this.rel = -330; this.side = this.k % 2 ? -1 : 1; this.k++; this.root.visible = true; this.root.quaternion.identity(); this.lift = 0; this.lamp.color.set(0xcfe6ff); this.lamp.intensity = 420; /* la Cosechadora la usa mientras tanto y la deja naranja; con más fuerza quemaba los carteles y los arcos al pasar por encima */ }
+    const alto = this.lv.world === 7 || !!this.lv.sinGesta, sube = alto && this.rel > 70; /* en Coronación tira para arriba y hacia fuera: no se queda delante de la pista */ if (sube) this.lift += dt * (14 + this.lift * 1.1); const slow = sube ? 34 + (this.rel - 70) * 0.9 : this.rel < -150 ? 95 : this.rel < 90 ? 58 : this.rel < 430 ? 34 : 34 + (this.rel - 430) * 0.4; this.rel += slow * dt; if (this.rel > -120 && !this.said) { this.said = true; this.cue.pass(); } if (this.rel > 1500 || s + this.rel > this.lv.length - 420 || (this.lv.world === 13 && this.lv.claros?.some(([a, z]) => s > a - 420 && s < z))) this.lift += dt * (30 + this.lift * 0.8); if (this.rel > 2100 || this.lift > (alto ? 1400 : 500)) { this.on = false; this.root.visible = false; this.lamp.intensity = 0; return; }
     this.cue.rumble(Math.max(0, 1 - Math.abs(this.rel) / 190)); const at = Math.max(0, s + this.rel), y = Math.max(this.h(at), this.h(s)) + 56 + Math.max(0, this.rel - 260) * 0.06 + this.lift; void v;
-    this.cu.at(at, this.side * (14 + Math.max(0, this.rel - 40) * 0.2), y, this.o as any, true); const o = this.o, F = v3(o[9], o[10] * 0.6, o[11]).normalize(), R = v3().crossVectors(F, v3(0, 1, 0)).normalize(), U = v3().crossVectors(R, F); this.M.makeBasis(R, U, F.clone().negate()); this.q.setFromRotationMatrix(this.M); this.root.quaternion.slerp(this.q, this.rel < -300 ? 1 : 1 - Math.exp(-1.6 * dt)); this.root.position.set(o[0]!, o[1]!, o[2]!); this.lamp.position.set(0, -26, -20).applyQuaternion(this.root.quaternion).add(this.root.position);
+    this.cu.at(at, this.side * (14 + Math.max(0, this.rel - 40) * (alto ? 0.45 : 0.2)), y, this.o as any, true); const o = this.o, F = v3(o[9], o[10] * 0.6, o[11]).normalize(), R = v3().crossVectors(F, v3(0, 1, 0)).normalize(), U = v3().crossVectors(R, F); this.M.makeBasis(R, U, F.clone().negate()); this.q.setFromRotationMatrix(this.M); this.root.quaternion.slerp(this.q, this.rel < -300 ? 1 : 1 - Math.exp(-1.6 * dt)); this.root.position.set(o[0]!, o[1]!, o[2]!); this.lamp.position.set(0, -26, -20).applyQuaternion(this.root.quaternion).add(this.root.position);
   }
 }
 
@@ -72,17 +73,17 @@ export class Bolts {
   }
 }
 
-/** Cono de vapor y anillo de choque alrededor de la nave al pasar de 85 m/s o al encender el turbo. */
+/** Cono de vapor alrededor de la nave al pasar de 86 m/s; a los 104, y solo pisando pista, además un anillo de choque fino que no llega a tapar el suelo de delante. */
 export class Boom {
-  g = new THREE.Group(); private k = uniform(0); private a = uniform(0); private cone: THREE.Mesh; private ring: THREE.Mesh; private t = 9; private was = 0;
+  g = new THREE.Group(); private k = uniform(0); private a = uniform(0); private cone: THREE.Mesh; private ring: THREE.Mesh; private t = 9; private aro = 9; private was = 0;
   constructor() {
     const rim: V = abs(dot(normalize(normalView), positionViewDirection)), mk = () => { const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide }); m.fog = false; m.forceSinglePass = true /* de un solo color: da igual qué cara va antes */; return m; }, m1 = mk(), m2 = mk(), n = mx_noise_float(vec3(positionGeometry.x.mul(1.3), positionGeometry.y.mul(1.3), positionGeometry.z.mul(0.5).add(time.mul(26)))).mul(0.5).add(0.5);
     m1.colorNode = vec3(0.86, 0.93, 1); m1.opacityNode = rim.oneMinus().mul(0.5).add(0.25).mul(n).mul(smoothstep(0, 0.25, uv().y)).mul(smoothstep(1, 0.55, uv().y)).mul(this.k); this.cone = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 4.6, 4.4, 40, 8, true).rotateX(-Math.PI / 2).translate(0, 0.35, 0.4), m1);
     m2.colorNode = vec3(0.9, 0.96, 1).mul(1.6); m2.opacityNode = pow(smoothstep(0, 0.5, uv().y).mul(smoothstep(1, 0.5, uv().y)), 2).mul(this.a); this.ring = new THREE.Mesh(new THREE.RingGeometry(0.82, 1, 64, 4), m2); m2.opacityNode = this.a.mul(smoothstep(0.82, 0.93, positionGeometry.xy.length())).mul(smoothstep(1, 0.95, positionGeometry.xy.length())); this.g.add(this.cone, this.ring); this.g.traverse((q: any) => { q.frustumCulled = false; });
   }
   /** Devuelve true en el instante de la onda. */
-  update(v: number, turbo: boolean, live: boolean, dt: number, p: THREE.Vector3, q: THREE.Quaternion): boolean {
-    const lvl = !live ? 0 : v > 104 ? 2 : v > 86 ? 1 : 0; let hit = false; if (lvl > this.was) { this.t = 0; hit = true; } if (lvl > this.was || (lvl < this.was && v < (this.was === 2 ? 98 : 82))) this.was = lvl; void turbo; this.t += dt;
-    this.k.value = live ? Math.max(0, 1 - this.t / 0.55) * 0.9 + Math.max(0, Math.min(1, (v - 92) / 30)) * 0.16 : 0; this.a.value = Math.max(0, 1 - this.t / 0.42) * 0.8; const r = 2 + this.t * 34; this.ring.scale.set(r, r, 1); this.g.position.copy(p); this.g.quaternion.copy(q); this.g.visible = this.k.value > 0.005; this.ring.visible = this.a.value > 0.01; this.ring.position.z = this.t * 16; return hit;
+  update(v: number, pisa: boolean, live: boolean, dt: number, p: THREE.Vector3, q: THREE.Quaternion): boolean {
+    const lvl = !live ? 0 : v > 104 ? 2 : v > 86 ? 1 : 0; let hit = false; if (lvl > this.was) { this.t = 0; hit = true; this.aro = lvl === 2 && pisa ? 0 : 9; } if (lvl > this.was || (lvl < this.was && v < (this.was === 2 ? 98 : 82))) this.was = lvl; this.t += dt; this.aro += dt; if (!pisa) this.aro = 9;
+    this.k.value = live ? Math.max(0, 1 - this.t / 0.55) * 0.9 * Math.max(0, Math.min(1, (uFogD.value - 0.0002) / 0.0001)) /* sin aire no hay vapor: en Asteroides, la Luna y la órbita del Descenso la bruma baja de 0,0002 */ : 0; const e = Math.min(1, this.aro / 0.34); this.a.value = (1 - e) * 0.3; const r = 2.2 + 4.2 * (1 - (1 - e) ** 2); this.ring.scale.set(r, r, 1); this.g.position.copy(p); this.g.quaternion.copy(q); this.cone.visible = this.k.value > 0.005; this.g.visible = this.cone.visible || this.a.value > 0.01; this.ring.visible = this.a.value > 0.01; this.ring.position.z = 1 + e * 3; return hit;
   }
 }

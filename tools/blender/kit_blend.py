@@ -4,7 +4,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import *
 
 reset()
-man = json.load(open(os.path.join(MODELS, 'manifest.json')))
+man = json.load(open(os.path.join(ROOT, 'public', 'models', 'manifest.json')))
 bad = []
 x = y = rowh = 0.0
 for name, meta in man.items():

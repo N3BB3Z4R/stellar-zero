@@ -1,17 +1,28 @@
 import { BUCKET } from '../sim/sim.ts';
-import type { Atajo, Blade, Block, Cell, CurveKey, Level, Motion, Scene, Sprint, Section, Surf, Trigger, Wind } from '../sim/types.ts';
+import type { Agua, Aro, Barrido, Cubierta, Marea, Ola } from '../sim/ola.ts'; import type { Flecha, Giro, Tubo } from '../sim/tubo.ts'; import type { Rama } from '../sim/rama.ts'; import { alcance, type Vagon } from '../sim/vagon.ts'; import type { Crater } from '../sim/crater.ts'; import type { Surco } from '../sim/nieve.ts';
+import type { Ataque, Atajo, Blade, Block, Cell, CurveKey, Level, Motion, Perfil, Scene, Sprint, Section, Surf, Trigger, Wind } from '../sim/types.ts';
 
 export const LANE = 6;
 export interface Opts { y?: number; up?: number; th?: number; surf?: Surf; motion?: Motion; trigger?: Trigger; role?: Block['role']; w?: number }
 
+/** Cuestas, crestas y curvas tal como las dibuja `Curve`, para que la física las note. Un bucle no frena ni acelera: solo aprieta. */
+export function perfil(keys: CurveKey[], length: number): Perfil {
+  const n = Math.ceil((length + 400) / 4) + 2, sen = new Float32Array(n), kv = new Float32Array(n), ky = new Float32Array(n), D = Math.PI / 180; let k = 0;
+  const val = (s: number) => { while (k > 0 && keys[k]!.s > s) k--; while (k < keys.length - 2 && keys[k + 1]!.s <= s) k++; const a = keys[k]!, b = keys[Math.min(k + 1, keys.length - 1)]!; let t = b.s > a.s ? (s - a.s) / (b.s - a.s) : 0; t = Math.min(1, Math.max(0, t)); t = t * t * (3 - 2 * t); return [a.yaw + (b.yaw - a.yaw) * t, a.pitch + (b.pitch - a.pitch) * t, a.roll + (b.roll - a.roll) * t, Math.abs(b.pitch - a.pitch) > 180 ? 1 : 0] as const; };
+  for (let i = 0; i < n; i++) {
+    const s = i * 4, [yaw, pi, ro, bucle] = val(s), a = val(Math.max(0, s - 2))[1], b = val(s + 2)[1], y = (yaw * D) / 100, giro = ((ro % 360) + 540) % 360 - 180;
+    sen[i] = bucle ? 0 : Math.sin(pi * D); kv[i] = ((b - a) * D) / (s < 2 ? 2 : 4); ky[i] = y * (1 - 0.6 * Math.min(1, Math.max(0, (giro * Math.sign(y)) / 25)));
+  }
+  return { sen, kv, ky };
+}
 /** Constructor de trazados con cursor. `len` y `ds` en metros; carriles enteros o medios, 0 = centro. */
 export class Builder {
   s = 0; y = 0;
-  meta: { id: string; world: number; index: number; name: string; hint: string; g: number; bpm: number };
+  meta: { id: string; world: number; index: number; name: string; hint: string; g: number; bpm: number; /** manejo nuevo */ m2?: boolean; /** canción, si no es la de su mundo */ canta?: number };
   blocks: Block[] = []; blades: Blade[] = []; cells: Cell[] = []; winds: Wind[] = [];
-  keys: CurveKey[] = [{ s: 0, yaw: 0, pitch: 0, roll: 0 }]; sections: Section[] = []; scenes: Scene[] = []; sprints: Sprint[] = []; atajos: Atajo[] = [];
+  keys: CurveKey[] = [{ s: 0, yaw: 0, pitch: 0, roll: 0 }]; sections: Section[] = []; scenes: Scene[] = []; sprints: Sprint[] = []; atajos: Atajo[] = []; oleadas: Ataque[] = []; lomo?: [number, number]; controles: number[] = []; avisos: { s: number; k: string }[] = []; claros: [number, number][] = []; olas: Ola[] = []; mareas: Marea[] = []; aguas: Agua[] = []; aros: Aro[] = []; barridos: Barrido[] = []; cubiertas: Cubierta[] = []; tubos: Tubo[] = []; giros: Giro[] = []; flechas: Flecha[] = []; vagones: Vagon[] = []; ramas: Rama[] = []; crateres: Crater[] = []; surcos: Surco[] = [];
   /** Vueltas completas ya dadas, en grados: los valores de curve() son relativos a ellas. */
-  p0 = 0; r0 = 0;
+  p0 = 0; r0 = 0; /** de qué parece el suelo que se ponga a partir de aquí: `b.firme = 'hielo'` … `b.firme = undefined`. Solo se ve; para que además patine, `surf: 'escarcha'` */ firme?: Block['firme'];
   constructor(meta: Builder['meta']) { this.meta = meta; }
 
   /** Cambia la forma de la pista: yaw en grados cada 100 m, pitch (negativo baja) y roll en grados, con transición suave. */
@@ -25,6 +36,7 @@ export class Builder {
     const y = o.y ?? this.y, s0 = this.s + ds;
     const bl: Block = { id: this.blocks.length, s0, s1: s0 + len, x0: a * LANE - LANE / 2, x1: b * LANE + LANE / 2, y0: y, y1: y + (o.up ?? 0), th: o.th ?? 1.2, surf: o.surf ?? 'normal', role: o.role ?? 'floor' };
     if (o.w) { const c = (bl.x0 + bl.x1) / 2; bl.x0 = c - o.w / 2; bl.x1 = c + o.w / 2; }
+    if (this.firme && bl.role === 'floor' && bl.surf === 'normal') bl.firme = this.firme;
     if (o.motion) bl.motion = o.motion; if (o.trigger) bl.trigger = o.trigger;
     this.blocks.push(bl); return bl;
   }
@@ -66,14 +78,14 @@ export class Builder {
     const mk = () => Array.from({ length: n }, () => [] as number[]);
     const bi = mk(), li = mk(), ci = mk();
     const add = (ix: number[][], id: number, s0: number, s1: number) => { for (let k = Math.max(0, Math.floor(s0 / BUCKET)); k <= Math.min(n - 1, Math.floor(s1 / BUCKET)); k++) ix[k].push(id); };
-    for (const b of this.blocks) add(bi, b.id, b.s0 - (b.trigger?.type === 'arrive' ? (b.trigger.dist ?? 120) + 5 : 6), b.s1 + 6);
+    for (const b of this.blocks) if (b.vagon !== undefined) { const [a, z] = alcance(this.vagones[b.vagon]!); add(bi, b.id, b.s0 - a - 6, b.s1 + z + 6); } else add(bi, b.id, b.s0 - (b.trigger?.type === 'arrive' || b.trigger?.type === 'losa' ? (b.trigger.dist ?? 120) + 5 : 6), b.s1 + 6);
     for (const b of this.blades) add(li, b.id, b.s - 8, b.s + 8);
     for (const c of this.cells) add(ci, c.id, c.s - 5, c.s + 5);
     const kill = new Float32Array(n).fill(1e9);
-    for (const b of this.blocks) if (b.role === 'floor' && !b.atajo) for (let k = Math.max(0, Math.floor((b.s0 - 200) / BUCKET)); k <= Math.min(n - 1, Math.floor((b.s1 + 50) / BUCKET)); k++) kill[k] = Math.min(kill[k], Math.min(b.y0, b.y1) - 16);
+    for (const b of this.blocks) if (b.role === 'floor' && !b.atajo) for (let k = Math.max(0, Math.floor((b.s0 - 200) / BUCKET)); k <= Math.min(n - 1, Math.floor((b.s1 + 50) / BUCKET)); k++) kill[k] = Math.min(kill[k], Math.min(b.y0, b.y1) - (b.trigger?.type === 'losa' ? Math.max(0, b.trigger.dy ?? 20) : b.rama !== undefined ? 7 : 0) - 16);
     for (let k = 1; k < n; k++) if (kill[k] > 1e8) kill[k] = kill[k - 1];
     return {
-      ...this.meta, sprints: this.sprints, atajos: this.atajos, length, drain: 5400 / length, blocks: this.blocks, blades: this.blades, cells: this.cells, winds: this.winds, curve: this.keys, sections: this.sections, scene: this.scenes,
+      ...(this.meta.m2 ? { perfil: perfil(this.keys, length) } : null), ...this.meta, sprints: this.sprints, atajos: this.atajos, ...(this.lomo ? { lomo: this.lomo } : null), ...(this.oleadas.length ? { oleadas: this.oleadas } : null), ...(this.controles.length ? { controles: this.controles } : null), ...(this.avisos.length ? { avisos: this.avisos } : null), ...(this.claros.length ? { claros: this.claros } : null), ...(this.olas.length ? { olas: this.olas } : null), ...(this.mareas.length ? { mareas: this.mareas } : null), ...(this.aguas.length ? { aguas: this.aguas } : null), ...(this.aros.length ? { aros: this.aros } : null), ...(this.barridos.length ? { barridos: this.barridos } : null), ...(this.cubiertas.length ? { cubiertas: this.cubiertas } : null), ...(this.tubos.length ? { tubos: this.tubos } : null), ...(this.giros.length ? { giros: this.giros } : null), ...(this.flechas.length ? { flechas: this.flechas } : null), ...(this.vagones.length ? { vagones: this.vagones } : null), ...(this.ramas.length ? { ramas: this.ramas } : null), ...(this.crateres.length ? { crateres: this.crateres } : null), ...(this.surcos.length || this.blocks.some((b) => b.surf === 'nieve' || b.surf === 'hielo') ? { surcos: this.surcos } : null), length, drain: 5400 / length, blocks: this.blocks, blades: this.blades, cells: this.cells, winds: this.winds, curve: this.keys, sections: this.sections, scene: this.scenes,
       bIndex: bi.map((a) => Int32Array.from(a)), bladeIndex: li.map((a) => Int32Array.from(a)), cellIndex: ci.map((a) => Int32Array.from(a)), killY: kill,
     };
   }

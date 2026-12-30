@@ -1,12 +1,14 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict';
 import { LEVELS } from '../../src/levels/index.ts'; import { Builder } from '../../src/levels/builder.ts'; import { conserva, crucero, medallas, premio, RITMO } from '../../src/levels/medallas.ts';
 import { newState, step } from '../../src/sim/sim.ts'; import type { Level } from '../../src/sim/types.ts';
-const L = LEVELS.map((f) => f());
+import { w1l1_antes } from '../../src/levels/w1.ts';
+const L = LEVELS.map((f) => f()).filter((l) => !l.perfil);
+test('con el manejo nuevo, oro, plata y bronce van en orden y el oro pide correr', () => { for (const l of LEVELS.map((f) => f()).filter((q) => q.perfil)) { const [o, p, b] = medallas(l); assert.ok(o < p && p < b && l.length / o > 90, l.id); } });
 /** Segundos de la simulación de verdad, yendo recto a `v` desde `st` hasta el metro `fin`. */
 function recto(lv: Level, v: number, fin: number, st = newState(lv)) { const t0 = st.t; while (!st.dead && !st.done && st.s < fin) step(lv, st, { dir: 0, jump: false, thr: Math.abs(v - st.thr) < 0.3 ? 0 : Math.sign(v - st.thr) }); assert.equal(st.dead, 0); return st.t - t0; }
 test('el cálculo da lo mismo que la simulación, en llano y por un atajo', () => {
   const b = new Builder({ id: 't', world: 0, index: 0, name: '', hint: '', g: 38, bpm: 110 }); b.floor(4200, -6, 6); const llano = b.build(); for (const v of [56, 75, 85, 100]) { const r = recto(llano, v, llano.length); assert.ok(Math.abs(r - crucero(llano, v)) < 0.35, `a ${v}: ${r.toFixed(2)} y ${crucero(llano, v).toFixed(2)}`); }
-  const l = L[0]!, a = l.atajos[0]!, st = newState(l); st.s = a.s0 - 4; st.x = a.x; st.y = a.y; st.v = st.thr = 60; const m = a.s1 + 90 - st.s, real = m / 60 - recto(l, 60, a.s1 + 90, st), dicho = crucero(l, 60) - crucero(l, 60, [1]); assert.ok(Math.abs(real - dicho) < 0.6, `ahorra ${real.toFixed(2)} y se cuenta ${dicho.toFixed(2)}`);
+  const l = w1l1_antes(), a = l.atajos[0]!, st = newState(l); st.s = a.s0 - 4; st.x = a.x; st.y = a.y; st.v = st.thr = 60; const m = a.s1 + 90 - st.s, real = m / 60 - recto(l, 60, a.s1 + 90, st), dicho = crucero(l, 60) - crucero(l, 60, [1]); assert.ok(Math.abs(real - dicho) < 0.6, `ahorra ${real.toFixed(2)} y se cuenta ${dicho.toFixed(2)}`);
 });
 test('a ritmo de oro, un segundo de turbo da el oro en cualquiera; donde no hay atajo, también saltarse los frenos', () => {
   const b = new Builder({ id: 't', world: 0, index: 0, name: '', hint: '', g: 38, bpm: 110 }); b.floor(4200, -6, 6); const lv = b.build(), va = (turbo: number) => { const st = newState(lv); st.v = st.thr = RITMO.oro; while (!st.done && st.s < 3000) step(lv, st, { dir: 0, jump: false, thr: 0, turbo: st.t > 5 && st.t <= 5 + turbo }); return st; }, sin = va(0), uno = va(1);

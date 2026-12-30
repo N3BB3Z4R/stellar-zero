@@ -7,7 +7,7 @@ from mathutils.bvhtree import BVHTree
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
-MODELS = os.path.join(ROOT, 'public', 'models')
+MODELS = os.path.join(ROOT, 'arte', 'models')  # originales: luego, node tools/empaqueta.mjs
 PREV = os.path.join(HERE, 'previews')
 META = os.path.join(PREV, 'meta')
 for d in (MODELS, PREV, META):
@@ -88,7 +88,7 @@ class Builder:
 
     # ---------------------------------------------------------- core
     def add(self, verts, faces, slot='metal_painted', mat=None, bevel=0.0, bseg=1, max_edge=None,
-            angle=38, tint=None, recalc=True, bevel_angle=40, slot_fn=None):
+            angle=38, tint=None, recalc=True, bevel_angle=40, slot_fn=None, inset=0.0):
         bm = bmesh.new()
         vs = [bm.verts.new((mat @ Vector(p)) if mat else Vector(p)) for p in verts]
         for i, f in enumerate(faces):
@@ -114,6 +114,10 @@ class Builder:
             if es:
                 bmesh.ops.bevel(bm, geom=es, offset=bevel, offset_type='OFFSET', segments=bseg,
                                 profile=.5, affect='EDGES', clamp_overlap=True)
+        if inset:  # un marco dentro de cada cara grande: el desgaste se queda en el canto y no come la chapa entera
+            gr = [f for f in bm.faces if f.calc_area() > 14 * inset * inset and f.calc_area() / f.calc_perimeter() > inset * .8]
+            if gr:
+                bmesh.ops.inset_individual(bm, faces=gr, thickness=inset, use_even_offset=True)
         if max_edge:
             me_ = max_edge if self.hi else max_edge * 2.5
             for _ in range(7):
@@ -581,7 +585,27 @@ def decimate_to(ob, target):
     bpy.context.view_layer.objects.active = ob
     bpy.ops.object.modifier_apply(modifier=mod.name)
 
+# El exportador glTF de Blender 5.2 apunta mal el segundo material de cada malla (guarda «ColCol» donde va COLOR_0) y le borra el color de
+# vértice: sombra de contacto, desgaste y tono quedaban a 1 en casi todas las piezas. Se arregla en memoria, sin tocar Blender.
+class _Usa(dict):
+    def get(self, k, d=None):
+        v = super().get(k, d)
+        return 'COLOR_0' if v is not None and not str(v).startswith('COLOR_') else v
+
+def _arregla_exportador():
+    from io_scene_gltf2.blender.exp import primitive_extract as pe
+    C = pe.PrimitiveCreator
+    if getattr(C, '_sz', False):
+        return
+    ini = C.__init__
+    def __init__(self, *a, **k):
+        ini(self, *a, **k)
+        self.material_idxs_using_vc = _Usa()
+    C.__init__ = __init__
+    C._sz = True
+
 def export_glb(path, objs):
+    _arregla_exportador()
     for o in bpy.data.objects:
         o.select_set(False)
     for o in objs:
@@ -684,10 +708,10 @@ def write_manifest():
         if fn.endswith('.json'):
             with open(os.path.join(META, fn)) as f:
                 man[fn[:-5]] = json.load(f)
-    tmp = os.path.join(MODELS, 'manifest.json.%d' % os.getpid())
+    tmp = os.path.join(ROOT, 'public', 'models', 'manifest.json.%d' % os.getpid())
     with open(tmp, 'w') as f:
         f.write('{\n' + ',\n'.join(' %s: %s' % (json.dumps(k), json.dumps(v)) for k, v in man.items()) + '\n}\n')
-    os.replace(tmp, os.path.join(MODELS, 'manifest.json'))
+    os.replace(tmp, os.path.join(ROOT, 'public', 'models', 'manifest.json'))
 
 # -------------------------------------------------------------- previews
 def setup_render(res, samples=16, threads=10):

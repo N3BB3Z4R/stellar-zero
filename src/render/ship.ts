@@ -1,15 +1,17 @@
 import * as THREE from 'three/webgpu';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { glb as carga } from './glb.ts'; import { shared } from './shared.ts';
 import * as TSL from 'three/tsl';
 import { shipMask } from './pipeline.ts';
 import type { State } from '../sim/types.ts';
 import { type Materials, nave, slotCode } from './materials.ts';
 import { Casco, HERIDAS } from './casco.ts';
 import { hornea } from './horno.ts';
-import { Piezas } from './piezas.ts';
+import { PLACA, Piezas } from './piezas.ts';
+import { Placas } from './placas.ts';
 import { Plume } from './plume.ts';
 import type { Particles } from '../fx/particles.ts';
 import type { WorldLook } from './worlds.ts';
+import { Trofeo } from './trofeo.ts';
 import { insiste } from './hilo.ts';
 const { clamp, floor, fract, length, step, varying, Fn, int, normalGeometry, normalLocal, positionGeometry, positionPrevious, storage, attribute, dot, cameraPosition, float, mix, mx_noise_float, normalView, positionLocal, positionViewDirection, positionWorld, pow, sin, smoothstep, time, uniform, uv, vec2, vec3, vec4, abs, normalize, max } = TSL as any;
 type V = any;
@@ -20,15 +22,17 @@ const damp = (a: number, b: number, l: number, dt: number) => a + (b - a) * (1 -
 /** Nave visible: alas que flexionan, piezas colgantes con inercia, plasma y estela. */
 const INV = new THREE.Matrix4(), INV2 = new THREE.Matrix4(), MB = new THREE.Matrix4(), VC = new THREE.Vector3(), VA = new THREE.Vector3(), VB = new THREE.Vector3(), VC2 = new THREE.Vector3(), TONO = new THREE.Color(), HOT = new THREE.Color(), BRASA = new THREE.Color(1, 0.42, 0.1), EX = new THREE.Vector3(1, 0, 0);
 /** Suelos que alumbran la panza. */
-const SUELOS: Record<string, [number, number, number]> = { impulso: [0.1, 1.6, 1.9], freno: [1.8, 0.16, 0.05], brasa: [2.8, 0.7, 0.08], resonante: [1.5, 1.05, 0.2], iman: [0.9, 0.3, 1.5], escarcha: [0.4, 0.8, 1], cristal: [0.4, 1, 0.9] };
+const SUELOS: Record<string, [number, number, number]> = { impulso: [0.1, 1.6, 1.9], freno: [1.8, 0.16, 0.05], brasa: [2.8, 0.7, 0.08], resonante: [1.5, 1.05, 0.2], iman: [0.9, 0.3, 1.5], escarcha: [0.4, 0.8, 1], cristal: [0.4, 1, 0.9], escudo: [0.35, 0.5, 2.8] };
 export class ShipView {
+  /** Lo que La Huida le atornilla (src/run/piezas.ts). */ extra: { mueve(st: State, k: number): void; sync(): void; aleja: number } | null = null; /** El arma del último caudillo, colgando de la cola. */ trofeo = new Trofeo(this);
+  /** Sitio de una pieza respecto al casco, sin flexión ni giros. */ reposo(o: THREE.Object3D | null) { const m = new THREE.Matrix4(); for (; o && o !== this.model; o = o.parent) m.premultiply(MB.compose(o.position, this.grp.get(o) ?? o.quaternion, o.scale)); return m; }
   root = new THREE.Group(); rig = new THREE.Group(); model!: THREE.Object3D; nodes: Record<string, THREE.Object3D> = {}; swings: Swing[] = []; plume!: Plume; light = new THREE.PointLight(0x9fe8ff, 0, 26, 1.8); under = new THREE.PointLight(0xffffff, 0, 14, 2);
-  casco = new Casco(); piezas!: Piezas; uCol = uniform(new THREE.Color(0.3, 0.8, 1)); trail: Trail;
+  casco = new Casco(); piezas!: Piezas; placas!: Placas; uCol = uniform(new THREE.Color(0.3, 0.8, 1)); trail: Trail;
   private tx = { x: 0, v: 0 }; private ty = { x: 0, v: 0 }; private hb = { x: 0, v: 0 }; private hw = { x: 0, v: 0 }; private hy = { x: 0, v: 0 };
   bank = 0; pitch = 0; yaw = 0; squash = 0; sv = 0; flex = 0; fv = 0; lastVx = 0; lastVy = 0; lastV = 0; private grp = new Map<THREE.Object3D, THREE.Quaternion>();
   constructor() { this.root.add(this.rig); this.rig.add(this.light, this.under); this.light.position.set(0, 1, 4.5); this.under.position.set(0, -0.2, 1); this.trail = new Trail(); }
   async load(mats: Materials) {
-    const glb = (n: string) => insiste(() => new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}models/${n}.glb`)), g = await glb('ship'); this.model = g.scene; const crew = await glb('piloto'); crew.scene.traverse((o: any) => { if (o.isMesh) o.userData.pil = 1; }); this.model.add(crew.scene); g.scene.traverse((o: any) => { this.nodes[o.name] = o; }); this.piezas = new Piezas(this.model, this.nodes);
+    const glb = (n: string) => insiste(() => carga(n)), g = await glb('ship'); this.model = g.scene; const crew = await glb('piloto'); crew.scene.traverse((o: any) => { if (o.isMesh) o.userData.pil = 1; }); this.model.add(crew.scene); g.scene.traverse((o: any) => { this.nodes[o.name] = o; }); this.piezas = new Piezas(this.model, this.nodes); this.placas = new Placas(this.model, (await glb('placas')).scene, this.casco.placas.value);
     this.dress(mats); this.rig.add(this.model);
     for (const n in this.nodes) { const o = this.nodes[n]; this.grp.set(o, o.quaternion.clone()); if (!n.startsWith('sw_') || (o as any).isMesh && o.parent && o.parent.name === n) continue; const t = /tail/.test(n), b = /ballast/.test(n), c = /cable/.test(n), a = /ant/.test(n), f = /flap/.test(n); this.swings.push({ o, q0: o.quaternion.clone(), ax: 0, ay: 0, vx: 0, vy: 0, k: t ? 70 : b ? 55 : c ? 90 : a ? 260 : f ? 420 : 60, c: t ? 5 : b ? 2.6 : c ? 5 : a ? 5 : f ? 9 : 3, gx: t ? 0.05 : b ? 0.13 : c ? 0.08 : a ? 0.1 : f ? 0.07 : 0.16, gy: t ? 0.075 : b ? 0.16 : c ? 0.1 : a ? 0.12 : f ? 0 : 0.2, lim: f ? 0.35 : t ? 0.4 : 0.95 }); }
     this.plume = new Plume(); this.rig.add(this.plume.mesh);
@@ -47,12 +51,12 @@ export class ShipView {
     const P = new Float32Array(n * 3), N = new Float32Array(n * 3), C = new Float32Array(n * 4), A = new Float32Array(n * 3), D = new Float32Array(n * 3), S = new Float32Array(n * 4), M = new Float32Array(n * 4), I = new Uint32Array(m), K = new THREE.Color(), WI = new THREE.Matrix4(), bn = new THREE.Vector3(), NB = new Float32Array(n * 3), crudo = new Uint8Array(n); let v = 0, k = 0;
     mallas.forEach((o, i) => {
       const g = o.geometry, s = this.slotOf.get(o)!, p = g.attributes.position!, q = g.attributes.normal!, c = g.attributes.color!, [layer, , metal, kind] = slotCode(s) as [number, number, number, number], tint = K.set(s === 'metal_painted' ? 0xd8d2c8 : s === 'metal_plate' ? 0x3c4652 : 0xffffff), cls = (s === 'metal_painted' ? 1 : s === 'metal_plate' ? 2 : s === 'fabric' ? 3 : s === 'rubber' ? 4 : 0) + (o.userData.pil ? 8 : 0), dim = s === 'steel' ? 0.4 : s === 'rubber' ? 0.6 : 0.36, cede = this.piezas.mapa.get(o), pal = g.attributes.palanca, mar = g.attributes.marca;
-      W.multiplyMatrices(inv, o.matrixWorld); for (let j = 0; j < p.count; j++) { bv.fromBufferAttribute(p as THREE.BufferAttribute, j).applyMatrix4(W); D.set([bv.x, bv.y, bv.z], (v + j) * 3); for (let h = 0; h < 3; h++) { P[(v + j) * 3 + h] = p.getComponent(j, h); N[(v + j) * 3 + h] = q.getComponent(j, h); C[(v + j) * 4 + h] = c.getComponent(j, h); } C[(v + j) * 4 + 3] = dim; S.set([layer, s === 'metal_painted' ? 2.6 : 1.4, metal, kind], (v + j) * 4); M.set([tint.r, tint.g, tint.b, cls], (v + j) * 4); A[(v + j) * 3] = i; bn.fromBufferAttribute(q as THREE.BufferAttribute, j).transformDirection(W).toArray(NB, (v + j) * 3); crudo[v + j] = kind || o.userData.clase ? 2 : o.userData.pil ? 1 : 0;
+      W.multiplyMatrices(inv, o.matrixWorld); for (let j = 0; j < p.count; j++) { bv.fromBufferAttribute(p as THREE.BufferAttribute, j).applyMatrix4(W); D.set([bv.x, bv.y, bv.z], (v + j) * 3); for (let h = 0; h < 3; h++) { P[(v + j) * 3 + h] = p.getComponent(j, h); N[(v + j) * 3 + h] = q.getComponent(j, h); C[(v + j) * 4 + h] = c.getComponent(j, h); } C[(v + j) * 4 + 3] = dim; S.set([layer, s === 'metal_painted' ? 2.6 : 1.4, metal, kind], (v + j) * 4); M.set([tint.r, tint.g, tint.b, cls], (v + j) * 4); A[(v + j) * 3] = i; bn.fromBufferAttribute(q as THREE.BufferAttribute, j).transformDirection(W).toArray(NB, (v + j) * 3); crudo[v + j] = kind || (o.userData.clase && o.userData.clase !== PLACA) ? 2 : o.userData.pil ? 1 : 0;
         const due2 = cede?.[j]; if (due2) { WI.multiplyMatrices(inv, due2.matrixWorld).invert(); bv.applyMatrix4(WI).toArray(P, (v + j) * 3); bn.fromBufferAttribute(q as THREE.BufferAttribute, j).transformDirection(W).transformDirection(WI).toArray(N, (v + j) * 3); A[(v + j) * 3] = due.get(due2)!; }
         if (pal) { A[(v + j) * 3 + 1] = pal.getX(j); A[(v + j) * 3 + 2] = pal.getY(j); } if (mar) M.set([mar.getX(j), mar.getY(j), mar.getZ(j), o.userData.clase], (v + j) * 4); }
       if (g.index) for (let j = 0; j < g.index.count; j++) I[k++] = v + g.index.getX(j); else for (let j = 0; j < p.count; j++) I[k++] = v + j; v += p.count; o.visible = false;
     });
-    const H = hornea({ D, NB, C, I, otros: [P, N, A, S, M].map((a) => ({ a, w: a.length / n })) }, (i) => !crudo[i] && (M[i * 4 + 3] === 1 || M[i * 4 + 3] === 2), (i) => crudo[i] === 2), [hp, hn, ha, hs, hm] = H.otros.map((o) => o.a) as [Float32Array, Float32Array, Float32Array, Float32Array, Float32Array];
+    const H = hornea({ D, NB, C, I, otros: [P, N, A, S, M].map((a) => ({ a, w: a.length / n })) }, (i) => !crudo[i] && (M[i * 4 + 3] === 1 || M[i * 4 + 3] === 2 || M[i * 4 + 3] === PLACA), (i) => crudo[i] === 2), [hp, hn, ha, hs, hm] = H.otros.map((o) => o.a) as [Float32Array, Float32Array, Float32Array, Float32Array, Float32Array];
     const g = new THREE.BufferGeometry(), set = (nm: string, a: Float32Array, w: number) => g.setAttribute(nm, new THREE.BufferAttribute(a, w)); set('position', hp, 3); set('normal', hn, 3); set('color', H.C, 4); set('uv', new Float32Array((hp.length / 3) * 2), 2); set('aPart', ha, 3); set('aBind', H.D, 3); set('aSlot', hs, 4); set('aMore', hm, 4); g.setIndex(new THREE.BufferAttribute(H.I, 1));
     const f = (this.fused = new THREE.Mesh(g)); f.frustumCulled = false; f.castShadow = f.receiveShadow = true; f.name = 'fused'; this.root.add(f);
   }
@@ -89,11 +93,11 @@ export class ShipView {
     return { c: mix(hull.c, q, pil), r: mix(hull.r, mix(mix(r0, float(0.28).add(rub.mul(0.3)), paint), float(0.86), cloth), pil), m: mix(hull.m, m0.mul(paint.add(cloth).min(1).oneMinus()), pil) };
   }
   /** Tras mover la nave: matriz de cada pieza respecto a la raíz. */
-  sync() { INV.copy(this.root.matrixWorld).invert(); this.parts.forEach((o, i) => { this.pp[i]!.copy(this.pm[i]!); this.pm[i]!.multiplyMatrices(INV, o.matrixWorld); if (!this.seen) this.pp[i]!.copy(this.pm[i]!); this.pm[i]!.toArray(this.sm!.array, i * 16); this.pp[i]!.toArray(this.sp!.array, i * 16); }); this.apunta(); if (this.sm) this.sm.needsUpdate = this.sp!.needsUpdate = true; this.seen = true; nave(this.root.visible && this.rig.visible && this.light.intensity > 0 ? this.root.position : null, this.nozzle(-1, NA), this.nozzle(1, NB), this.plume.luz * 0.9, this.uCol.value); }
+  sync() { INV.copy(this.root.matrixWorld).invert(); this.parts.forEach((o, i) => { this.pp[i]!.copy(this.pm[i]!); this.pm[i]!.multiplyMatrices(INV, o.matrixWorld); if (!this.seen) this.pp[i]!.copy(this.pm[i]!); this.pm[i]!.toArray(this.sm!.array, i * 16); this.pp[i]!.toArray(this.sp!.array, i * 16); }); this.apunta(); if (this.sm) this.sm.needsUpdate = this.sp!.needsUpdate = true; this.seen = true; this.extra?.sync(); this.trofeo.sync(); nave(this.root.visible && this.rig.visible && this.light.intensity > 0 ? this.root.position : null, this.nozzle(-1, NA), this.nozzle(1, NB), this.plume.luz * 0.9, this.uCol.value); }
   /** Lo que se mueve con la carrera: planchas de las alas, iris de las toberas, cañones; y lo que se le pega al casco: polvo, luz de la pista y daño. */
   private fr = 0; private golpe = 0; private roto = 0; private sucio = 0.3; private iris = 0; private reloj = 0; private can = [0, 1].map(() => ({ x: 0, v: 0, f: 0 })); private gunN = -1; private fogon = [false, false];
   private trabaja(st: State, k: number, pu: number, look: WorldLook) {
-    const { clamp: C, lerp } = THREE.MathUtils, P = this.plume, u = this.casco, frena = P.frena, t = (this.reloj += k); this.fr = damp(this.fr, frena ? 1 : 0, frena ? 15 : 6, k); this.golpe *= Math.exp(-3.4 * k); this.roto = damp(this.roto, 3 - C(st.shield, 0, 3), 5, k);
+    const { clamp: C, lerp } = THREE.MathUtils, P = this.plume, u = this.casco, frena = P.frena, t = (this.reloj += k); this.fr = damp(this.fr, frena ? 1 : 0, frena ? 15 : 6, k); this.golpe *= Math.exp(-3.4 * k); this.roto = damp(this.roto, 3 - C(st.shield, 0, 100) * 0.03, 5, k); this.placas.update(st, k, this.root);
     // frenos y alerones: se abren todos al frenar y al aterrizar; al girar, solo los del ala de dentro
     for (const a of this.piezas.aletas) {
       const i = Math.round(a.fuera * 7), suelta = a.lado < 0 ? (i === 1 || i === 2) && this.roto > 0.5 : i === 5 && this.roto > 1.5; let to = this.fr * (0.98 - a.fuera * 0.12) + this.golpe * (0.95 - a.fuera * 0.3) + C((pu * a.lado) / 270, 0, 1) * (0.2 + 0.34 * a.fuera) + (st.mode === 1 ? 0.07 + C(-st.vy * 0.011, 0, 0.26) : 0) + (Math.random() - 0.5) * 0.0008 * st.v;
@@ -103,7 +107,7 @@ export class ShipView {
     this.iris = damp(this.iris, 0.008 - 0.036 * P.carga + 0.074 * P.turbo + 0.03 * this.fr, 9, k);
     this.can.forEach((c, i) => { c.v += (-1500 * c.x - 46 * c.v) * k; c.x = C(c.x + c.v * k, -0.02, 0.15); c.f *= Math.exp(-26 * k); const o = this.piezas.canones[i]; if (o) o.position.z = c.x; });
     this.sucio = C(this.sucio + (st.v / 60) * 0.011 * k - this.uSoak.value * 0.3 * k, 0, 0.9);
-    u.fuego.value.set(P.carga, P.turbo, P.pop[0], P.pop[1]); u.vida.value.set(this.iris, this.fr, this.roto, this.sucio); u.tiro.value.set(this.can[0]!.f, this.can[1]!.f, 0, 0); const sol = look.sunI > 4 ? 1 : 0.5, cerca = st.mode === 1 ? 0.4 : 1, S = SUELOS[st.surf]; u.rebote.value.set(look.deckTint).multiplyScalar(1.1 * sol); HOT.set(look.line); u.rebote.value.lerp(HOT, 0.25).multiplyScalar(cerca); if (S && st.mode === 0) { HOT.setRGB(S[0], S[1], S[2]); u.rebote.value.add(HOT); } u.polvo.value.set(look.fogSun).lerp(HOT.setRGB(0.36, 0.3, 0.24), 0.55).multiplyScalar(lerp(0.75, 1, sol));
+    u.fuego.value.set(P.carga, P.turbo, P.pop[0], P.pop[1]); u.vida.value.set(this.iris, this.fr, this.roto, this.sucio); u.tiro.value.set(this.can[0]!.f, this.can[1]!.f, 0, 0); const sol = look.sunI > 4 ? 1 : 0.5, cerca = st.mode === 1 ? 0.4 : 1, S = SUELOS[st.surf === 'freno' && look.arq === 'presa' ? 'escarcha' : st.surf]; u.rebote.value.set(look.deckTint).multiplyScalar(1.1 * sol); HOT.set(look.line); u.rebote.value.lerp(HOT, 0.25).multiplyScalar(cerca); if (S && st.mode === 0) { HOT.setRGB(S[0], S[1], S[2]); u.rebote.value.add(HOT); } u.polvo.value.set(look.fogSun).lerp(HOT.setRGB(0.36, 0.3, 0.24), 0.55).multiplyScalar(lerp(0.75, 1, sol));
   }
   /** Punto del casco por donde sale el humo o saltan chispas. */
   herida(i: number, out = new THREE.Vector3()) { const h = HERIDAS[i]!; return this.rig.localToWorld(out.set(h[0], h[1] + 0.06, h[2])); }
@@ -127,7 +131,7 @@ export class ShipView {
     // las toberas empujan hacia donde se gira y soplan hacia abajo al saltar
     { const ty = spr(this.ty, THREE.MathUtils.clamp(st.vx * 0.011 + pu * 0.0011, -0.3, 0.3), 16, 0.5), tx = spr(this.tx, st.mode === 1 ? THREE.MathUtils.clamp(st.vy * 0.014, -0.14, 0.26) : THREE.MathUtils.clamp(-az * 0.0012, -0.05, 0.05), 14, 0.5), d = THREE.MathUtils.clamp(pu * 0.0005, -0.12, 0.12); set('nozzleL', tx + d, ty, 0); set('nozzleR', tx - d, ty, 0); }
     this.crew(st, k, by);
-    const P = this.plume; P.color.copy(this.uCol.value); P.cola.copy(this.trail.col.value); P.mal[0] = this.roto > 1.2 ? 1 : 0; P.update(k, st, az, pu, !dead); this.trabaja(st, k, pu, look);
+    const P = this.plume; P.color.copy(this.uCol.value); P.cola.copy(this.trail.col.value); P.mal[0] = this.roto > 1.2 ? 1 : 0; P.update(k, st, az, pu, !dead); this.trabaja(st, k, pu, look); this.extra?.mueve(st, k); this.trofeo.mueve(st, k);
     this.light.color.copy(P.color).lerp(P.cola, P.turbo * 0.4); this.light.intensity = P.luz * 20 * (look.sunI > 4 ? 0.7 : 1); this.under.color.set(look.accent); this.uEdge.value.set(look.accent).lerp(WHITE, 0.6).multiplyScalar(look.sunI > 4 ? 0.3 : 0.55); this.uFill.value.set(look.accent).lerp(WHITE, 0.88).multiplyScalar(dead ? 0 : look.sunI > 4 ? 0.42 : 0.8); this.under.intensity = dead ? 0 : 3.2;
   }
   /** Miedo de 0 a 1 (la fauce encima) y segundos de puño en alto. */
@@ -149,6 +153,7 @@ export class ShipView {
       if (!e.estalla[d]) continue; e.estalla[d] = false; P.emit({ p: VB.copy(at).addScaledVector(b, 0.45), n: 46, v: al(0.8), vel: 7, spread: 0.1, color: tono(9, 3.6, 0.8), size: 0.032, life: 0.42, grav: 16, drag: 0.8, stretch: 0.028 }); P.emit({ p: VB.copy(at).addScaledVector(b, 0.7), n: 16, v: al(0.86, 1.2), vel: 1.5, spread: 0.16, color: tono(0.035, 0.032, 0.03), alpha: 0.34, size: 0.4, life: 0.55, drag: 1.2 });
       P.emit({ p: this.rig.localToWorld(VB.set(d ? 0.5 : -0.5, 0.73, 1.97)), n: 22, v: al(0.93, 2.4), vel: 1.6, spread: 0.05, color: tono(7, 2.4, 0.45), size: 0.13, life: 0.13, drag: 1 }); }
     for (const d of [0, 1]) if (this.fogon[d]) { this.fogon[d] = false; P.emit({ p: this.gun(d ? 1 : -1, VB).addScaledVector(b, -0.1), n: 14, v: al(1).addScaledVector(b, -9), vel: 2.5, spread: 0.05, color: tono(2.6, 9.5, 15), size: 0.18, life: 0.07, drag: 1, stretch: 0.012 }); }
+    this.placas.chispas(P, dt, run, U);
     // averías: chispazos de los cables sueltos
     if (this.roto > 0.5 && Math.random() < dt * (this.roto > 1.5 ? 9 : 3.5)) { const i = this.roto > 1.5 ? Math.floor(Math.random() * 3) : 0; P.emit({ p: this.herida(i, VB), n: 34, v: al(0.9, 3), vel: 6.5, spread: 0.06, color: i === 1 ? tono(9, 4.4, 1.2) : tono(3.4, 5.6, 10), size: 0.026, life: 0.38, grav: 17, drag: 0.6, stretch: 0.03 }); }
   }
@@ -166,11 +171,12 @@ export class Trail {
   update(l: THREE.Vector3, r: THREE.Vector3, up: THREE.Vector3, cam: THREE.Vector3) { const T = [l, r], d = new THREE.Vector3(), w = new THREE.Vector3(); for (let s = 0; s < 2; s++) { const p = this.pts[s]; if (!p.length || p[0].distanceToSquared(T[s]) > 0.25) { p.unshift(T[s].clone()); if (p.length > this.n) p.pop(); } else p[0].copy(T[s]); for (let i = 0; i < this.n; i++) { const a = p[Math.min(i, p.length - 1)], b = p[Math.min(i + 1, p.length - 1)]; d.subVectors(b, a); w.subVectors(cam, a).cross(d).normalize().multiplyScalar(0.035 + 0.12 * (i / this.n)); if (!Number.isFinite(w.x)) w.copy(Z); const o = (s * this.n + i) * 6; this.pos[o] = a.x - w.x; this.pos[o + 1] = a.y - w.y; this.pos[o + 2] = a.z - w.z; this.pos[o + 3] = a.x + w.x; this.pos[o + 4] = a.y + w.y; this.pos[o + 5] = a.z + w.z; } } void up; this.mesh.geometry.attributes.position.needsUpdate = true; }
 }
 
+/** Color del fantasma: el tuyo o, en un reto, el del rival. */ export const uFantasma = shared(new THREE.Color(0x9fd8ff));
 /** Tu mejor vuelta: una copia translúcida de la nave que solo dibuja su contorno. */
-export function ghostShip(model: THREE.Object3D, col: number): THREE.Mesh {
+export function ghostShip(model: THREE.Object3D): THREE.Mesh {
   model.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(model.matrixWorld).invert(), pos: number[] = [], nor: number[] = [], v = new THREE.Vector3(), N = new THREE.Matrix3(), M = new THREE.Matrix4();
   model.traverse((o: any) => { if (!o.isMesh) return; M.multiplyMatrices(inv, o.matrixWorld); N.getNormalMatrix(M); const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry, P = g.attributes.position, Q = g.attributes.normal; for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(M); pos.push(v.x, v.y, v.z); v.fromBufferAttribute(Q, i).applyMatrix3(N).normalize(); nor.push(v.x, v.y, v.z); } });
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-  const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }); const f = (TSL as any).normalView.z.abs().oneMinus(); m.colorNode = (TSL as any).color(col).mul(f.pow(2).mul(1.6).add(0.05)); m.fog = false;
+  const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }); const f = (TSL as any).normalView.z.abs().oneMinus(); m.colorNode = uFantasma.mul(f.pow(2).mul(1.6).add(0.05)); m.fog = false;
   const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.visible = false; return o;
 }

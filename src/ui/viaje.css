@@ -1,0 +1,108 @@
+/* Elegir nivel: el mundo en grande, sus tres fichas de chapa y la ruta de lado a lado. El velo solo protege el rótulo: el mundo de fondo tiene que lucir. */
+.ec-layer.levels { background: linear-gradient(90deg, rgb(6 19 26 / .8), rgb(6 19 26 / .42) 38%, transparent 66%); transition: background-color 240ms; }
+.ec-layer.levels .ec-screen { display: flex; flex-direction: column; overflow: hidden; padding: 2.2em 4.4em 0; }
+.ec-layer.levels .ec-head { flex: none; gap: .1em 1.4em; } .ec-layer.levels .ec-head h1 { font-size: 1.9em; }
+.ec-layer.levels .ec-back { width: auto; } .ec-layer.levels .ec-head .total { position: relative; isolation: isolate; padding: 0 1.4em 0 1.6em; margin-right: -.8em; color: var(--bone); } .ec-layer.levels .total::before { content: ""; position: absolute; inset: -.1em 0; z-index: -1; transform: skewX(-7deg); background: rgb(6 19 26 / .78); }
+.ec .ec-layer.levels .hu-banda { top: 5.6em; padding-top: 2.4em; }
+
+/* la estampa de un mundo: cuatro tonos del color de su señal. Cerrado, el mismo dibujo a contraluz */
+.est { display: block; width: 100%; height: 100%; background: linear-gradient(color-mix(in srgb, var(--c) 26%, #0a1c25), color-mix(in srgb, var(--c) 62%, #0a1c25)); }
+.est .a { fill: color-mix(in srgb, var(--c) 42%, #112233); } .est .b { fill: #07151c; } .est .c { fill: var(--c); } .est .l { fill: color-mix(in srgb, var(--c) 25%, #fffaf0); } .est .e { fill: #58b4f2; } .est .f { fill: #d8f2c4; }
+.est .t { fill: none; stroke: color-mix(in srgb, var(--c) 30%, #fff); stroke-width: 1.3; stroke-dasharray: 3 2; } .est .t.g { stroke-width: 2.4; stroke-dasharray: none; }
+.cerrado .est { background: linear-gradient(#0a1920 10%, color-mix(in srgb, var(--c) 48%, #0a1920)); }
+.cerrado .est .a { fill: color-mix(in srgb, var(--c) 20%, #0a1920); } .cerrado .est :is(.b, .c, .f) { fill: #040d12; } .cerrado .est :is(.l, .e) { fill: color-mix(in srgb, var(--c) 34%, #0a1920); } .cerrado .est .t { stroke: color-mix(in srgb, var(--c) 45%, #0a1920); }
+
+/* rótulo: la estampa en grande, con el número troquelado en una placa del color del mundo */
+.v-mundo { --c: var(--sig); margin-top: auto; display: flex; align-items: stretch; gap: 2.4em; padding-left: 1.1em; flex: none; }
+.v-mundo .num { position: relative; flex: none; width: 17.6em; height: 11em; isolation: isolate; color: var(--ink); }
+.v-mundo .num i { position: absolute; inset: 0; transform: skewX(-7deg); overflow: hidden; border: 2px solid var(--sig); background: var(--ink); } .v-mundo .num .est { transform: skewX(7deg) scale(1.14); }
+.v-mundo .num b { position: absolute; left: -.16em; bottom: -.12em; min-width: 1.25em; text-align: center; isolation: isolate; font: 700 4.6em/1.05 var(--cond); font-stretch: 75%; letter-spacing: -.03em; padding: 0 .16em; }
+.v-mundo .num b::before { content: ""; position: absolute; inset: 0; z-index: -1; transform: skewX(-7deg); background: var(--sig); }
+.v-mundo.cerrado .num i { border-color: color-mix(in srgb, var(--sig) 55%, #0a1920); }
+.v-mundo .rot p .ec-lock { width: 1.15em; height: 1.15em; margin-right: .5em; vertical-align: -.16em; } .v-mundo.cerrado h2 { color: color-mix(in srgb, var(--sig) 45%, var(--bone)); }
+.v-pasa span small { font-size: 1em; opacity: .6; } .v-pasa em { font-style: normal; margin-left: .9em; padding: .02em .6em; background: var(--sig); color: var(--ink); text-shadow: none; }
+.v-mundo .rot { display: flex; flex-direction: column; justify-content: center; gap: .35em; text-shadow: 0 0 .7em rgb(6 19 26 / .9), 0 1px 2px #06131a; }
+.ec .v-mundo h2 { font-size: 4.7em; font-weight: 700; line-height: .95; color: var(--sig); white-space: nowrap; }
+.v-mundo p { text-shadow: 0 0 .25em #06131a, 0 0 .5em #06131a, 0 1px 2px #06131a; font-size: 1.3em; line-height: 1.35; max-width: 32em; }
+.v-pasa { display: flex; align-items: center; gap: .8em; font: 600 1.15em var(--cond); letter-spacing: .06em; }
+.v-pasa button:hover kbd { background: var(--bone); color: var(--ink); } .v-pasa button:disabled { opacity: .25; cursor: default; } .v-pasa kbd { background: rgb(6 19 26 / .8); }
+
+/* fichas */
+.v-fichas { flex: none; display: flex; gap: 1.1em; width: 100%; max-width: 104em; height: 15.4em; margin: 1.7em 0 1.5em; padding: 0 1em; }
+.ec .v-fichas .ec-lv { position: relative; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; isolation: isolate; align-self: flex-end; height: 13.4em; transition: flex-grow var(--fast) ease-out, height var(--fast) ease-out; }
+.ec .v-fichas .ec-lv.sel { flex-grow: 1.95; height: 15.4em; }
+.ec-lv::before, .ec-lv .cab::before { content: ""; position: absolute; inset: 0; z-index: -1; }
+.ec-lv::before { transform: skewX(-7deg); background: linear-gradient(rgb(236 230 216 / .16), rgb(236 230 216 / .16)) 0 0 / 100% 1px no-repeat, rgb(9 25 33 / .9); border-left: 3px solid rgb(236 230 216 / .3); }
+.ec-lv.sel::before { border-left-color: var(--sig); background-color: rgb(9 25 33 / .96); }
+.ec-lv.on::before { box-shadow: 0 0 0 2px var(--bone); border-left-color: var(--bone); }
+.ec-lv .cab { position: relative; flex: none; display: flex; align-items: center; gap: .7em; height: 3em; padding: 0 1.1em 0 2.1em; isolation: isolate; }
+.ec-lv .cab::before { transform: skewX(-7deg); left: .85em; right: -.72em; background: rgb(236 230 216 / .1); }
+.ec-lv.sel .cab { color: var(--ink); } .ec-lv.sel .cab::before { background: var(--sig); }
+.ec-lv.sel.locked .cab::before { background: var(--dim); }
+.ec-lv .cab i { font-style: normal; font-size: 1.1em; opacity: .7; } .ec-lv .n { flex: 1; min-width: 0; font-size: 1.6em; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ec-lv .cab .ec-medal { width: 2em; height: 2em; flex: none; } .ec-lv .cab .ec-lock { width: 1.4em; height: 1.4em; flex: none; }
+.ec-lv .cue { flex: 1; min-height: 0; display: flex; gap: 1.8em; padding: .7em 1.4em .6em 1.6em; overflow: hidden; }
+.ec-lv .yo { flex: 1 0 auto; display: flex; flex-direction: column; } .ec-lv.sel .yo { flex: 0 0 15.5em; }
+.ec-lv .yo small { font-size: 1em; color: var(--dim); line-height: 1.2; } .ec-lv .t { font-size: 3.2em; font-weight: 600; line-height: 1.05; }
+.ec-lv.sel .t { font-size: 4em; }
+.ec-lv .f, .ec-lv .a { display: flex; align-items: center; gap: .45em; font-size: 1.1em; line-height: 1.45; white-space: nowrap; color: var(--dim); } .ec-lv .f { margin-top: auto; min-height: 1.45em; }
+.ec-lv .f b, .ec-lv .a b { margin-left: auto; font-weight: 600; color: var(--bone); } .ec-lv .a.si, .ec-lv .a.si b { color: #a6ff5c; }
+.ec-lv .ec-medal.mini { position: static; width: .95em; height: .95em; flex: none; }
+.ec-lv .mas { display: none; } .ec-lv.sel .mas { flex: none; width: 18.4em; /* fija: si no, el texto se recoloca mientras la ficha crece */ display: flex; flex-direction: column; justify-content: space-between; border-left: 1px solid var(--line); padding-left: 1.6em; }
+.ec-lv .con { font: 400 1.05em/1.4 var(--text); }
+.ec-lv dl { display: flex; gap: 1.7em; white-space: nowrap; } .ec-lv dd { font-size: 1.6em; font-weight: 600; }
+.ec-lv .cierre { font: 400 1.1em/1.4 var(--text); max-width: 25em; color: var(--bone); } .ec-lv.locked:not(.sel) { color: var(--dim); } .ec-lv.locked:not(.sel) .cierre { color: var(--dim); }
+.ec-lv.locked .cierre { align-self: center; } .ec-lv.sel.locked .cierre { flex: 0 0 14em; }
+/* mapa en obras: cinta de balizar cruzada en el borde de abajo */
+.ec-lv .cinta { position: absolute; left: .4em; right: .1em; bottom: -.8em; height: 1.7em; display: grid; place-items: center; transform: skewX(-7deg) rotate(-.6deg); background: repeating-linear-gradient(-52deg, #ffc91f 0 1em, #15130d 1em 2em); box-shadow: 0 .2em .7em rgb(0 0 0 / .55); }
+.ec-lv .cinta b { padding: 0 1em; font: 700 1.15em/1.48 var(--cond); font-stretch: 75%; letter-spacing: .05em; white-space: nowrap; background: #ffc91f; color: #15130d; }
+.ec-lv.obras .cue { padding-bottom: 1.5em; } .ec-lv.obras.locked .cinta { filter: saturate(.55) brightness(.75); }
+
+/* la ruta: catorce estampas colgando de la vía. Cada parada lleva su trozo de vía y, si le toca, la máquina o la nave: así puede partirse en dos filas */
+.v-ruta { position: relative; flex: none; margin: 0 -4.4em; padding: .1em 4.4em 3.1em; isolation: isolate; }
+.v-ruta::before { content: ""; position: absolute; inset: 1.9em 0 0; z-index: -2; background: rgb(6 19 26 / .95); border-top: 1px solid rgb(236 230 216 / .28); }
+.v-ruta .paradas { display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); }
+.ec .v-par { position: relative; display: flex; flex-direction: column; align-items: center; padding: 4.35em .3em .1em; font-family: var(--cond); font-stretch: 75%; color: var(--c); min-width: 0; }
+.v-par .riel { position: absolute; top: 3.5em; left: 0; right: 0; height: .5em; background: repeating-linear-gradient(90deg, rgb(236 230 216 / .34) 0 .9em, transparent .9em 1.35em) 0 0 / 100% 2px no-repeat, repeating-linear-gradient(90deg, rgb(236 230 216 / .22) 0 1px, transparent 1px .68em); }
+.v-par:first-child .riel { left: -4.4em; } .v-par:last-child .riel { right: -4.4em; }
+.v-par.hecho .riel { background: linear-gradient(#9ff2ff, #9ff2ff) 0 0 / 100% 3px no-repeat, repeating-linear-gradient(90deg, rgb(159 242 255 / .6) 0 1px, transparent 1px .68em); } .v-par.nave .riel::after { content: ""; position: absolute; left: 50%; right: 0; top: 0; height: 3px; background: #0a171e; } .v-par.nave:last-child .riel::after { display: none; }
+.v-maq, .v-nave { position: absolute; bottom: calc(100% - 3.5em); overflow: visible; pointer-events: none; }
+.v-maq { width: 5.6em; left: calc(50% - 4em); } .v-maq.sale { left: -5em; } .v-maq * { fill: #150a08; stroke: #ff5a2a; stroke-width: 2.4; } .v-maq .r, .v-maq .o, .v-maq .f { fill: #ff5a2a; } .v-maq .t { fill: #ffe2cc; stroke: none; } .v-maq .s { fill: none; opacity: .5; }
+.v-nave { width: 3.9em; left: calc(50% - 2em); bottom: calc(100% - 3.1em); } .v-nave * { fill: var(--bone); stroke: none; } .v-nave .f { fill: #7ff0ff; } .v-nave .k { fill: #17313c; }
+.v-par .foto { position: relative; display: block; width: 100%; aspect-ratio: 8 / 5; overflow: hidden; border: 2px solid color-mix(in srgb, var(--c) 55%, #0d222c); transition: transform var(--fast) ease-out; }
+.v-par .foto b { position: absolute; left: 0; top: 0; min-width: 1.5em; padding: 0 .3em; text-align: center; font-weight: 700; font-size: 1.05em; line-height: 1.3; background: rgb(6 19 26 / .86); color: var(--c); }
+.v-par .foto .ec-lock { position: absolute; right: .2em; top: .2em; width: 1.2em; height: 1.2em; color: var(--bone); }
+.v-par .foto .ob { position: absolute; left: 0; right: 0; bottom: 0; height: .5em; background: repeating-linear-gradient(-52deg, #ffc91f 0 .5em, #15130d .5em 1em); }
+.v-par.cerrado .foto { border-color: color-mix(in srgb, var(--c) 28%, #0d222c); } .v-par.cerrado .ob { filter: brightness(.6); }
+.v-par em { font-style: normal; font-weight: 600; font-size: 1.05em; line-height: 1.35; margin-top: .2em; white-space: nowrap; color: var(--bone); } .v-par.cerrado em { color: rgb(236 230 216 / .62); }
+.v-par:hover .foto { border-color: var(--c); } .v-par.aqui .foto { border-color: var(--c); box-shadow: 0 0 0 2px var(--c); } .v-par.aqui .foto b { background: var(--c); color: var(--ink); } .v-par.aqui em { color: var(--c); }
+.v-par.on .foto { box-shadow: 0 0 0 2px var(--ink), 0 0 0 4px var(--bone); transform: scale(1.06); z-index: 1; }
+.v-par .mar { display: flex; gap: .36em; height: .9em; align-items: center; font-size: .95em; } .v-par .mar span { display: flex; gap: .1em; }
+.v-par u { width: .36em; height: .6em; transform: skewX(-7deg); background: rgb(236 230 216 / .22); } .v-par u.si { background: var(--c); } .v-par .pla u { background: #e6fbff; box-shadow: 0 0 .4em rgb(140 230 255 / .9); } .v-par .ob u { height: .2em; background: rgb(255 201 31 / .55); }
+.v-ruta .ec-legend { position: absolute; right: 4.4em; bottom: .8em; padding: 0; background: none; }
+
+@media (max-width: 1100px) { .ec .v-mundo h2 { font-size: 3.4em; } .ec-lv.sel .mas { display: none; } .ec-lv.sel .yo { flex: 1; } .ec-lv .n { font-size: 1.25em; } .ec-lv .cab { gap: .5em; padding-left: 1.7em; padding-right: .7em; } .v-par em { font-size: .92em; } .v-par .mar { font-size: .8em; } }
+@media (max-width: 960px) { .ec-layer.levels .ec-screen { padding: 1.6em 2em 0; } .v-ruta { margin: 0 -2em; padding: .1em 1em 3.1em; } .v-ruta .paradas { grid-template-columns: repeat(7, minmax(0, 1fr)); } .v-par:first-child .riel { left: -2em; } .v-par:last-child .riel { right: -2em; } .v-mundo .num { width: 12.8em; height: 8em; } .v-mundo { gap: 1.8em; padding-right: 7em; } .ec-lv:not(.sel) .cab i { display: none; } .ec-lv:not(.sel) .n { font-size: 1.12em; } .ec-lv:not(.sel) .cue { padding: .7em 1em .6em 1.3em; } .ec-lv:not(.sel) :is(.f, .a) { font-size: .95em; } .ec-lv:not(.sel).obras .cue { padding-bottom: 1.5em; }
+  .v-ruta .paradas:not(:has(.v-par:nth-child(n+8) > svg)) .v-par:nth-child(n+8) { padding-top: 1.9em; } .v-ruta .paradas:not(:has(.v-par:nth-child(n+8) > svg)) .v-par:nth-child(n+8) .riel { top: 1.05em; } }
+@media (max-width: 700px) { .ec .ec-layer.levels .hu-banda { position: relative; right: auto; top: auto; width: calc(100% - 1.6em); max-width: none; flex: none; margin: 1.2em .8em 0; padding-top: 2.1em; } .v-mundo { gap: 1.4em; padding-right: 5.6em; } .v-mundo .num { width: 8.8em; height: 5.5em; align-self: center; } .v-mundo .num b { font-size: 2.8em; } .ec .v-mundo h2 { font-size: 2.2em; } .v-mundo p { font-size: 1.05em; }
+  .v-fichas { flex-direction: column; height: auto; gap: .8em; } .ec .v-fichas .ec-lv, .ec .v-fichas .ec-lv.sel { flex: none; align-self: stretch; height: 3em; } .ec .v-fichas .ec-lv.sel { height: 13.4em; } .ec-lv:not(.sel) .cue { display: none; } .ec-lv:not(.sel) .cinta { left: auto; right: 4em; bottom: -.5em; height: 1.35em; padding: 0 1.2em; font-size: .85em; } .v-ruta .ec-legend { display: none; } .v-ruta { padding-bottom: 1.2em; } .ec-layer.levels .total .pla, .ec-layer.levels .total .ata { display: none; } .ec-lv:not(.sel) .cab i { display: inline; } .ec-lv:not(.sel) .n { font-size: 1.25em; } }
+@media (max-height: 640px) { .v-mundo p { display: none; } .v-mundo .num { width: 11.2em; height: 7em; } .v-mundo .num b { font-size: 3.4em; } }
+
+/* el arma del caudillo, de pie sobre la tercera ficha */
+.v-fichas { position: relative; }
+.ec .v-tro { position: absolute; right: 1em; bottom: calc(100% + .5em); display: flex; align-items: center; gap: .7em; height: 5em; padding: 0 1.2em 0 .7em; text-align: left; isolation: isolate; color: var(--dim); }
+.v-tro[hidden] { display: none; } .v-tro::before { content: ""; position: absolute; inset: 0; z-index: -1; transform: skewX(-7deg); background: rgb(9 25 33 / .82); border-left: 3px solid rgb(236 230 216 / .3); }
+.v-tro.mia { cursor: pointer; color: var(--bone); } .v-tro.puesta::before { border-left-color: var(--sig); background: rgb(9 25 33 / .96); } .v-tro.mia:hover::before { background: rgb(18 44 56 / .96); }
+.ec .v-tro.on::before { box-shadow: 0 0 0 2px var(--bone); border-left-color: var(--bone); }
+.v-tro .dib { position: relative; display: block; width: 4.2em; height: 4.2em; flex: none; } .v-tro .dib i { position: absolute; inset: 0; display: grid; place-items: center; padding-top: .3em; font: 700 2em var(--cond); font-style: normal; color: var(--bone); }
+.tro-dib { width: 100%; height: 100%; display: block; } .tro-dib .a { fill: #cfc8ba; } .tro-dib .b { fill: var(--sig); } .tro-dib .c { fill: #1b2a31; } .tro-dib .r { stroke: #cfc8ba; }
+.tro-dib.sil .a, .tro-dib.sil .b, .tro-dib.sil .c { fill: #34474f; } .tro-dib.sil .r { stroke: #34474f; }
+.v-tro .rotu { display: flex; flex-direction: column; max-width: 15em; } .v-tro .rotu b { font-size: 1.25em; font-weight: 600; line-height: 1.15; } .v-tro:not(.mia) .rotu b { font-size: 1.05em; font-weight: 400; } .v-tro small { font-size: 1.05em; color: var(--dim); } .v-tro.puesta small { color: var(--sig); }
+@media (max-width: 960px) { .v-tro .rotu { display: none; } .ec .v-tro { padding: 0 .8em; } .v-maq { zoom: .8; } }
+@media (max-width: 700px) { .ec .v-tro { height: 4em; padding: 0 .5em; } .v-tro .dib { width: 3.2em; height: 3.2em; } .v-mundo { padding-right: 6.4em; } .v-mundo p { max-width: calc(100vw - 20.5em); } .v-pasa { gap: .6em; } .v-pasa span { white-space: nowrap; } .v-pasa span small:has(+ em) { display: none; } }
+/* Móvil en vertical: lo que sobra de alto se quita de los textos, nunca de los mundos */
+@media (max-width: 700px) and (max-height: 930px) { .ec .hu-banda .l { display: none; } .ec .ec-layer.levels .hu-banda { padding-top: 1.7em; margin-top: .6em; } .v-mundo p { display: none; } .ec .v-fichas .ec-lv.sel { height: 12em; } .v-par .mar { display: none; } }
+@media (max-width: 700px) and (max-height: 760px) { .ec .ec-layer.levels .hu-banda { padding: .9em 1.6em .6em 2em; } .ec .hu-banda b { font-size: 2em; } .ec .v-fichas .ec-lv.sel { height: 10.6em; } .v-fichas { gap: .5em; } .v-par em { display: none; } }
+@media (max-width: 700px) and (max-height: 930px) { .ec .v-tro { top: auto; bottom: calc(100% + 7.7em); } }
+@media (max-width: 700px) and (max-height: 880px) { .ec .v-tro { display: none; } }
+@media (max-width: 700px) and (max-height: 700px) { .ec .hu-banda small { display: none; } .ec .v-fichas .ec-lv.sel { height: 11.6em; } .v-par .foto { aspect-ratio: 8 / 4; } .v-ruta { padding-bottom: .6em; } }

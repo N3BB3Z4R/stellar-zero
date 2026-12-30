@@ -10,7 +10,7 @@ const GROUPS: [string, string[]][] = [
   ['Lateral', ['latV', 'latAccel', 'commitTime', 'airCorrection', 'frostAccel', 'frostRelease']],
   ['Borde', ['shipHalf', 'supportHold', 'tiltTime']],
   ['Velocidad', ['vMin', 'vCruise', 'vMax', 'vBoost', 'thrustUp', 'thrustDown', 'follow', 'boostAccel', 'boostDecay', 'turboAccel']],
-  ['Combustible y escudo', ['tank', 'drain', 'drainFast', 'cellFuel', 'turboDrain', 'nearFuel', 'bigAir', 'bigLandFuel', 'emptyTime', 'shield', 'emberEvery', 'grazeCooldown']],
+  ['Combustible y escudo', ['tank', 'drain', 'drainFast', 'cellFuel', 'turboDrain', 'nearFuel', 'bigAir', 'bigLandFuel', 'emptyTime', 'shield', 'emberEvery', 'grazeCooldown', 'golpe', 'golpeGordo', 'placa', 'calma', 'placaCada', 'placaSube', 'solo', 'franja']],
   ['Choque', ['hitHalfW', 'hitHalfL', 'hitH', 'stepUp', 'crashV', 'cornerForgive']],
 ];
 const fmt = (v: number) => String(+v.toFixed(5));

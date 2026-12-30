@@ -8,7 +8,7 @@ export class Cuenta {
 }
 
 /** Medalla que vale un tiempo con los cortes de ahora (3 oro, 2 plata, 1 bronce), sin bajar nunca de la que ya se tiene. */
-export const merecida = (time: number, cortes: readonly [number, number, number], tiene: number): 0 | 1 | 2 | 3 => Math.max(tiene, time <= cortes[0] ? 3 : time <= cortes[1] ? 2 : time <= cortes[2] ? 1 : 0) as 0 | 1 | 2 | 3;
+export const merecida = (time: number, cortes: readonly [number, number, number], tiene: number): 0 | 1 | 2 | 3 | 4 => Math.max(tiene, time <= cortes[0] ? 3 : time <= cortes[1] ? 2 : time <= cortes[2] ? 1 : 0) as 0 | 1 | 2 | 3 | 4;
 
 /** Medalla siguiente a la que ya se tiene (1 bronce, 2 plata, 3 oro), su corte `c` y los segundos `d` que hay que quitarle al tiempo; nada si no queda ninguna por delante.
  *  Una marca de cuando los cortes eran otros puede bajar ya del de ahora sin tener la medalla: entonces `d` es 0 y basta una vuelta limpia por debajo de `c`. */

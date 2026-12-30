@@ -98,6 +98,12 @@ export function playEvent(ctx: BaseAudioContext, out: AudioNode, e: AudioEvent, 
       tone(ctx, out, t + 0.07, { f: 92, to: 44, glide: 0.3, gain: 0.22, attack: 0.06, decay: 0.32, pan: -side * 0.5 });
       break;
     }
+    case 'trozo': { // chatarra que llega: chapa pequeña y una nota que sube con la racha
+      const n = Math.min(14, Math.max(0, Math.floor(e.n))); tone(ctx, out, t, { f: note(n, 2), gain: 0.085, decay: 0.14, fm: 2, index: 0.6 }); modal(ctx, out, t, 1500 + n * 90, [1, 1.62, 2.7], 0.05, 0.07); break;
+    }
+    case 'suelda': // golpe de chapa, arco eléctrico y acorde de pieza puesta
+      play(ctx, out, t, b?.plate[2], { gain: 0.75, rate: 0.8, lp: 4200 }); modal(ctx, out, t, 420, [1, 1.51, 2.31, 3.4], 0.2, 0.5); for (let i = 0; i < 7; i++) noise(ctx, out, t + 0.05 + i * 0.055, { f: 2600 + 900 * ((i * 3) % 4), q: 5, gain: 0.22, decay: 0.03, pan: ((i % 3) - 1) * 0.3 });
+      for (const [i, k] of [0, 2, 4].entries()) tone(ctx, out, t + 0.12 + i * 0.05, { f: note(k, 2), gain: 0.13, decay: 0.5, fm: 3, index: 0.5 }); break;
     case 'cell':
       tone(ctx, out, t, { f: note(5, 2), gain: 0.16, decay: 0.2, fm: 3, index: 0.5 });
       tone(ctx, out, t + 0.07, { f: note(8, 2), gain: 0.16, decay: 0.45, fm: 3, index: 0.4 });
@@ -112,6 +118,15 @@ export function playEvent(ctx: BaseAudioContext, out: AudioNode, e: AudioEvent, 
     case 'fall':
       tone(ctx, out, t, { type: 'triangle', f: 880, to: 110, glide: 1.4, gain: 0.13, attack: 0.05, decay: 1.5 });
       noise(ctx, out, t, { f: 1800, to: 200, q: 1.5, gain: 0.18, attack: 0.4, decay: 1.1 });
+      break;
+    case 'cruza': // el aire se tensa mientras la nave sube hacia el centro del tubo: tres cuartos de segundo, lo que tarda
+      noise(ctx, out, t, { f: 340, to: 3800, q: 1.3, gain: 0.16, attack: 0.66, decay: 0.16, pan: -0.5, panTo: 0 });
+      tone(ctx, out, t, { f: note(0, 1), to: note(0, 2), glide: 0.74, gain: 0.1, attack: 0.5, decay: 0.3, lp: 1800 });
+      break;
+    case 'cruce': // arriba pasa a ser abajo: golpe hondo, quinta abierta y el aire que se vacía hacia el otro lado
+      tone(ctx, out, t, { f: 150, to: 38, glide: 0.2, gain: 0.5, attack: 0.003, decay: 0.55 });
+      noise(ctx, out, t, { f: 3600, to: 260, q: 1.1, gain: 0.2, attack: 0.01, decay: 0.6, pan: 0, panTo: 0.5 });
+      tone(ctx, out, t, { f: note(0, 2), gain: 0.11, decay: 0.7, pan: -0.35 }); tone(ctx, out, t + 0.03, { f: note(0, 2) * 1.5, gain: 0.09, decay: 0.8, pan: 0.35 });
       break;
     case 'boost':
       noise(ctx, out, t, { f: 250, to: 3800, q: 1.2, gain: 0.3, attack: 0.18, decay: 0.55 });
@@ -154,6 +169,24 @@ export function playEvent(ctx: BaseAudioContext, out: AudioNode, e: AudioEvent, 
       tone(ctx, out, t, { f: 120, to: 34, glide: 0.18, gain: 0.4, decay: 0.32, pan: e.pan });
       modal(ctx, out, t, 211, [1, 1.51, 2.27, 3.4], 0.13, 0.5, e.pan);
       break;
+    case 'ataque': {
+      const n = Math.floor(t * 11) % 3, l = e.pan; if (!b) break;
+      if (e.k === 'taladro') { play(ctx, out, t, b.crack[n], { gain: 0.6, rate: 0.6, pan: l }); play(ctx, out, t, b.rumble[0], { gain: 0.7, rate: 0.95, pan: l * 0.6 }); play(ctx, out, t + 0.05, b.debris[n], { gain: 0.6, rate: 0.85, pan: l }); tone(ctx, out, t, { f: 105, to: 33, glide: 0.3, gain: 0.5, attack: 0.002, decay: 0.7 }); }
+      else if (e.k === 'embestida') { play(ctx, out, t, b.whoosh[2], { gain: 0.85, rate: 1.15, pan: l, to: -l * 0.5, glide: 0.5 }); play(ctx, out, t + 0.1, b.plate[n], { gain: 0.6, rate: 0.7, pan: l * 0.7 }); play(ctx, out, t, b.motor.truck, { gain: 0.4, rate: 1.7, pan: l, to: -l * 0.3, glide: 0.6, dur: 0.45 }); tone(ctx, out, t, { f: 90, to: 40, glide: 0.4, gain: 0.42, attack: 0.02, decay: 0.6, pan: l * 0.4 }); }
+      else { const at = t + 0.27; noise(ctx, out, t, { f: 900, to: 240, q: 1.2, gain: 0.4, attack: 0.2, decay: 0.1, pan: l }); play(ctx, out, at, b.crack[n], { gain: 0.5, rate: 0.55, pan: l * 0.5 }); play(ctx, out, at, b.plate[n], { gain: 0.85, rate: 0.5, pan: l * 0.5 }); play(ctx, out, at + 0.01, b.plate[(n + 1) % 3], { gain: 0.45, rate: 0.82, pan: l * 0.3 }); tone(ctx, out, at, { f: 96, to: 31, glide: 0.2, gain: 0.55, attack: 0.002, decay: 0.55 }); }
+      break;
+    }
+    case 'escudo': {
+      const l = e.side * 0.75;
+      if (e.k === 'vuelve') { // la placa encaja y canta su número; con la cuarta, el acorde
+        play(ctx, out, t, b?.crack[1], { gain: 0.22, rate: 1.7 }); tone(ctx, out, t, { f: 150, to: 82, glide: 0.06, gain: 0.3, attack: 0.002, decay: 0.16 }); for (const k of e.n >= 4 ? [0, 1, 2, 3] : [e.n - 1]) tone(ctx, out, t + 0.05 + (e.n >= 4 ? k * 0.045 : 0), { f: note(Math.max(0, k) * 2, 2), gain: 0.2, decay: 0.4, fm: 2, index: 0.7 });
+        break;
+      }
+      // cristal y chapa que saltan por el lado del golpe
+      play(ctx, out, t, b?.crack[2], { gain: 0.6, rate: 1.15, pan: l }); play(ctx, out, t + 0.01, b?.plate[Math.floor(t * 11) % 3], { gain: 0.42, rate: 1.5, pan: l }); noise(ctx, out, t, { f: 3200, to: 1500, q: 2, gain: 0.55, attack: 0.002, decay: 0.2, pan: l }); tone(ctx, out, t, { type: 'triangle', f: 1240, to: 300, glide: 0.22, gain: 0.26, attack: 0.002, decay: 0.26, pan: l }); tone(ctx, out, t, { f: 130, to: 48, glide: 0.14, gain: 0.42, attack: 0.002, decay: 0.28, pan: l * 0.4 });
+      if (e.n <= 0) { for (let i = 0; i < 3; i++) for (const f of [466, 330]) tone(ctx, out, t + 0.24 + i * 0.3 + (f < 400 ? 0.13 : 0), { type: 'square', f, gain: 0.2, attack: 0.004, hold: 0.07, decay: 0.06, lp: 2200 }); tone(ctx, out, t + 0.05, { f: 220, to: 55, glide: 0.9, gain: 0.35, attack: 0.02, decay: 1.1 }); } // a cero: se va la corriente y salta la alarma
+      break;
+    }
     case 'boom': {
       const g = 1 / (1 + e.dist / 45);
       noise(ctx, out, t, { type: 'lowpass', f: 700 + 4200 * g, to: 60, q: 0.7, gain: 0.75 * g, attack: 0.003, decay: 1.2, pan: e.pan, rate: 0.7 });
@@ -161,10 +194,26 @@ export function playEvent(ctx: BaseAudioContext, out: AudioNode, e: AudioEvent, 
       for (let i = 0; i < 4; i++) noise(ctx, out, t + 0.12 + i * 0.09, { f: 900 + ((i * 977) % 2400), q: 6, gain: 0.16 * g, decay: 0.06, pan: clamp(e.pan + (i % 2 ? 0.3 : -0.3), -1, 1) });
       break;
     }
+    case 'arpon': // disparo nuestro: chasquido, cable que silba hacia arriba y golpe de retroceso
+      play(ctx, out, t, b?.crack[0], { gain: 0.8, rate: 0.8 }); tone(ctx, out, t, { f: 170, to: 34, glide: 0.18, gain: 0.7, attack: 0.002, decay: 0.45 }); tone(ctx, out, t, { type: 'sawtooth', f: 420, to: 2600, glide: 0.2, gain: 0.2, attack: 0.002, decay: 0.3, lp: 5200 }); noise(ctx, out, t, { f: 1400, to: 5200, q: 1.6, gain: 0.5, attack: 0.002, decay: 0.32 }); modal(ctx, out, t + 0.02, 392, [1, 1.5, 2, 3], 0.12, 0.7, 0);
+      break;
+    case 'mazazo': // el arpón llega: plancha que se parte
+      play(ctx, out, t, b?.plate[1], { gain: 0.95, rate: 0.5, pan: e.pan }); play(ctx, out, t, b?.crack[2], { gain: 0.8, rate: 0.6, pan: e.pan }); play(ctx, out, t + 0.06, b?.debris[1], { gain: 0.6, rate: 0.75, pan: e.pan }); tone(ctx, out, t, { f: 120, to: 30, glide: 0.25, gain: 0.7, attack: 0.002, decay: 0.7, pan: e.pan * 0.5 }); tone(ctx, out, t + 0.12, { type: 'sawtooth', f: 150, to: 82, glide: 0.5, gain: 0.26, attack: 0.05, hold: 0.15, decay: 0.45, lp: 700, pan: e.pan });
+      break;
+    case 'risa': // se va riéndose: seis golpes de garganta que bajan
+      for (let i = 0; i < 6; i++) { const a = t + 0.15 + i * 0.21, f = (i ? 104 : 92) * 0.955 ** i, g = 0.4 - i * 0.035; tone(ctx, out, a, { type: 'sawtooth', f: f * 1.22, to: f * 0.9, glide: 0.13, gain: g, attack: 0.012, hold: 0.04, decay: 0.1, lp: 900, pan: e.pan }); tone(ctx, out, a, { type: 'square', f: f * 0.61, to: f * 0.45, glide: 0.13, gain: g * 0.5, attack: 0.012, hold: 0.04, decay: 0.1, lp: 420, pan: e.pan }); noise(ctx, out, a - 0.03, { f: 700, to: 1100, q: 3, gain: g * 0.5, attack: 0.01, decay: 0.09, pan: e.pan }); }
+      break;
+    case 'muerte': // revienta: grito que cae, golpe hondo y lluvia de chapa
+      for (const [f, d] of [[196, 0], [131, 0.05], [98, 0.1]] as const) tone(ctx, out, t + d, { type: 'sawtooth', f: f * 1.5, to: f * 0.4, glide: 1.1, gain: 0.24, attack: 0.02, hold: 0.25, decay: 1, lp: 1300, pan: e.pan }); play(ctx, out, t, b?.rumble[0], { gain: 1, rate: 0.7 }); play(ctx, out, t, b?.crack[0], { gain: 0.9, rate: 0.45, pan: e.pan }); tone(ctx, out, t, { f: 84, to: 20, glide: 0.7, gain: 0.8, attack: 0.002, decay: 1.5 }); for (let i = 0; i < 5; i++) play(ctx, out, t + 0.35 + i * 0.19, b?.plate[i % 3], { gain: 0.4 - i * 0.05, rate: 0.75 + i * 0.13, pan: i % 2 ? 0.6 : -0.6 });
+      break;
     case 'bramido': { // garganta inmensa: tres voces que resbalan, con aliento
       const g = 1 / (1 + e.dist / 70);
       for (const [f, a, b, d] of [[46, 1.5, 0.8, 0], [69.5, 1.42, 0.86, 0.06], [139, 1.3, 0.7, 0.14]] as const) { tone(ctx, out, t + d, { type: 'sawtooth', f, to: f * a, glide: 0.9, gain: 0.2 * g, attack: 0.35, hold: 0.5, decay: 0.7, lp: 520, pan: e.pan }); tone(ctx, out, t + d + 1.2, { type: 'triangle', f: f * a, to: f * b, glide: 1.5, gain: 0.26 * g, attack: 0.25, hold: 0.5, decay: 1.4, lp: 640, pan: e.pan }); }
       noise(ctx, out, t, { type: 'bandpass', f: 240, to: 480, q: 1.4, gain: 0.3 * g, attack: 0.5, hold: 0.8, decay: 1.8, pan: e.pan, rate: 0.6 });
+      break;
+    }
+    case 'rama': { // una hoja que lanza; pisar la rama y soltarla, en medio.ts
+      tone(ctx, out, t, { f: 130, to: 420, glide: 0.22, gain: 0.45, attack: 0.004, decay: 0.3 }); noise(ctx, out, t, { type: 'bandpass', f: 900, to: 4200, q: 1, gain: 0.36, attack: 0.02, decay: 0.45 });
       break;
     }
     case 'crujido': { // acero o piedra que cede: chirrido grave que baja a saltos

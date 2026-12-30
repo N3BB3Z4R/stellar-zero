@@ -1,0 +1,6 @@
+// Mirar atrás en carrera: la misma partida del bot, con la cámara vuelta. Uso: node tools/shots/atras.ts <nivel> <s1,s2,…> [puerto] [desde] → out/r_<nivel>_<i>.jpg
+import { chromium } from 'playwright-core'; const [, , lv = '0', ss = '900', port = process.env.PUERTO ?? '5191', desde = ''] = process.argv, b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-unsafe-webgpu', '--ignore-gpu-blocklist', '--mute-audio'] }), p = await b.newPage({ viewport: { width: 1600, height: 900 } });
+await p.goto(`http://localhost:${port}/?q=2&nivel=${lv}&auto=${process.env.VEL ?? '80'}${desde ? '&desde=' + desde : ''}`); await p.waitForFunction(() => (window as any).__ready && (window as any).__ec?.mode === 'run', undefined, { timeout: 60000 });
+await p.evaluate(() => { const g = (window as any).__ec, r = g.pipe.render.bind(g.pipe); g.pipe.render = (dt: number) => { g.camera.rotateY(Math.PI); g.camera.rotateX(0.16); g.camera.updateMatrixWorld(true); r(dt); }; }); let i = 0;
+for (const s of ss.split(',').map(Number)) { const ok = await p.waitForFunction((q) => (window as any).__ec.st.s >= q, s, { polling: 'raf', timeout: 40000 }).then(() => true, () => false); console.log(lv, s, ok ? 'bien' : 'NO LLEGÓ'); await p.screenshot({ path: `tools/shots/out/r_${lv}_${i++}.jpg`, type: 'jpeg', quality: 88 }); if (!ok) break; }
+await b.close();

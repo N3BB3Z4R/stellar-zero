@@ -1,6 +1,7 @@
 // Cámaras de cine: la repetición que corre detrás del resultado y el modo foto.
 import * as THREE from 'three/webgpu';
 import type { State } from '../sim/types.ts';
+import { limpio } from '../run/vidas.ts';
 const clamp = THREE.MathUtils.clamp, v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), rr = (a: number, b: number) => a + Math.random() * (b - a);
 export interface Pose { p: THREE.Vector3; F: THREE.Vector3; R: THREE.Vector3; U: THREE.Vector3 }
 type Shot = 'borde' | 'morro' | 'giro' | 'dron' | 'ala' | 'cola' | 'piloto';
@@ -8,7 +9,7 @@ type Shot = 'borde' | 'morro' | 'giro' | 'dron' | 'ala' | 'cola' | 'piloto';
 /** Repite los mejores tramos de la carrera grabada (diez puntos por segundo) y va cortando entre planos. */
 export class Replay {
   private rec: number[]; private cuts: [number, number][]; private k = -1; private t = 0; shot: Shot = 'morro'; private left = 0; private side = 1; private hold = v3(); private a = 0; private n = 0; fade = 1; /** Verdadero el fotograma en que salta a otro tramo. */ jumped = false;
-  constructor(rec: number[], length: number, act: number) { this.rec = rec; const at = (s: number) => { let i = 0; while (i * 3 < rec.length - 6 && rec[i * 3]! < s) i++; return i / 10; }, end = rec.length / 3 / 10 - 0.25; this.cuts = ([[at(act - 420), at(act + 440)], [at(length - 900), end], [at(length * 0.1), at(length * 0.1 + 700)], [at(length * 0.7), at(length * 0.7 + 700)]] as [number, number][]).filter(([a, b]) => b - a > 2.5); }
+  constructor(rec: number[], length: number, act: number) { this.rec = rec; const at = (s: number) => { let i = 0; while (i * 3 < rec.length - 6 && rec[i * 3]! < s) i++; return i / 10; }, end = rec.length / 3 / 10 - 0.25; this.cuts = ([[at(act - 420), at(act + 440)], [at(length - 900), end], [at(length * 0.1), at(length * 0.1 + 700)], [at(length * 0.7), at(length * 0.7 + 700)]] as [number, number][]).map(([a, b]) => limpio(rec, a, b)) /* las caídas no salen */.filter(([a, b]) => b - a > 2.5); }
   get ok() { return this.cuts.length > 0; }
   /** Avanza y escribe la nave grabada en el estado. */
   step(st: State, dt: number) {
@@ -41,9 +42,16 @@ export class Photo {
     addEventListener('keydown', (e) => { if (e.code === 'Escape') { e.stopImmediatePropagation(); this.quit(); } else if (e.code === 'Enter' || e.code === 'Space') { if (!e.repeat) this.shoot = true; } this.keys.add(e.code); e.preventDefault(); }, { signal: this.stop.signal, capture: true }); addEventListener('keyup', (e) => this.keys.delete(e.code), o);
   }
   end() { this.stop.abort(); }
+  /** Con el mando: palancas para girar y mover, gatillos para acercar, A guarda y B sale. Lo que ya venía pulsado del menú no cuenta. */ private antes = 3;
+  private mando(dt: number): boolean {
+    let b = 0; this.pan = [0, 0]; for (const g of navigator.getGamepads?.() ?? []) { if (!g) continue; const eje = (n: number) => { const v = g.axes[n] ?? 0; return Math.abs(v) < 0.2 ? 0 : v; }, B = (n: number) => g.buttons[n]?.value ?? 0; if (B(0) > 0.5) b |= 1; if (B(1) > 0.5) b |= 2;
+      this.az += eje(0) * dt * 1.6; this.el = clamp(this.el - eje(1) * dt * 1.1, -0.5, 1.45); this.dist = clamp(this.dist * Math.exp((B(6) - B(7)) * dt * 1.4), 3.2, 90); this.pan[0]! += eje(2); this.pan[1]! -= eje(3); this.roll += (B(5) - B(4)) * dt * 0.7; }
+    const n = b & ~this.antes; this.antes = b; if (n & 1) this.shoot = true; if (n & 2) { this.quit(); return true; } return false;
+  }
+  private pan = [0, 0];
   camera(cam: THREE.PerspectiveCamera, q: Pose, dt: number) {
-    const k = (a: string, b: string) => +this.keys.has(b) - +this.keys.has(a), sp = this.dist * dt * 0.7; this.az += k('ArrowLeft', 'ArrowRight') * dt * 1.2; this.el = clamp(this.el + k('ArrowDown', 'ArrowUp') * dt * 0.9, -0.5, 1.45); this.roll += k('KeyQ', 'KeyE') * dt * 0.7; this.fov = clamp(this.fov + k('KeyZ', 'KeyX') * dt * 28, 14, 100);
-    const c = Math.cos(this.el), d = q.R.clone().multiplyScalar(Math.sin(this.az) * c).addScaledVector(q.F, -Math.cos(this.az) * c).addScaledVector(q.U, Math.sin(this.el)); const side = v3().crossVectors(d, q.U).normalize(); this.off.addScaledVector(side, -k('KeyA', 'KeyD') * sp).addScaledVector(q.U, k('KeyS', 'KeyW') * sp).clampLength(0, 26);
+    if (this.mando(dt)) return; const k = (a: string, b: string) => +this.keys.has(b) - +this.keys.has(a), sp = this.dist * dt * 0.7; this.az += k('ArrowLeft', 'ArrowRight') * dt * 1.2; this.el = clamp(this.el + k('ArrowDown', 'ArrowUp') * dt * 0.9, -0.5, 1.45); this.roll += k('KeyQ', 'KeyE') * dt * 0.7; this.fov = clamp(this.fov + k('KeyZ', 'KeyX') * dt * 28, 14, 100);
+    const c = Math.cos(this.el), d = q.R.clone().multiplyScalar(Math.sin(this.az) * c).addScaledVector(q.F, -Math.cos(this.az) * c).addScaledVector(q.U, Math.sin(this.el)); const side = v3().crossVectors(d, q.U).normalize(); this.off.addScaledVector(side, -(k('KeyA', 'KeyD') + this.pan[0]!) * sp).addScaledVector(q.U, (k('KeyS', 'KeyW') + this.pan[1]!) * sp).clampLength(0, 26);
     const t = q.p.clone().addScaledVector(q.U, 0.9).add(this.off); cam.position.copy(t).addScaledVector(d, this.dist); const low = q.p.dot(q.U) + 0.35, h = cam.position.dot(q.U); if (h < low && Math.abs(this.off.y) < 3) cam.position.addScaledVector(q.U, low - h); cam.up.copy(q.U); cam.lookAt(t); cam.rotateZ(this.roll); cam.fov = this.fov; cam.updateProjectionMatrix(); cam.updateMatrixWorld(true);
   }
   save(cv: HTMLCanvasElement, name: string) { this.shoot = false; cv.toBlob((b) => { if (!b) return; const a = document.createElement('a'), u = URL.createObjectURL(b); a.href = u; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 4000); }, 'image/png'); }

@@ -10,7 +10,8 @@ import { scorch } from '../render/materials.ts';
 import { BUCKET, blockOffset, topAt } from '../sim/sim.ts';
 import type { Level, State } from '../sim/types.ts';
 import type { Curve } from '../track/curve.ts';
-import { type Equipo, type ModId, cifra, nivel } from './mods.ts';
+import { ArmasFusion } from './armasFusion.ts';
+import { type Equipo, type ModId, cifra, efecto, nivel } from './mods.ts';
 import { type RGB, Trazos } from './trazos.ts';
 const { abs, attribute, atan, dot, float, fract, length, mix, mx_noise_float, normalView, positionGeometry, positionLocal, positionViewDirection, pow, sin, smoothstep, time, uniform, uv, vec2, vec3, vec4 } = TSL as any;
 type V = any; type P3 = THREE.Vector3; type Marco = { p: P3; F: P3; R: P3; U: P3 }; type Blanco = ReturnType<Raiders['blancos']>[number];
@@ -37,7 +38,7 @@ export class Armas {
   g = new THREE.Group(); private faros = new Faros(); private cintas = new Cintas(NC, new THREE.Color(0.35, 0.8, 1.5), 16); private trazos = new Trazos(); private mc: THREE.InstancedMesh; private mm: THREE.InstancedMesh; private md: THREE.InstancedMesh; private ma: THREE.InstancedMesh; private mv: THREE.InstancedMesh; private esfera: THREE.Mesh; private uE = uniform(0); private uG = uniform(0);
   private co: Cohete[] = []; private mi: Mina[] = []; private ar: Aro[] = []; private ba: Bala[] = []; private dr = SITIOS.map((q) => ({ o: v3(...q), v: v3(), p: v3(), t: Math.random(), n: 0, r: null as Blanco | null, giro: 0 }));
   private m!: Mundo; private e: Equipo = {}; private a12 = new Float64Array(12); private t = 0; private cola: { n: number; dano: number } = { n: 0, dano: 6 }; private colaT = 0; private espera = 0; private tc = 2; private ta = 1.4; private tm = 3; private lado = 1; private ie = 0; private ultimo: State | null = null;
-  private lz = { r: null as Blanco | null, p: v3(), k: 0, calor: 0, tick: 0, frio: false }; private arco = { t: 0, n: [] as { r: Blanco; p: P3 }[] }; private esc = 0; private tk = 0; private nk = 0; /** Vueltas del cañón rotativo, de 0 a 1. */ giro = 0;
+  private lz = { r: null as Blanco | null, p: v3(), k: 0, calor: 0, tick: 0, frio: false }; private arco = { t: 0, n: [] as { r: Blanco; p: P3 }[] }; private esc = 0; private tk = 0; private nk = 0; /** Vueltas del cañón rotativo, de 0 a 1. */ giro = 0; fusion = new ArmasFusion(this.trazos, this.faros, (r, k) => this.pega(r, k));
   constructor() {
     const metal = chapa();
     const inst = (g: THREE.BufferGeometry, mt: THREE.Material, n: number, orden = 0) => { const o = new THREE.InstancedMesh(g, mt, n); o.frustumCulled = false; o.castShadow = false; o.renderOrder = orden; o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); for (let i = 0; i < n; i++) o.setMatrixAt(i, CERO); this.g.add(o); return o; };
@@ -53,11 +54,12 @@ export class Armas {
     this.esfera = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 24), em); this.esfera.scale.set(3.3, 1.7, 3.5); this.esfera.frustumCulled = false; this.esfera.renderOrder = 4; this.g.add(this.esfera, this.faros.mesh, this.cintas.mesh, this.trazos.mesh); this.g.name = 'armas';
     for (let i = 0; i < NC; i++) this.co.push({ on: false, t: 0, d: 1, a: v3(), m: v3(), n: v3(), b: v3(), r: null, p: v3(), w: 0, dano: 6 }); for (let i = 0; i < NM; i++) this.mi.push({ f: 0, t: 0, s0: 0, x0: 0, y0: 0, s1: 0, x1: 0, y1: 0, p: v3(), g: Math.random() * 9 }); for (let i = 0; i < NA; i++) this.ar.push({ t: 1, d: 1, r: 1, c: AZUL, frente: false, quieto: null, b: new THREE.Matrix4() }); for (let i = 0; i < NT; i++) this.ba.push({ on: false, t: 0, d: 1, a: v3(), b: v3(), r: null, dano: 2, larga: false });
   }
+  get mundo() { return this.m; }
   /** Mapa nuevo. */
   entra(m: Mundo) { this.m = m; this.limpia(); }
-  equipa(e: Equipo) { this.e = e; }
+  equipa(e: Equipo) { this.e = e; this.fusion.equipa(e); }
   /** Vuelta al control o mapa nuevo: nada en el aire. */
-  limpia() { for (const q of this.co) q.on = false; for (const q of this.mi) q.f = 0; for (const q of this.ar) q.t = 1; for (const q of this.ba) q.on = false; this.faros.limpia(); this.cintas.limpia(); this.cola.n = 0; this.lz.r = null; this.lz.k = 0; this.arco.t = 0; this.tc = 1.5; this.ta = 1.2; this.tm = 3; for (const d of this.dr) d.r = null; }
+  limpia() { for (const q of this.co) q.on = false; for (const q of this.mi) q.f = 0; for (const q of this.ar) q.t = 1; for (const q of this.ba) q.on = false; this.faros.limpia(); this.cintas.limpia(); this.cola.n = 0; this.lz.r = null; this.lz.k = 0; this.arco.t = 0; this.fusion.limpia(); this.tc = 1.5; this.ta = 1.2; this.tm = 3; for (const d of this.dr) d.r = null; }
   dispose() { this.g.removeFromParent(); this.faros.dispose(); this.cintas.dispose(); this.trazos.dispose(); for (const o of [this.mc, this.mm, this.md, this.ma, this.mv]) { o.geometry.dispose(); (o.material as THREE.Material).dispose(); o.dispose(); } this.esfera.geometry.dispose(); (this.esfera.material as THREE.Material).dispose(); }
 
   // --- gatillos: los llama la partida con lo que dice la simulación
@@ -81,8 +83,8 @@ export class Armas {
     dt = Math.min(dt, 0.033); this.t += dt; this.ultimo = st; const m = this.m, run = c.F.clone().multiplyScalar(st.v), nariz = c.p.clone().addScaledVector(c.F, 2.6).addScaledVector(c.U, 0.75), ritmo = st.turbo ? cifra(this.e, 'furia') : 1, todos = m.raiders.blancos(st.s, -40, 300), cerca = todos.filter((r) => r.t > 1.5 && r.s > st.s - 3 && r.s < st.s + 95);
     this.trazos.empieza(cam); this.cintas.arrastra(run.clone().multiplyScalar(0.86), dt);
     if (vivo && !st.dead) { this.enjambre(dt, c, st, cerca, ritmo); this.lanza(dt, c, st, cerca, nariz, run, ritmo); this.rayos(dt, c, st, cerca, nariz, run, ritmo); this.siembra(dt, c, st, ritmo); this.canon(dt, c, st, cerca, run, ritmo); if (ritmo > 2) this.arde(c, run); } else { this.lz.k = 0; this.cola.n = 0; this.giro = damp(this.giro, vivo ? 0 : 0.12, 1.6, dt); }
-    this.vuelan(dt, c, st, cam, run); this.minas(dt, c, st, todos, run); this.escolta(dt, c, st, cerca, run, vivo && !st.dead, ritmo); this.balas(dt, run, c); this.aros(dt, c); this.viaje(c, st);
-    const extra = vivo && !st.dead && st.shield > 3; this.uE.value = damp(this.uE.value, extra ? 1 : 0, 6, dt); this.uG.value = Math.max(0, this.uG.value - dt * 1.8); this.esfera.visible = this.uE.value + this.uG.value > 0.02 && !st.dead; this.esfera.position.copy(c.p).addScaledVector(c.U, 0.75); this.esfera.quaternion.setFromRotationMatrix(M4.makeBasis(c.R, c.U, c.F.clone().negate()));
+    this.fusion.update(dt, c, st, m, todos, vivo && !st.dead, ritmo); this.vuelan(dt, c, st, cam, run); this.minas(dt, c, st, todos, run); this.escolta(dt, c, st, cerca, run, vivo && !st.dead, ritmo); this.balas(dt, run, c); this.aros(dt, c); this.viaje(c, st);
+    const extra = vivo && !st.dead && st.shield > 100; this.uE.value = damp(this.uE.value, extra ? 1 : 0, 6, dt); this.uG.value = Math.max(0, this.uG.value - dt * 1.8); this.esfera.visible = this.uE.value + this.uG.value > 0.02 && !st.dead; this.esfera.position.copy(c.p).addScaledVector(c.U, 0.75); this.esfera.quaternion.setFromRotationMatrix(M4.makeBasis(c.R, c.U, c.F.clone().negate()));
     this.trazos.acaba(); this.cintas.flush(); this.faros.update(dt);
   }
 
@@ -119,7 +121,7 @@ export class Armas {
   private rayos(dt: number, c: Marco, st: State, cerca: Blanco[], nariz: P3, run: P3, ritmo: number) {
     const n = cifra(this.e, 'arco'), a = this.arco; if (!n) return; this.ta -= dt * ritmo; if (this.ta < 0) {
       const l: { r: Blanco; p: P3 }[] = []; let de = c.p, al = 62; const libre = cerca.slice(); while (l.length < n && libre.length) { let m = -1, d0 = al; libre.forEach((r, i) => { const d = r.p.distanceTo(de); if (d < d0) { d0 = d; m = i; } }); if (m < 0) break; const r = libre.splice(m, 1)[0]!; l.push({ r, p: r.p.clone() }); de = r.p; al = 34; }
-      if (l.length) { this.ta = [0, 2.2, 1.9, 1.6][nivel(this.e, 'arco')]!; a.t = 0.34; a.n = l; this.m.usa('arco'); this.m.suena('zap', this.pan(l[0]!.p, c), 1); this.m.suena('thunder', 0, 130); this.m.tiembla(0.16); l.forEach((q) => { this.pega(q.r, 7 + nivel(this.e, 'arco') * 2.4); this.m.bx.P.emit({ p: q.p, n: 220, v: run.clone().multiplyScalar(0.9), vel: 17, spread: 0.5, color: C(VIOLETA, 0.8), size: 0.05, life: 0.5, grav: 8, drag: 0.8, stretch: 0.035 }); }); this.m.bx.glow(l[0]!.p, 0x8fa0ff, 900); } else this.ta = 0.2;
+      if (l.length) { this.ta = [0, 2.2, 1.9, 1.6][efecto(this.e, 'arco')]!; a.t = 0.34; a.n = l; this.m.usa('arco'); this.m.suena('zap', this.pan(l[0]!.p, c), 1); this.m.suena('thunder', 0, 130); this.m.tiembla(0.16); l.forEach((q) => { this.pega(q.r, 7 + efecto(this.e, 'arco') * 2.4); this.m.bx.P.emit({ p: q.p, n: 220, v: run.clone().multiplyScalar(0.9), vel: 17, spread: 0.5, color: C(VIOLETA, 0.8), size: 0.05, life: 0.5, grav: 8, drag: 0.8, stretch: 0.035 }); }); this.m.bx.glow(l[0]!.p, 0x8fa0ff, 900); } else this.ta = 0.2;
     }
     if (a.t <= 0) return; a.t -= dt; const k = clamp(a.t / 0.2, 0, 1) * (0.7 + Math.random() * 0.5); let de = nariz; for (const q of a.n) { if (q.r.on) q.p.copy(q.r.p); else q.p.addScaledVector(run, dt); this.trazos.rayo(de, q.p, 3.2, 0.62, VIOLETA, 0.3 * k, 0); this.trazos.rayo(de, q.p, 2.6, 0.17, BLANCO, 1.1 * k, 0); this.trazos.rayo(de, q.p, 4.4, 0.09, VIOLETA, 0.9 * k, 0.3); const lejos = q.p.clone().addScaledVector(c.R, rnd(-9, 9)).addScaledVector(c.U, rnd(-3, 9)).addScaledVector(c.F, rnd(-6, 9)); this.trazos.rayo(q.p, lejos, 2, 0.07, VIOLETA, 0.8 * k, 0.9); this.faros.pon(q.p, 2.6, [8, 9, 18], k, 0.5); de = q.p.clone(); } this.faros.pon(nariz, 1.6, [8, 9, 18], k, 0.3); void st;
   }
@@ -140,7 +142,7 @@ export class Armas {
 
   // --- cañón rotativo: tarda un momento en coger vueltas, y luego dispara al compás de tu velocidad
   private canon(dt: number, c: Marco, st: State, cerca: Blanco[], run: P3, ritmo: number) {
-    const n = cifra(this.e, 'canon'); if (!n) return; let r: Blanco | null = null; for (const q of cerca) if (q.s > st.s + 2 && q.mode !== 2 && Math.abs(q.x - st.x) < 20 && (!r || q.s < r.s)) r = q;
+    const n = nivel(this.e, 'canon') && cifra(this.e, 'canon'); if (!n) return; let r: Blanco | null = null; for (const q of cerca) if (q.s > st.s + 2 && q.mode !== 2 && Math.abs(q.x - st.x) < 20 && (!r || q.s < r.s)) r = q;
     this.giro = damp(this.giro, r ? 1 : 0.1, r ? 8 : 1.4, dt); if (!r || this.giro < 0.6) { this.tk = 0; return; } this.tk = Math.min(5, this.tk + dt * ritmo * n * clamp(st.v / 60, 0.6, 2.2)); // sin tope, con furia quedaban disparos pendientes para después del turbo
     for (let z = 0; this.tk >= 1 && z < 4; z++) {
       this.tk--; const b = this.ba.find((q) => !q.on); if (!b) return; this.nk++; b.on = true; b.larga = true; b.t = 0; b.a.copy(c.p).addScaledVector(c.R, -0.53 + rnd(-0.06, 0.06)).addScaledVector(c.U, 1 + rnd(-0.06, 0.06)).addScaledVector(c.F, 2.2); b.b.copy(r.p); b.d = Math.max(0.05, b.a.distanceTo(b.b) / 330); b.r = r; b.dano = 1.1;

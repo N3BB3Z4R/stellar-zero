@@ -6,7 +6,7 @@ import math, os, random, sys
 from math import cos, hypot, pi, radians, sin
 
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(os.path.dirname(HERE))
-TMP = os.path.join(ROOT, 'tools', 'shots', 'out'); UI = os.path.join(ROOT, 'public', 'ui'); TEX = os.path.join(ROOT, 'public', 'tex')
+TMP = os.path.join(ROOT, 'tools', 'shots', 'out'); UI = os.path.join(ROOT, 'public', 'ui'); TEX = os.path.join(ROOT, 'arte', 'tex')
 W, H, K, Y0 = 2560, 360, 1.5, -20
 WIN = [(-552, 92, 176, 40), (-552, 148, 176, 34), (-352, 78, 190, 104), (162, 78, 190, 104), (376, 92, 176, 40), (376, 148, 176, 34)]
 MON, TIRA, CY = (584, 24, 232, 156), (-236, 187, 472, 13), 126

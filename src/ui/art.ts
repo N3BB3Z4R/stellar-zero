@@ -42,11 +42,11 @@ export function wordmark(): string {
   </g></svg>`;
 }
 
-/** Medalla: rombo con una, dos o tres muescas (se distingue sin color). 0 = hueca. */
+/** Medalla: rombo con una, dos o tres muescas y, de platino, estrella de ocho puntas (se distinguen sin color). 0 = hueca. */
 export function medal(m: number, cls = ''): string {
-  const names = [L.medals.none, L.medals.bronze, L.medals.silver, L.medals.gold];
-  const bars = m === 1 ? 'M7 10h6' : m === 2 ? 'M7 8.5h6M7 11.5h6' : m === 3 ? 'M7 7h6M6 10h8M7 13h6' : '';
-  return `<svg class="ec-medal m${m} ${cls}" viewBox="0 0 20 20" role="img" aria-label="${names[m]}"><path class="b" d="M10 1.5L18.5 10 10 18.5 1.5 10Z"/>${bars ? `<path class="n" d="${bars}"/>` : ''}</svg>`;
+  const names = [L.medals.none, L.medals.bronze, L.medals.silver, L.medals.gold, L.medals.platinum];
+  const bars = m === 1 ? 'M7 10h6' : m === 2 ? 'M7 8.5h6M7 11.5h6' : m === 3 ? 'M7 7h6M6 10h8M7 13h6' : m === 4 ? 'M10 6.2 13.8 10 10 13.8 6.2 10Z' : '';
+  return `<svg class="ec-medal m${m} ${cls}" viewBox="0 0 20 20" role="img" aria-label="${names[m]}"><path class="b" d="${m === 4 ? 'M10-.6 12.8 3.3 17.5 2.5 16.7 7.2 20.6 10 16.7 12.8 17.5 17.5 12.8 16.7 10 20.6 7.2 16.7 2.5 17.5 3.3 12.8-.6 10 3.3 7.2 2.5 2.5 7.2 3.3Z' : 'M10 1.5L18.5 10 10 18.5 1.5 10Z'}"/>${bars ? `<path class="n" d="${bars}"/>` : ''}</svg>`;
 }
 export const LOCK = '<svg class="ec-lock" viewBox="0 0 20 20" aria-hidden="true"><path d="M6.5 9V6.5a3.5 3.5 0 017 0V9M4.5 9h11v8h-11z"/></svg>';
 

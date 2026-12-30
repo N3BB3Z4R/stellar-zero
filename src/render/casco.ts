@@ -1,9 +1,9 @@
 // Lo que le pasa a la chapa: cantos pelados, polvo del mundo, calor en las toberas, forros de freno, rebote de la pista, fogonazos y heridas. Solo cuentas de sombreador: ni una textura ni una luz más.
 import * as TSL from 'three/tsl';
 import * as THREE from 'three/webgpu';
-import { FORRO, PETALO } from './piezas.ts';
+import { FORRO, PETALO, PLACA } from './piezas.ts';
 import { shared } from './shared.ts';
-const { Fn, abs, atan, clamp, dot, float, floor, fract, length, max, mix, normalLocal, normalize, pow, sin, smoothstep, step, time, vec2, vec3 } = TSL as any;
+const { Fn, abs, atan, clamp, dot, float, floor, fract, length, max, mix, normalLocal, normalize, pow, sin, smoothstep, step, time, vec2, vec3, vec4 } = TSL as any;
 type V = any;
 
 /** Ruido de valor en tres dimensiones, de 0 a 1. Función de verdad: se compila una vez aunque se use diez. */
@@ -16,10 +16,14 @@ export class Casco {
   /** Carga del motor, turbo y llamarada de cada lado. */ fuego = shared(new THREE.Vector4());
   /** Apertura del iris en metros, luz de freno, daño (0 a 2) y polvo acumulado (0 a 1). */ vida = shared(new THREE.Vector4());
   /** Fogonazo de cada cañón y reloj. */ tiro = shared(new THREE.Vector4());
+  /** Brillo de cada placa de escudo. */ placas = shared(new THREE.Vector4(1, 1, 1, 1));
   /** Luz que sube de la pista a la panza. */ rebote = shared(new THREE.Color(0, 0, 0)); polvo = shared(new THREE.Color(0.4, 0.35, 0.3));
   /** Recibe la piel ya pintada y devuelve color, rugosidad, metal y luz propia. `mo` son las marcas del vértice; `cls`, su clase. */
   viste(q: { b: V; mo: V; cls: V; vc: V; s: V; ao: V; flat: V; gls: V; pil: V; motor: V; soak: V }, L: { c: V; r: V; m: V }): { c: V; r: V; m: V; e: V } {
     const { b, mo, cls, vc, s, ao, gls, pil } = q, casa: V = pil.oneMinus().mul(q.flat.oneMinus()).toVar(), F: V = this.fuego, W: V = this.vida, N: V = normalize(normalLocal).toVar(), is = (k: number): V => step(abs(cls.sub(k)), 0.25), forro: V = is(FORRO).mul(casa).toVar(), peta: V = is(PETALO).mul(casa).toVar(), n1: V = rv(b.mul(vec3(5.3, 5.3, 3.1))).toVar(), n2: V = rv(b.mul(vec3(31, 31, 17))).toVar(); let c: V = L.c, r: V = L.r, m: V = L.m, e: V = vec3(0);
+    // placas de escudo: esmalte añil saltado y tiras de luz del mismo color
+    const pl: V = is(PLACA).mul(casa).toVar(), esm: V = pl.mul(step(mo.y, 0.5)).toVar(), tl: V = pl.sub(esm).toVar(), en = (k: number): V => step(abs(mo.x.sub(k)), 0.25), pk: V = dot(this.placas, vec4(en(0), en(1), en(2), en(3))).toVar(), lac: V = esm.mul(smoothstep(0.72, 0.56, n1.mul(0.6).add(n2.mul(0.4)))).toVar();
+    c = mix(mix(c, vec3(0.014, 0.036, 0.27).mul(n2.mul(0.5).add(0.7)), lac), vec3(0.01, 0.015, 0.05), tl); r = mix(r, float(0.32), lac); m = mix(m, float(0.1), lac.add(tl)); e = e.add(vec3(0.2, 0.34, 2.4).mul(tl.mul(pk).mul(1.7)).add(vec3(0.05, 0.09, 0.8).mul(esm.mul(max(pk.sub(1), 0)).mul(0.5))));
     // cantos pelados hasta el metal: el roce entra por el filo y salta a trozos
     const pel: V = smoothstep(0.6, 0.98, vc.g).mul(smoothstep(0.36, 0.58, n2.mul(0.55).add(n1.mul(0.45)))).mul(casa).mul(0.85).toVar(); c = mix(c, vec3(0.56, 0.54, 0.51), pel); r = mix(r, float(0.34), pel); m = mix(m, float(0.9), pel);
     // polvo del mundo: se posa en lo que mira arriba y en los rincones, y el viento lo peina hacia atrás; la lluvia se lo lleva

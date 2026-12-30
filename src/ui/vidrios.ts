@@ -48,7 +48,7 @@ export class Nixie {
 }
 
 /** Colores de lo encendido: halo, medio, núcleo. */
-const LUZ = { naranja: ['#ff5a0c', '#ff9a3a', '#fff0cc'], roja: ['#ff1a08', '#ff4a2c', '#ffd2c4'], blanca: ['#8fc4ff', '#dcecff', '#ffffff'], verde: ['#10e070', '#5cffab', '#eafff3'], azul: ['#1c8cff', '#74c4ff', '#eef8ff'] } as const, V = ['naranja', 'roja', 'blanca'] as const, A = ['verde', 'azul', 'roja'] as const;
+const LUZ = { naranja: ['#ff5a0c', '#ff9a3a', '#fff0cc'], roja: ['#ff1a08', '#ff4a2c', '#ffd2c4'], blanca: ['#8fc4ff', '#dcecff', '#ffffff'], ambar: ['#ff960a', '#ffc044', '#fff4d0'], azul: ['#2b46ff', '#8296ff', '#eef0ff'] } as const, V = ['naranja', 'roja', 'blanca'] as const, A = ['ambar', 'azul', 'roja'] as const;
 /** Válvula de vacío: placas grises dentro del vidrio y el filamento que las enciende. Una para cada trozo del depósito. */
 export class Valvula {
   private l: Lamina; readonly w: number; readonly h: number;
@@ -83,7 +83,7 @@ export class Ampolla {
     l.pinta(7, (c) => { const g = c.createRadialGradient(X, Y, 1, X, Y, w / 2); g.addColorStop(0, '#ffffff'); g.addColorStop(0.3, 'rgba(255,240,190,.9)'); g.addColorStop(1, 'rgba(255,150,40,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h); c.strokeStyle = '#fff6d8'; c.lineWidth = 1.1; c.beginPath(); for (let i = 0; i < 11; i++) { const a = az() * TAU, q = 5 + az() * 5; c.moveTo(X + Math.cos(a) * q, Y + Math.sin(a) * q); c.lineTo(X + Math.cos(a) * w * 0.48, Y + Math.sin(a) * w * 0.48); } c.stroke(); });
   }
   /** `late`: vaivén del plasma, de 0 a 1. `brillo`: para que la última avise. */
-  pon(c: C2, tipo: 'verde' | 'azul' | 'roja' | 'rota', late: number, x: number, y: number, brillo = 1): void { if (tipo === 'rota') { this.l.copia(c, 6, x, y); return; } const i = A.indexOf(tipo) * 2; this.l.copia(c, i, x, y, brillo); this.l.copia(c, i + 1, x, y, late * brillo); }
+  pon(c: C2, tipo: 'ambar' | 'azul' | 'roja' | 'rota', late: number, x: number, y: number, brillo = 1): void { if (tipo === 'rota') { this.l.copia(c, 6, x, y); return; } const i = A.indexOf(tipo) * 2; this.l.copia(c, i, x, y, brillo); this.l.copia(c, i + 1, x, y, late * brillo); }
   /** Fogonazo de cuando revienta. */
   chispa(c: C2, k: number, x: number, y: number): void { this.l.copia(c, 7, x, y, k); }
 }

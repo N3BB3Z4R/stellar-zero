@@ -1,7 +1,8 @@
 """Rejillas de blast.py y blast_suelo.py -> por variante, atlas de 8x8 fotogramas: <v>_l.png (luz desde +x, -x y arriba), <v>_e.png (luz de cámara, contraluz, calor), <v>_o.png (opacidad, luz de abajo) y <v>_m.png con el movimiento.
 El calor es el que se ve de verdad: lo caliente asoma entre el hollín que ya se ha enfriado, y de ahí sale el relieve del fuego. blast.json guarda la ventana de cada fotograma: media anchura, centro, media altura y cuánto arde.
 Sin canal alfa a propósito: el lienzo del navegador multiplicaría por él y se perderían los bordes.
-uv run --with numpy --with pillow --with scipy python blast_atlas.py <carpeta> <salida> [variante...]"""
+uv run --with numpy --with pillow --with scipy python blast_atlas.py <carpeta> <salida> [variante...]
+Los <v>_?.png van a arte/fx y blast.json a public/fx; luego, node tools/empaqueta.mjs."""
 import sys, os, glob
 import numpy as np
 from PIL import Image

@@ -21,8 +21,8 @@ import OpenEXR
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
-TEX = ROOT / "public" / "tex"
-HDRI = ROOT / "public" / "hdri"
+TEX = ROOT / "arte" / "tex"  # originales; luego, node tools/empaqueta.mjs
+HDRI = ROOT / "arte" / "hdri"
 SIZE = 1024
 
 # slot, source ("acg" or "ph"), asset id
@@ -155,7 +155,7 @@ def textures(dl):
         if note:
             entry["note"] = note
         manifest.append(entry)
-    (TEX / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+    (ROOT / "public" / "tex" / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
 
 
 def sky_stats(rgb):
@@ -211,7 +211,7 @@ def skies(dl):
                       "sun = brightest spot after a small blur (not meaningful for overcast or star skies)",
         "skies": manifest,
     }
-    (HDRI / "manifest.json").write_text(json.dumps(doc, indent=2), encoding="utf-8")
+    (ROOT / "public" / "hdri" / "manifest.json").write_text(json.dumps(doc, indent=2), encoding="utf-8")
 
 
 def credits():
@@ -220,9 +220,9 @@ def credits():
         print("CREDITS.md exists, not overwritten")
         return
     lines = ["# Créditos", "", "| Recurso | Uso | Autor | Licencia | Enlace |", "|---|---|---|---|---|"]
-    for t in json.loads((TEX / "manifest.json").read_text(encoding="utf-8")):
+    for t in json.loads((ROOT / "public" / "tex" / "manifest.json").read_text(encoding="utf-8")):
         lines.append(f"| {t['source']} | textura `{t['slot']}` | {t['author']} | CC0 1.0 | {t['url']} |")
-    for s in json.loads((HDRI / "manifest.json").read_text(encoding="utf-8"))["skies"]:
+    for s in json.loads((ROOT / "public" / "hdri" / "manifest.json").read_text(encoding="utf-8"))["skies"]:
         lic = "CC0 1.0" if s["license"] == "CC0" else "Uso permitido por NASA citando la fuente"
         lines.append(f"| {s['source']} | cielo `{s['world']}` | {s['author']} | {lic} | {s['url']} |")
     lines += [

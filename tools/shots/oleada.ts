@@ -1,0 +1,16 @@
+// Los ataques a la pista, en serie. La nave la lleva el guion: carril y velocidad fijos. node tools/shots/oleada.ts <nivel> <número de ataque> <carril de la nave, en metros> [velocidad] [segundos desde el aviso,…] [etiqueta] → out/o_<etiqueta>_<i>.jpg
+// Con SALTA=1 la nave salta a 16 m del ataque. ENEMIGOS=0, con los enemigos apagados en los ajustes.
+import { writeFileSync } from 'node:fs';
+import { chromium } from 'playwright-core';
+const [, , lv = '23', num = '0', carril = '6', vel = '110', ts = '0.1,0.5,1,1.5,1.9,2.1,2.4,2.8,3.2,3.6,4,4.4', tag = 'x'] = process.argv, b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-unsafe-webgpu', '--ignore-gpu-blocklist', '--mute-audio'] }), p = await b.newPage({ viewport: { width: 1600, height: 900 } }), seen = new Set<string>();
+p.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') seen.add(m.text().slice(0, 600)); }); p.on('pageerror', (e) => seen.add('[excepción] ' + e.message + (e.stack ?? '').slice(0, 300)));
+await p.goto(`http://localhost:${process.env.PUERTO ?? 5191}/?q=2&nivel=${lv}&auto=62`); await p.waitForFunction(() => (window as any).__ready && (window as any).__ec?.mode === 'run', undefined, { timeout: 90000 });
+const r = await p.evaluate(async ([num, x, v, ts, salta, enemigos]) => {
+  const g = (window as any).__ec, a = g.lv.oleadas[num as number], out: string[] = [], log: string[] = [], T = ts as number[], c = document.createElement('canvas'); c.width = 960; c.height = 540; const k = c.getContext('2d')!; if (!enemigos) g.store.settings.raiders = false;
+  g.pilot = (st: any, inp: any) => { st.fuel = 90; st.v = st.thr = v; if (st.s < a.s0 + 120) { st.x = x; st.vx = 0; } inp.steer = 0; inp.jump = !!salta && a.s0 - st.s < 16 + (v as number) * 0.05 && a.s0 - st.s > 0; };
+  const s0 = a.s0 - Math.max(250, (v as number) * 2.2) - 60; g.st.s = g.prev.s = s0; g.st.x = g.prev.x = x; g.st.v = v; g.camInit = true; g.raiders.reset(s0);
+  let i = 0; const pi = g.pipe, was = pi.render.bind(pi); let fin: () => void; const listo = new Promise<void>((r) => { fin = r; setTimeout(r, 15000); });
+  pi.render = (d: number) => { was(d); const q = g.st.oleadas?.find((z: any) => z[0] === num), t = q && q[1] >= 0 ? g.st.t - q[1] : enemigos ? -1 : (g.st.s - (s0 + 60)) / (v as number); if (i < T.length && t >= T[i]!) { k.drawImage(g.canvas, 0, 0, 960, 540); out.push(c.toDataURL('image/jpeg', 0.88)); const L = g.raiders.all.filter((r: any) => r.on); log.push(`${t.toFixed(2)} s · a ${Math.round(a.s0 - g.st.s)} m · golpe ${q?.[2] >= 0} · escudo ${g.st.shield} · muerto ${g.st.dead} · ${L.map((r: any) => `${r.k}(${Math.round(r.s - g.st.s)},${Math.round(r.x)},${Math.round(r.y - g.st.y)}${r.blindado ? '' : ' vendido'} ${Math.round(r.hp)})`).join(' ')} · derribos ${g.raiders.wrecks}`); i++; if (i >= T.length) fin(); } };
+  await listo; pi.render = was; return { out, log };
+}, [+num, +carril, +vel, ts.split(',').map(Number), !!process.env.SALTA, process.env.ENEMIGOS !== '0'] as [number, number, number, number[], boolean, boolean]);
+r.out.forEach((d, i) => writeFileSync(`tools/shots/out/o_${tag}_${String(i).padStart(2, '0')}.jpg`, Buffer.from(d.split(',')[1]!, 'base64'))); console.log(r.log.join('\n')); console.log([...seen].join('\n') || 'consola limpia'); await b.close();

@@ -21,6 +21,12 @@ export const shared = (v: any): any => uniform(v).setGroup(renderGroup), sharedA
 /** three manda cada variable que cambia por separado; juntas en un solo tramo es un único envío por bloque. */
 export function coalesce(backend: any) {
   // un sombreador compilado no se tira: al cambiar de nivel, three soltaba los de la nave y las partículas y los volvía a pedir iguales
+  // three ordena las variables comunes por antigüedad del nodo, que depende de por qué mapas se haya pasado: el mismo material salía con el mismo código en otro orden y se compilaba entero otra vez. Aquí mandan en el orden en que las pide el primer sombreador que use ese mismo juego de variables
+  const bi = backend.renderer._bindings, orden = new Map<string, Map<number, number>>(); bi.getSharedBindGroup = function (g: any, ctx: any = null) {
+    ctx ??= backend.renderer._currentRenderContext || backend.renderer; let k = '';
+    for (const b of g.bindings) if (b.isNodeUniformsGroup) { const ids: number[] = b.uniforms.map((u: any) => u.nodeUniform.node.id), j = [...ids].sort((x, y) => x - y).join(); let o = orden.get(j); if (!o) orden.set(j, (o = new Map(ids.map((id, i) => [id, i])))); b.uniforms.sort((x: any, y: any) => o!.get(x.nodeUniform.node.id)! - o!.get(y.nodeUniform.node.id)!); k += b.uniforms.map((u: any) => u.nodeUniform.node.id) + ';'; } else k += b.nodeUniform.id + ',';
+    let m = this._sharedBindGroups.get(ctx); if (!m) this._sharedBindGroups.set(ctx, (m = new Map())); let s = m.get(k); if (!s) { m.set(k, (s = this.has(g) ? g.clone() : g)); const d = this.get(s); d.renderContext = ctx; d.cacheKey = k; } return s;
+  };
   const p = backend.renderer._pipelines; p._releasePipeline = p._releaseProgram = () => {};
   // lo que suma luz (focos, chispas, halos) no toca el alfa de la imagen: ahí va apuntado dónde hay polvo de la estela (`uEstela` en pipeline.ts)
   const pu = backend.pipelineUtils, mezcla = pu._getBlending; pu._getBlending = function (m: any) { const r = mezcla.call(this, m); if (m.blending === THREE.AdditiveBlending && r?.alpha) r.alpha = { srcFactor: 'zero', dstFactor: 'one', operation: 'add' }; return r; };

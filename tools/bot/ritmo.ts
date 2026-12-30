@@ -1,0 +1,7 @@
+// Lo del medidor que cabe en un hilo: ¿se acaba?, una acción obligada cada cuánto y cuánto se puede ir sin manos. Uso: node tools/bot/ritmo.ts <mapa> <v>
+import { planLevel } from './plan.ts'; import { enRespiro, fabrica, repite, respiros, seccion } from './medidor/base.ts'; import { acciones, perezoso, quietas, ritmo } from './medidor/obliga.ts';
+const [id, V = '110'] = process.argv.slice(2), v = +V, lv = await (await fabrica({ id }))(), t0 = Date.now(); let lejos = 0; const p = planLevel(lv, v, 260, (s) => (lejos = s)); if (!p?.end.done) { console.log(`${v}: se atasca en el m ${Math.round(lejos)} «${seccion(lv, lejos)}» (${(Date.now() - t0) / 1000 | 0} s)`); process.exit(0); }
+console.log(`${v}: llega en ${p.end.t.toFixed(1)} s`); const z0 = perezoso(lv, v, p); if (!z0) { console.log('sin plan perezoso'); process.exit(0); }
+const z = repite(lv, z0, v), A = acciones(z), R = respiros(lv), Q = quietas(lv, z, v).filter((a) => !enRespiro(R, a.s)), w = ritmo(lv, z, A);
+console.log(`${v}: ${A.length} acciones, una cada ${((w.dur - w.rest) / Math.max(1, A.length)).toFixed(1)} s · sin manos 2 s: ${Math.round((100 * Q.filter((a) => a.q > 2).length) / Math.max(1, Q.length))} % · ${(Date.now() - t0) / 1000 | 0} s`);
+for (const q of lv.sections) { const e = lv.sections[lv.sections.indexOf(q) + 1]?.s ?? lv.length, L = Q.filter((a) => a.s >= q.s && a.s < e); console.log(`   ${Math.round(q.s)} ${q.name}: ${A.filter((a) => a.s >= q.s && a.s < e).length} acciones, sin manos ${Math.round((100 * L.filter((a) => a.q > 2).length) / Math.max(1, L.length))} %`); }

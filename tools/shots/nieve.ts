@@ -1,0 +1,14 @@
+// Fotogramas de una partida del piloto, parando el reloj del juego entre uno y otro: vale para mirar movimiento. Uso: node tools/shots/nieve.ts <nivel> "300 500x6/4 …" [--v 80] [--tag x] [--url "&mundo=1"] [--hud] [--desde m] [--eval js] [--size 1600x900]
+// `500x6/4`: al llegar al metro 500, seis fotogramas cada cuatro. → tools/shots/out/n<tag>_<metro>_<i>.jpg
+import { chromium } from 'playwright-core'; const A = process.argv, arg = (n: string, d: string) => { const i = A.indexOf('--' + n); return i > 0 ? A[i + 1]! : d; }, [W, H] = arg('size', '1600x900').split('x').map(Number) as [number, number], tag = arg('tag', '');
+const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-unsafe-webgpu', '--ignore-gpu-blocklist', '--mute-audio'] }), p = await b.newPage({ viewport: { width: W, height: H } }), seen = new Set<string>(); p.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') seen.add(m.text().slice(0, 700)); }); p.on('pageerror', (e) => seen.add('[excepción] ' + e.message));
+await p.goto(`http://localhost:${arg('port', process.env.PUERTO ?? '5302')}/?q=${arg('q', '2')}&nivel=${A[2]}&auto=${arg('v', '80')}${arg('desde', '') ? '&desde=' + arg('desde', '') : ''}${arg('url', '')}`);
+await p.waitForFunction(() => (window as any).__ready && (window as any).__ec?.mode === 'run', undefined, { timeout: 90000 }).catch(() => console.log('no arrancó'));
+if (!A.includes('--hud')) await p.addStyleTag({ content: 'body>*:not(canvas):not(:has(canvas)){visibility:hidden!important}' }); if (!A.includes('--hud')) await p.evaluate(() => (window as any).__ec.ui.hudVisible(false)); if (arg('eval', '')) await p.evaluate(arg('eval', ''));
+await p.evaluate(() => { const w = window as any, g = w.__ec, F = g.frame.bind(g); w.__n = 0; w.__para = 1e9; g.frame = () => { if (w.__n > 0) { w.__n--; F(1 / 60); } else if (g.st.s < w.__para) F(1 / 60); }; });
+for (const q of A[3]!.split(' ')) {
+  const [, m, n = '1', c = '4'] = q.match(/^(\d+)(?:x(\d+))?(?:\/(\d+))?$/)!; await p.evaluate((s) => { (window as any).__para = s; }, +m!); const ok = await p.waitForFunction((s) => (window as any).__ec.st.s >= s, +m!, { polling: 'raf', timeout: 90000 }).then(() => true, () => false);
+  for (let i = 0; i < +n; i++) { if (i) { await p.evaluate((k) => { (window as any).__n = k; }, +c); await p.waitForFunction(() => (window as any).__n === 0, undefined, { polling: 'raf' }); } await p.screenshot({ path: `tools/shots/out/n${tag}_${m}_${i}.jpg`, type: 'jpeg', quality: 90 }); }
+  console.log(m, ok ? '' : 'NO LLEGÓ', await p.evaluate(() => { const g = (window as any).__ec, s = g.st; return `s ${s.s.toFixed(0)} x ${s.x.toFixed(1)} y ${s.y.toFixed(1)} v ${s.v.toFixed(0)} surco ${s.surco} ${s.surf} intentos ${g.attempts} ${g.mode}`; })); if (!ok) break;
+}
+console.log([...seen].join('\n') || 'consola limpia'); await b.close();

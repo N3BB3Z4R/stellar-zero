@@ -5,8 +5,10 @@ import { uFogCol, uFogSun, uSun } from '../render/environment.ts';
 import { bytes, insiste } from '../render/hilo.ts';
 import { lightUp, scorch } from '../render/materials.ts';
 import { sceneDepth, uDepthOn } from '../render/pipeline.ts';
+import { echaFuera, enVentana, pisaVentana } from '../render/ventana.ts';
 import type { Debris } from './extras.ts';
 import type { Particles } from './particles.ts';
+import { marcas } from '../render/huellas.ts';
 const { Fn, If, Discard, abs, atan, attribute, cameraFar, cameraNear, cameraProjectionMatrix, cameraViewMatrix, clamp, cos, dot, exp, float, floor, fract, int, length, log2, max, min, mix, mod, normalize, perspectiveDepthToViewZ, screenSize, screenUV, sin, smoothstep, step, texture, uniform, uniformArray, uv, varying, vec2, vec3, vec4 } = TSL as any;
 type V = any; type P3 = THREE.Vector3;
 /** Aire: bola, racimo (surtidores), vacio (sin gravedad) y humo. Suelo, con el pie en el punto dado: hongo, gasolina (llamarada baja) y llama (un fuego que prende, arde y se apaga). */
@@ -28,6 +30,13 @@ export const FLAVORS: Flavor[] = [
   { kind: ['bola', 'racimo'], fire: [1, 0.33, 0.05], smoke: [0.12, 0.1, 0.1], heat: 1.2, dens: 1, rise: 4, extra: 'metal' },
   { kind: ['bola', 'racimo'], fire: [1, 0.4, 0.14], smoke: [0.24, 0.27, 0.34], heat: 1.05, dens: 0.9, rise: 5, extra: 'agua' },
   { kind: ['racimo', 'vacio'], fire: [1, 0.27, 0.4], smoke: [0.26, 0.2, 0.36], heat: 1.05, dens: 0.7, rise: 1, extra: 'motas' },
+  { kind: ['bola', 'racimo'], fire: [1, 0.4, 0.1], smoke: [0.5, 0.48, 0.44], heat: 1, dens: 0.95, rise: 4, extra: 'agua' },
+  { kind: ['bola', 'racimo'], fire: [1, 0.42, 0.12], smoke: [0.38, 0.45, 0.5], heat: 1, dens: 0.9, rise: 4.5, extra: 'agua' },
+  { kind: ['bola', 'racimo'], fire: [1, 0.46, 0.12], smoke: [0.44, 0.34, 0.34], heat: 1.1, dens: 1, rise: 5, extra: 'metal' },
+  { kind: ['bola', 'racimo'], fire: [1, 0.28, 0.06], smoke: [0.2, 0.14, 0.15], heat: 1.25, dens: 1, rise: 3, extra: 'metal' },
+  { kind: ['bola', 'racimo'], fire: [1, 0.44, 0.1], smoke: [0.3, 0.32, 0.26], heat: 1.05, dens: 1, rise: 4.5, extra: 'motas' },
+  { kind: ['vacio'], fire: [1, 0.72, 0.42], smoke: [0.42, 0.42, 0.44], heat: 0.95, dens: 0.5, rise: 0, extra: 'chispas' },
+  { kind: ['bola', 'racimo'], fire: [1, 0.45, 0.12], smoke: [0.8, 0.86, 0.94], heat: 1, dens: 0.95, rise: 3.5, extra: 'nieve' },
 ];
 
 export class Blasts {
@@ -36,7 +45,8 @@ export class Blasts {
     const base = import.meta.env.BASE_URL + 'fx/', px = async (n: string, S: number) => { const b = await bytes(base + n, S); return new Uint32Array(b.buffer, b.byteOffset, b.byteLength / 4); }, tab = await insiste(async () => (await fetch(base + 'blast.json')).json()) as Tab, n = KINDS.length;
     // la opacidad viaja en el hueco del alfa del calor, y la luz de abajo en el de las otras tres: seis lecturas por punto en vez de ocho
     const l = new Uint32Array(1024 * 1024 * n), e = new Uint32Array(2048 * 2048 * n), m = new Uint32Array(512 * 512 * n);
-    for (let i = 0; i < n; i++) await Promise.all(['l', 'e', 'o', 'm'].map((s) => px(`${KINDS[i]}_${s}.png`, s === 'l' ? 1024 : s === 'm' ? 512 : 2048))).then(([a, b, o, c]) => { const E = e.subarray(i * 4194304), L = l.subarray(i * 1048576); for (let j = 0; j < 4194304; j++) E[j] = (b![j]! & 0xffffff) | (o![j]! << 24); for (let y = 0; y < 1024; y++) for (let x = 0; x < 1024; x++) { const j = y * 1024 + x, q = y * 4096 + x * 2; L[j] = (a![j]! & 0xffffff) | ((((o![q]! & 0xff00) + (o![q + 2049]! & 0xff00)) << 15) & 0xff000000); } m.set(c!, i * 262144); });
+    const una = (i: number) => Promise.all(['l', 'e', 'o', 'm'].map((s) => px(`${KINDS[i]}_${s}.webp`, s === 'l' ? 1024 : s === 'm' ? 512 : 2048))).then(([a, b, o, c]) => { const E = e.subarray(i * 4194304), L = l.subarray(i * 1048576); for (let j = 0; j < 4194304; j++) E[j] = (b![j]! & 0xffffff) | (o![j]! << 24); for (let y = 0; y < 1024; y++) for (let x = 0; x < 1024; x++) { const j = y * 1024 + x, q = y * 4096 + x * 2; L[j] = (a![j]! & 0xffffff) | ((((o![q]! & 0xff00) + (o![q + 2049]! & 0xff00)) << 15) & 0xff000000); } m.set(c!, i * 262144); });
+    for (let i = 0; i < n; i += 2) await Promise.all([una(i), i + 1 < n && una(i + 1)]); // de dos en dos: las planchas tardan más en descodificarse que un PNG
     const arr = (a: Uint32Array, S: number) => { const t = new THREE.DataArrayTexture(new Uint8Array(a.buffer), S, S, n); t.format = THREE.RGBAFormat; t.colorSpace = THREE.NoColorSpace; t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true; return t; }, d = new THREE.DataTexture(new Uint8Array((await px('detalle.png', 256)).buffer), 256, 256); d.wrapS = d.wrapT = THREE.RepeatWrapping; d.minFilter = THREE.LinearMipmapLinearFilter; d.magFilter = THREE.LinearFilter; d.generateMipmaps = true; d.needsUpdate = true;
     return new Blasts(arr(l, 1024), arr(e, 2048), arr(m, 512), d, tab);
   }
@@ -76,7 +86,7 @@ export class Blasts {
         // fuego: rojo apagado donde ya se ha enfriado, naranja, y blanco amarillento donde asoma lo de dentro
         const ti: V = this.fire, fc: V = mix(mix(mix(ti.mul(ti).mul(0.55).mul(smoothstep(0.02, 0.2, h)), this.tibio, smoothstep(0.13, 0.42, h)), this.vivo, smoothstep(0.4, 0.86, h)), this.blanco, smoothstep(0.8, 1.3, h)).mul(e.x.mul(0.5).add(0.62));
         // por el hueco de la pista que viene se abre enseguida: siempre se ve dónde pisar
-        const pi: V = P.y.div(wm.z).mul(0.5), nx = screenUV.x.sub(0.5).mul(2).abs(), ny = screenUV.y.oneMinus().sub(0.5).mul(2), yy = clamp(ny.sub(0.3).div(-0.5), 0, 1), ab = smoothstep(1.35, 0.5, nx.div(mix(float(0.05), float(0.3), yy))).mul(smoothstep(0.36, 0.2, ny)).mul(smoothstep(0.3, 0.9, vc.w)).mul(smoothstep(160, 60, vz.negate())).mul(0.75).oneMinus(), fin: V = smoothstep(0, 1, clamp(z.div(max(vs.x.mul(0.35), 0.4)), 0, 1)).mul(near).mul(ab).mul(b0.add(b1)).mul(max(step(vk, 3.5), mix(smoothstep(0.02, 0.42, pi.add(gr.mul(0.2)).sub(0.1)), smoothstep(-0.01, 0.1, pi.add(gr.mul(0.07)).sub(0.035)), vf.w)));
+        const pi: V = P.y.div(wm.z).mul(0.5), ab = enVentana(vz).mul(smoothstep(0.1, 0.42, vc.w)).mul(0.84).oneMinus(), fin: V = smoothstep(0, 1, clamp(z.div(max(vs.x.mul(0.35), 0.4)), 0, 1)).mul(near).mul(ab).mul(b0.add(b1)).mul(max(step(vk, 3.5), mix(smoothstep(0.02, 0.42, pi.add(gr.mul(0.2)).sub(0.1)), smoothstep(-0.01, 0.1, pi.add(gr.mul(0.07)).sub(0.035)), vf.w)));
         res.assign(vec4(mix(uFogCol.mul(al), lit.mul(al).mul(smoothstep(0.1, 0.7, h).oneMinus()).add(fc), haze).mul(fin), al.mul(fin)));
       });
       return res;
@@ -95,7 +105,7 @@ export class Blasts {
   /** Reloj y última explosión gigante: lo que reviente a su lado justo después se suma a ella en vez de repetirla. */
   reloj = 0; P?: Particles; /** Cómo se mueve la nave, sacado del punto de pista que pisa. */ paso = new THREE.Vector3(); private piso = new THREE.Vector3(); gran = -99; granP = new THREE.Vector3(); giro = 0;
   /** Una tarjeta: `size` es el radio en metros cuando ha terminado de crecer. */
-  add(kind: Kind | 'destello' | 'anillo', p: P3, v: P3, size: number, dur: number, o: { heat?: number; dens?: number; drag?: number; soot?: number; from?: number; turn?: number; rise?: number } = {}) { let c = this.c[this.h]!; for (let i = 0; i < 12 && c.on && c.t < c.dur * 0.7; i++) { this.h = (this.h + 1) % N; c = this.c[this.h]!; } this.h = (this.h + 1) % N; c.on = true; c.k = kind === 'destello' ? DEST : kind === 'anillo' ? ANILLO : KINDS.indexOf(kind); const suelo = MODO[c.k]![0] > 0; c.t = (o.from ?? 0) * dur; c.dur = dur; c.p.copy(p); c.v.copy(v); c.size = size; c.rot = (Math.random() - 0.5) * (o.turn ?? (suelo ? 0.12 : 0.7)); c.flip = Math.random() < 0.5 ? -1 : 1; c.heat = o.heat ?? 1; c.dens = o.dens ?? 1; c.drag = o.drag ?? 1.2; c.soot = o.soot ?? 1; c.rise = o.rise ?? (suelo ? 0 : 1); }
+  add(kind: Kind | 'destello' | 'anillo', p: P3, v: P3, size: number, dur: number, o: { heat?: number; dens?: number; drag?: number; soot?: number; from?: number; turn?: number; rise?: number } = {}) { let c = this.c[this.h]!; for (let i = 0; i < 12 && c.on && c.t < c.dur * 0.7; i++) { this.h = (this.h + 1) % N; c = this.c[this.h]!; } this.h = (this.h + 1) % N; const grande = kind !== 'anillo' && size > 1.8; VT.copy(p); if (grande) echaFuera(VT, size); const tapa = grande && pisaVentana(VT, size); c.on = true; c.k = kind === 'destello' ? DEST : kind === 'anillo' ? ANILLO : KINDS.indexOf(kind); const suelo = MODO[c.k]![0] > 0; c.t = (o.from ?? 0) * dur; c.dur = tapa ? Math.min(dur, 0.5) : dur; c.p.copy(VT); c.v.copy(v); c.size = size; c.rot = (Math.random() - 0.5) * (o.turn ?? (suelo ? 0.12 : 0.7)); c.flip = Math.random() < 0.5 ? -1 : 1; c.heat = (o.heat ?? 1) * (tapa ? 0.55 : 1); c.dens = (o.dens ?? 1) * (tapa ? 0.5 : 1); c.drag = o.drag ?? 1.2; c.soot = o.soot ?? 1; c.rise = o.rise ?? (suelo ? 0 : 1); }
   update(dt: number, up: P3, cam: P3) {
     this.reloj += dt; for (let i = this.cola.length - 1; i >= 0; i--) { const q = this.cola[i]!; if ((q.t -= dt) <= 0) { this.cola.splice(i, 1); q.f(); } }
     this.up.value.copy(up); this.ex.value.set(0, 0, 1).cross(up); if (this.ex.value.lengthSq() < 0.1) this.ex.value.set(1, 0, 0).cross(up); this.ex.value.normalize(); this.ez.value.copy(this.ex.value).cross(up);
@@ -143,8 +153,8 @@ function clima(X: Ctx, f: Flavor, p: P3, k: number, c: P3, U: P3) {
 const brasas = (X: Ctx, p: P3, k: number, r: number, c: P3, U: P3) => X.P.emit({ p, n: 90 * k, v: c.clone().multiplyScalar(0.45).addScaledVector(U, 4), vel: 6, spread: r * 0.45, color: ASCUA, size: 0.075, life: 3.2, drag: 0.9, grav: -1.2 });
 
 /** Explosión completa por capas. `k` va de 0,4 (un obús) a 4 (caudillo); `v` es la velocidad que hereda. El tamaño y el sitio deciden la receta, y nunca salen dos seguidas iguales. */
-export function detonate(B: Blasts, X: Ctx, p: P3, k: number, v: P3, U: P3) {
-  const f = B.fl, r = 8.4 * Math.pow(k, 0.6), c = v.clone().multiplyScalar(0.82), air = f.kind[0] === 'vacio', g = air ? null : pie(X, p, U), n = ++B.giro, pick = (): Kind => (Math.random() < 0.78 ? f.kind[(n + 1) % f.kind.length]! : f.kind[n % f.kind.length]!);
+export function detonate(B: Blasts, X: Ctx, p: P3, k: number, v: P3, U: P3) { marcas.crater(p, k);
+  const r = 8.4 * Math.pow(k, 0.6), q0 = p.clone(), fuera = echaFuera(q0, r); if (fuera) p = q0; /* fuera de la calzada que viene: revienta al lado, igual de grande */ const f = B.fl, c = v.clone().multiplyScalar(0.82), air = f.kind[0] === 'vacio', g = air || fuera ? null : pie(X, p, U), n = ++B.giro, pick = (): Kind => (Math.random() < 0.78 ? f.kind[(n + 1) % f.kind.length]! : f.kind[n % f.kind.length]!);
   if (k < 3.6 && B.reloj - B.gran < 1.5 && p.distanceTo(B.granP) < 60) { petardo(B, X, rr(0.05, 0.9), p.clone(), r * 0.8, c, U, pick(), k, air); return; } // ya hay una gigante en marcha: se suma a ella
   if (k >= 3.6) { gigante(B, X, p, k, c.multiplyScalar(1.16), r, U, g, air); return; } // viaja casi a nuestro paso: hay que poder verla
   golpe(B, X, p, k, c, r, U, air); let m = Math.min(4, 1 + Math.round(k * 1.2));
