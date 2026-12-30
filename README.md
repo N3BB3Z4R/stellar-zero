@@ -2,14 +2,14 @@
 
 <h1 align="center">Stellar Zero</h1>
 
-<p align="center"><b>Outrun a machine that eats the road. 800 km/h, 42 impossible tracks, in your browser.</b></p>
+<p align="center"><b>Outrun a machine that eats the road. 800 km/h over impossible tracks, in your browser.</b></p>
 
 <p align="center">
   <a href="https://n3bb3z4r.github.io/stellar-zero/"><b>▶ Play it now</b></a> &nbsp;·&nbsp;
   <a href="#how-to-fly">How to fly</a> &nbsp;·&nbsp;
   <a href="#the-warlords">Warlords</a> &nbsp;·&nbsp;
   <a href="#the-escape">The Escape</a> &nbsp;·&nbsp;
-  <a href="#fourteen-worlds">Worlds</a> &nbsp;·&nbsp;
+  <a href="#the-worlds">Worlds</a> &nbsp;·&nbsp;
   <a href="#under-the-hood">Under the hood</a> &nbsp;·&nbsp;
   <a href="#run-it-locally">Run it locally</a>
 </p>
@@ -42,7 +42,7 @@ You need a recent desktop browser with WebGPU (Chrome, Edge or Firefox) and, ide
 
 Your guns fire themselves: you do the flying. Keys can be remapped. The game starts in English; switch to Spanish in *Settings*. Your settings, best times, medals and ghosts are kept in your browser (`localStorage`): nothing leaves your computer, and they are still there next time.
 
-Finishing a map opens the next one. In a hurry? *Settings → Assists → Unlock every map* opens all 42.
+Finishing a map opens the next one. In a hurry? *Settings → Assists → Unlock every map* opens them all.
 
 ## How to fly
 
@@ -86,9 +86,9 @@ Each finish has two exits. Left is safe and gives you a life. Right is hard: a d
 
 <p align="center"><img src="docs/workshop.jpg" alt="The workshop: choose one of three upgrades" width="80%"></p>
 
-Your best times and ghosts belong to the 42 single tracks. Upgrades never touch them, so a record is always a fair one.
+Your best times and ghosts belong to the single tracks. Upgrades never touch them, so a record is always a fair one.
 
-## Fourteen worlds
+## The worlds
 
 Three tracks each. Gravity, weather and light change from world to world, and every track has one very big moment halfway through.
 
@@ -121,7 +121,7 @@ Three tracks each. Gravity, weather and light change from world to world, and ev
 - **Real fire.** The explosions are fluid simulations made in Blender, baked with their lighting and temperature, and relit in the game.
 - **The same race every time.** The simulation runs at a fixed 120 steps per second and never depends on the frame rate. Enemies only read it: they can hurt you, but they never change your speed or your clock.
 - **A cockpit of glass and wire.** Nixie digits for speed, one vacuum tube for every eighth of fuel, a magic-eye tube that closes on the perfect moment to bounce, an oscilloscope on the engine and a cathode-ray rear view. Sunlight and explosions reach the metal from the side they come from, and hard hits crack the glass.
-- **A robot plays every level.** The test pilot finds a route through all 42 tracks, both cruising and flat out, then flies them with human-sized errors, thousands of times, to find the metre where people would fall. That is how the gaps are tuned.
+- **A robot plays every level.** The test pilot finds a route through every track, both cruising and flat out, then flies them with human-sized errors, thousands of times, to find the metre where people would fall. That is how the gaps are tuned.
 - **Modelled in code.** The ship, the raiders, the warlords and the scenery come out of Blender scripts kept in this repository.
 - **An engine you can hear working.** The exhaust note is synthesised live from combustion pulses, in WebAssembly, as you open the throttle. Music and explosions are generated too: there is not one recorded sound.
 
@@ -147,7 +147,7 @@ npm run dev        # http://localhost:5180
 Useful URL parameters: `?nivel=7` jumps to a level, `&auto=80` hands it to the autopilot, `&lang=en` or `&lang=es` sets the language. The code and its comments are in Spanish.
 
 ```
-src/levels    the 42 tracks, written as code
+src/levels    the tracks, written as code
 src/decorado  what stands around each of them
 src/sim       physics, 120 steps per second, no rendering
 src/render    materials, lighting, worlds, post-processing
