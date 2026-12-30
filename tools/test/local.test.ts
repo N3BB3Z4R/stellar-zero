@@ -1,0 +1,5 @@
+// El conmutador de «todos abiertos» solo sale en local: qué direcciones cuentan como tal.
+import { test } from 'node:test'; import assert from 'node:assert/strict'; import { esLocal } from '../../src/ui/local.ts'; import { abierto } from '../../src/ui/store.ts';
+test('es local', () => { for (const h of ['localhost', 'LOCALHOST', 'juego.localhost', 'mi-pc.local', '127.0.0.1', '127.1.2.3', '[::1]', '10.0.0.4', '192.168.1.20', '172.16.0.1', '172.31.255.9']) assert.ok(esLocal(h), h); });
+test('no lo es', () => { for (const h of ['', 'n3bb3z4r.github.io', 'localhost.malo.com', 'localhost.', 'local', '127.0.0.1.malo.com', '10.malo.com', '10.0.0', '192.169.1.1', '172.15.0.1', '172.32.0.1', '8.8.8.8']) assert.ok(!esLocal(h), h); });
+test('abrir todos no toca lo ganado', () => { const s: any = { settings: { abreTodos: false }, abiertos: ['w1l1'] }; assert.ok(abierto(s, 'w1l1') && !abierto(s, 'w14l3')); s.settings.abreTodos = true; assert.ok(abierto(s, 'w14l3')); s.settings.abreTodos = false; assert.ok(!abierto(s, 'w14l3')); assert.deepEqual(s.abiertos, ['w1l1']); });

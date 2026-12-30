@@ -92,6 +92,10 @@ Your best times and ghosts belong to the single tracks. Upgrades never touch the
 
 Three tracks each. Gravity, weather and light change from world to world, and every track has one very big moment halfway through.
 
+<p align="center"><img src="docs/levels.jpg" alt="The level select screen: the three tracks of Storm City with their best times and medals, and a strip along the bottom with every world, its medals and how far the ship has got" width="100%"></p>
+
+The strip along the bottom is the whole journey, in order, with the medals you hold on each track. The ship marks how far you have got. The Harvester is never far behind.
+
 | | World | What happens there |
 |---|---|---|
 | 1 | **Cloud Reef** | Coral islands over a pink sea of clouds, and a leviathan passing between them |
@@ -145,6 +149,8 @@ npm run dev        # http://localhost:5180
 | `node tools/shots/tarde.ts 7` | Checks that no shader is compiled mid-race |
 
 Useful URL parameters: `?nivel=7` jumps to a level, `&auto=80` hands it to the autopilot, `&lang=en` or `&lang=es` sets the language. The code and its comments are in Spanish.
+
+When the game runs on `localhost` or your own network, the level screen has a switch at the bottom left: *Normal progress* or *All open*. It opens every track without touching your times or medals, and you can switch back at any moment.
 
 ```
 src/levels    the tracks, written as code

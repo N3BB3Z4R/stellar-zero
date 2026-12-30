@@ -3,6 +3,7 @@ import * as THREE from 'three/webgpu';
 import type { Game } from '../game.ts';
 import { wordmark } from '../ui/art.ts';
 import { L, getLang } from '../ui/i18n.ts';
+import { esLocal } from '../ui/local.ts';
 import { SIGNALS } from '../ui/senales.ts';
 import { saveStore } from '../ui/store.ts';
 import { clock, type Ui } from '../ui/ui.ts';
@@ -30,7 +31,7 @@ export function cierraDia(g: Game, n: MarcaDia): { record: boolean; antes?: Marc
 /** El resumen de siempre, con su botón de tarjeta. */
 export function finCon(g: Game, d: DatosFin): void { const D: DatosFin = { ...d, tarjeta: () => abre(g, D, () => fin(g.ui, D)) }; fin(g.ui, D); }
 
-const pagina = () => { const u = /^(localhost|127\.)/.test(location.hostname) ? document.querySelector<HTMLMetaElement>('meta[property="og:url"]')?.content : null; return u ?? location.origin + location.pathname; };
+const pagina = () => { const u = esLocal(location.hostname) ? document.querySelector<HTMLMetaElement>('meta[property="og:url"]')?.content : null; return u ?? location.origin + location.pathname; };
 /** Un dibujo de la interfaz, suelto: se lleva dentro los estilos que en la página le da la hoja. */
 async function imagen(svg: string, w: number, h: number, vars: string, reglas = ''): Promise<HTMLImageElement> {
   const i = new Image(w, h); i.src = 'data:image/svg+xml,' + encodeURIComponent(svg.replace('<svg ', `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" style="${vars}" `).replace('>', `><style>${reglas}</style>`)); await i.decode(); return i;

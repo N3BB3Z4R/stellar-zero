@@ -19,6 +19,7 @@ export interface Prestado {
   s: HTMLElement; store: Store; /** Los del viaje, en su orden: tres por mundo. */ levels: LevelInfo[]; /** Número del mapa en el que se empieza, y del que toca. */ en: number; sigue: number; /** Contenido de la banda de La Huida. */ banda: string; quieto: boolean;
   /** `paso`: ¿se elige con solo pasar el ratón por encima? */ item(e: HTMLElement, it: Item, paso?: boolean): void;
   foco(e: HTMLElement, sonido?: boolean): void; volver(): void; huida(): void; juega(i: number): void; niega(e: HTMLElement): void; mira(i: number): void; tinta(w: number): void; suena(): void; /** Una medalla ha subido: hay que guardar. */ sucio(): void; /** Pone o quita de la nave el arma de ese caudillo. */ trofeo(n: number): void;
+  /** Cambia entre el progreso normal y todos los mapas abiertos. Solo viene al jugar en local. */ todos?(): void;
   queda(lv: LevelInfo): ReturnType<typeof falta>; vistos(lv: LevelInfo): number;
 }
 export interface Mando { filas: HTMLElement[][]; mueve(a: Dir, r: number): void; pestana(d: number): void; empieza(): void }
@@ -49,10 +50,10 @@ export function viaje(p: Prestado): Mando {
     <button class="hu-banda">${p.banda}</button>
     <section class="v-mundo"><div class="num"><i></i><b></b></div><div class="rot"><div class="v-pasa"><button data-d="-1" tabindex="-1" aria-label="${T.anterior}"><kbd>Q</kbd></button><span></span><button data-d="1" tabindex="-1" aria-label="${T.siguiente}"><kbd>E</kbd></button></div><h2></h2><p></p></div></section>
     <div class="v-fichas"><button class="ec-lv"></button><button class="ec-lv"></button><button class="ec-lv"></button><button class="v-tro"></button></div>
-    <div class="v-ruta ec-strip"><div class="paradas">${MUNDOS.map((c, m) => { const lvs = levels.slice(m * 3, m * 3 + 3), ob = lvs.every(l => enObras(l.id)); return `<button class="v-par${m <= nave ? ' hecho' : ''}${m === nave ? ' nave' : ''}${entra(m) ? '' : ' cerrado'}" style="--c:${SIGNALS[c]}" aria-label="${T.world(m + 1)}: ${L.worlds[c]}"><i class="riel"></i>${m === Math.max(0, nave - 1) ? `<svg class="v-maq${nave ? '' : ' sale'}" viewBox="-176 -162 216 198" aria-hidden="true">${COSECHADORA}</svg>` : ''}${m === nave ? `<svg class="v-nave" viewBox="-46 -17 74 24" aria-hidden="true">${NAVE_LADO}</svg>` : ''}<span class="foto">${estampa(c)}<b>${m + 1}</b>${entra(m) ? '' : LOCK}${ob ? '<i class="ob"></i>' : ''}</span><em>${T.cortos[c]}</em><span class="mar">${marcas(m)}</span></button>`; }).join('')}</div>
+    <div class="v-ruta ec-strip"><div class="paradas">${MUNDOS.map((c, m) => { const lvs = levels.slice(m * 3, m * 3 + 3), ob = lvs.every(l => enObras(l.id)); return `<button class="v-par${m <= nave ? ' hecho' : ''}${m === nave ? ' nave' : ''}${entra(m) ? '' : ' cerrado'}" style="--c:${SIGNALS[c]}" aria-label="${T.world(m + 1)}: ${L.worlds[c]}"><i class="riel"></i>${m === Math.max(0, nave - 1) ? `<svg class="v-maq${nave ? '' : ' sale'}" viewBox="-176 -162 216 198" aria-hidden="true">${COSECHADORA}</svg>` : ''}${m === nave ? `<svg class="v-nave" viewBox="-46 -17 74 24" aria-hidden="true">${NAVE_LADO}</svg>` : ''}<span class="foto">${estampa(c)}<b>${m + 1}</b>${LOCK}${ob ? '<i class="ob"></i>' : ''}</span><em>${T.cortos[c]}</em><span class="mar">${marcas(m)}</span></button>`; }).join('')}</div>${p.todos ? `<button class="v-todos" role="switch" aria-label="${L.settings.abreTodos[0]}" title="${L.settings.abreTodos[1]}"><small>${T.todos.que}</small><span class="seg">${T.todos.no}</span><span class="seg">${T.todos.si}</span></button>` : ''}
       <footer class="ec-legend"><span><kbd>Q</kbd><kbd>E</kbd><kbd class="pad">LB</kbd><kbd class="pad">RB</kbd>${T.mundo}</span><span><kbd>${L.keys.Enter}</kbd><kbd class="pad">A</kbd>${L.legend.play}</span><span><kbd>Esc</kbd><kbd class="pad">B</kbd>${L.legend.back}</span></footer></div>`;
   const q = (sel: string) => s.querySelector<HTMLElement>(sel)!, todas = (sel: string) => [...s.querySelectorAll<HTMLElement>(sel)];
-  const tro = q('.v-tro') as HTMLButtonElement, atras = q('.ec-back'), banda = q('.hu-banda'), fichas = todas('.v-fichas .ec-lv'), paradas = todas('.v-par'), rotulo = q('.v-mundo'), caja = q('.v-fichas');
+  const tro = q('.v-tro') as HTMLButtonElement, atras = q('.ec-back'), banda = q('.hu-banda'), fichas = todas('.v-fichas .ec-lv'), paradas = todas('.v-par'), rotulo = q('.v-mundo'), caja = q('.v-fichas'), todos = s.querySelector<HTMLElement>('.v-todos');
 
   /** Una ficha: lo de siempre a la izquierda y, solo en la elegida, el consejo y los datos de la mejor vuelta. */
   function ficha(j: number): void {
@@ -79,13 +80,19 @@ export function viaje(p: Prestado): Mando {
   function pon(m: number, j = k): void {
     if (m === w) return elige(j);
     const d = Math.sign(m - w), antes = w, c = MUNDOS[m]!, pasa = entra(m), falta = pasa ? null : llave(m * 3); w = m; p.tinta(c); rotulo.classList.toggle('cerrado', !pasa);
-    q('.num b').textContent = String(w + 1); q('.num i').innerHTML = estampa(c); q('.v-pasa span').innerHTML = `${T.world(w + 1)} <small>/ ${N}</small>${w === nave ? `<em>${T.nuevo}</em>` : ''}`; q('.rot h2').textContent = L.worlds[c]!; q('.rot p').innerHTML = falta ? `${LOCK}${T.seAbre(nombre(falta))}` : esc(T.frases[c]!);
+    q('.num b').textContent = String(w + 1); q('.num i').innerHTML = estampa(c); q('.v-pasa span').innerHTML = `${T.world(w + 1)} <small>/ ${N}</small>${w === nave ? `<em>${T.nuevo}</em>` : ''}`; { const h = q('.rot h2'), n = L.worlds[c]!; h.textContent = n; h.style.setProperty('--n', String(n.length)); h.style.setProperty('--p', String(Math.max(...n.split(' ').map((x) => x.length)))); } q('.rot p').innerHTML = falta ? `${LOCK}${T.seAbre(nombre(falta))}` : esc(T.frases[c]!);
     for (const b of todas('.v-pasa button')) (b as HTMLButtonElement).disabled = !paradas[w + Number(b.dataset.d)];
     paradas.forEach((e, n) => e.classList.toggle('aqui', n === w));
     for (let n = 0; n < 3; n++) ficha(n); vitrina();
     elige(j);
     if (antes >= 0 && !p.quieto) for (const [e, t] of [[rotulo, 170], [caja, 230]] as const) { for (const x of e.getAnimations()) x.cancel(); e.animate([{ opacity: 0, transform: `translateX(${d * 3}em)` }, { opacity: 1, transform: 'none' }], { duration: t, easing: 'cubic-bezier(.2,.8,.2,1)' }); }
   }
+  /** Lo que se puede abrir ha cambiado: candados de la ruta, rótulo y fichas, sin moverse de sitio. */
+  function candados(): void {
+    const m = w, si = store.settings.abreTodos; paradas.forEach((e, n) => e.classList.toggle('cerrado', !entra(n))); if (m >= 0) { w = -1; pon(m); }
+    todos?.setAttribute('aria-checked', String(si)); todos?.querySelectorAll('.seg').forEach((e, n) => e.classList.toggle('cur', si === !!n));
+  }
+  const conmuta = () => { p.todos!(); candados(); };
   /** Al mundo de al lado, sin soltar la fila en la que se estaba. */
   function cambia(d: number, enRuta: boolean, j = k): void { if (!paradas[w + d]) return; pon(w + d, j); p.foco(enRuta ? paradas[w]! : fichas[k]!, false); p.suena(); }
 
@@ -93,18 +100,20 @@ export function viaje(p: Prestado): Mando {
   const items: Item[] = fichas.map((e, j) => ({ ok: () => (abierto(w * 3 + j) ? p.juega(levels[w * 3 + j]!.index) : p.niega(e)), focus: () => elige(j) }));
   fichas.forEach((e, j) => p.item(e, items[j]!)); p.item(tro, { ok: () => { if (!tro.disabled) { p.trofeo(MUNDOS[w]!); vitrina(); } } }, false);
   paradas.forEach((e, m) => p.item(e, { focus: () => pon(m), ok: () => p.foco(fichas[k]!, false) }, false));
+  if (todos) { p.item(todos, { ok: conmuta }); candados(); }
   for (const b of todas('.v-pasa button')) b.addEventListener('click', () => cambia(Number(b.dataset.d), false));
   s.addEventListener('wheel', e => { const t = performance.now(), v = Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX; if (Math.abs(v) < 4 || t < rueda) return; rueda = t + 220; cambia(Math.sign(v), paradas[w]!.classList.contains('on')); }, { passive: true });
 
   return {
-    filas: [[atras], [banda], fichas, paradas, [tro]],
+    filas: [[atras], [banda], fichas, paradas, [tro], ...(todos ? [[todos]] : [])],
     pestana: d => cambia(d, paradas[w]!.classList.contains('on')),
     mueve(a, r) {
       const d = a === 'left' ? -1 : 1, conBanda = banda.offsetParent !== null;
+      if (r === 5) { if (a === 'up') p.foco(paradas[w]!); else if (a !== 'down' && store.settings.abreTodos !== d > 0) { p.suena(); conmuta(); } return; }
       if (r === 4) { const e = a === 'down' ? fichas[2]! : a === 'left' ? fichas[1]! : a === 'up' ? (conBanda ? banda : atras) : null; if (e) p.foco(e); else cambia(1, false, 0); }
       else if (a === 'up' && r === 2 && k === 2 && !tro.hidden && !tro.disabled) p.foco(tro);
       else if (a === 'up') { const e = r === 3 ? fichas[k]! : r === 2 && conBanda ? banda : r ? atras : null; if (e) p.foco(e); }
-      else if (a === 'down') { const e = r === 0 && conBanda ? banda : r < 2 ? fichas[k]! : r === 2 ? paradas[w]! : null; if (e) p.foco(e); }
+      else if (a === 'down') { const e = r === 0 && conBanda ? banda : r < 2 ? fichas[k]! : r === 2 ? paradas[w]! : todos; if (e?.offsetParent) p.foco(e); }
       else if (r === 3) cambia(d, true);
       else if (r === 2) { const e = fichas[k + d]; if (e && !e.hidden) p.foco(e); else cambia(d, false, d > 0 ? 0 : 2); }
       else if (r === 1 ? d < 0 : d > 0 && conBanda) p.foco(r ? atras : banda);

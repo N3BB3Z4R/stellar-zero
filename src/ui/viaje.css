@@ -13,7 +13,8 @@
 .cerrado .est .a { fill: color-mix(in srgb, var(--c) 20%, #0a1920); } .cerrado .est :is(.b, .c, .f) { fill: #040d12; } .cerrado .est :is(.l, .e) { fill: color-mix(in srgb, var(--c) 34%, #0a1920); } .cerrado .est .t { stroke: color-mix(in srgb, var(--c) 45%, #0a1920); }
 
 /* rótulo: la estampa en grande, con el número troquelado en una placa del color del mundo */
-.v-mundo { --c: var(--sig); margin-top: auto; display: flex; align-items: stretch; gap: 2.4em; padding-left: 1.1em; flex: none; }
+/* A la derecha se guarda el sitio de La Huida y del trofeo; el nombre mengua si no cabe en lo que queda (--n, sus letras; --p, las de su palabra más larga, que en el móvil va en dos líneas). */
+.v-mundo { --c: var(--sig); --tam: 4.7em; margin-top: auto; display: flex; align-items: stretch; gap: 2.4em; padding: 0 28em 0 1.1em; flex: none; }
 .v-mundo .num { position: relative; flex: none; width: 17.6em; height: 11em; isolation: isolate; color: var(--ink); }
 .v-mundo .num i { position: absolute; inset: 0; transform: skewX(-7deg); overflow: hidden; border: 2px solid var(--sig); background: var(--ink); } .v-mundo .num .est { transform: skewX(7deg) scale(1.14); }
 .v-mundo .num b { position: absolute; left: -.16em; bottom: -.12em; min-width: 1.25em; text-align: center; isolation: isolate; font: 700 4.6em/1.05 var(--cond); font-stretch: 75%; letter-spacing: -.03em; padding: 0 .16em; }
@@ -21,9 +22,9 @@
 .v-mundo.cerrado .num i { border-color: color-mix(in srgb, var(--sig) 55%, #0a1920); }
 .v-mundo .rot p .ec-lock { width: 1.15em; height: 1.15em; margin-right: .5em; vertical-align: -.16em; } .v-mundo.cerrado h2 { color: color-mix(in srgb, var(--sig) 45%, var(--bone)); }
 .v-pasa span small { font-size: 1em; opacity: .6; } .v-pasa em { font-style: normal; margin-left: .9em; padding: .02em .6em; background: var(--sig); color: var(--ink); text-shadow: none; }
-.v-mundo .rot { display: flex; flex-direction: column; justify-content: center; gap: .35em; text-shadow: 0 0 .7em rgb(6 19 26 / .9), 0 1px 2px #06131a; }
-.ec .v-mundo h2 { font-size: 4.7em; font-weight: 700; line-height: .95; color: var(--sig); white-space: nowrap; }
-.v-mundo p { text-shadow: 0 0 .25em #06131a, 0 0 .5em #06131a, 0 1px 2px #06131a; font-size: 1.3em; line-height: 1.35; max-width: 32em; }
+.v-mundo .rot { flex: 1; min-width: 0; container-type: inline-size; display: flex; flex-direction: column; justify-content: center; gap: .35em; text-shadow: 0 0 .7em rgb(6 19 26 / .9), 0 1px 2px #06131a; }
+.ec .v-mundo h2 { font-size: min(var(--tam), calc(238cqi / var(--n, 12))); font-weight: 700; line-height: .95; color: var(--sig); white-space: nowrap; }
+.v-mundo p { text-shadow: 0 0 .25em #06131a, 0 0 .5em #06131a, 0 1px 2px #06131a; font-size: 1.3em; line-height: 1.35; max-width: 32em; text-wrap: balance; }
 .v-pasa { display: flex; align-items: center; gap: .8em; font: 600 1.15em var(--cond); letter-spacing: .06em; }
 .v-pasa button:hover kbd { background: var(--bone); color: var(--ink); } .v-pasa button:disabled { opacity: .25; cursor: default; } .v-pasa kbd { background: rgb(6 19 26 / .8); }
 
@@ -72,6 +73,7 @@
 .v-par .foto { position: relative; display: block; width: 100%; aspect-ratio: 8 / 5; overflow: hidden; border: 2px solid color-mix(in srgb, var(--c) 55%, #0d222c); transition: transform var(--fast) ease-out; }
 .v-par .foto b { position: absolute; left: 0; top: 0; min-width: 1.5em; padding: 0 .3em; text-align: center; font-weight: 700; font-size: 1.05em; line-height: 1.3; background: rgb(6 19 26 / .86); color: var(--c); }
 .v-par .foto .ec-lock { position: absolute; right: .2em; top: .2em; width: 1.2em; height: 1.2em; color: var(--bone); }
+.v-par:not(.cerrado) .foto .ec-lock { display: none; }
 .v-par .foto .ob { position: absolute; left: 0; right: 0; bottom: 0; height: .5em; background: repeating-linear-gradient(-52deg, #ffc91f 0 .5em, #15130d .5em 1em); }
 .v-par.cerrado .foto { border-color: color-mix(in srgb, var(--c) 28%, #0d222c); } .v-par.cerrado .ob { filter: brightness(.6); }
 .v-par em { font-style: normal; font-weight: 600; font-size: 1.05em; line-height: 1.35; margin-top: .2em; white-space: nowrap; color: var(--bone); } .v-par.cerrado em { color: rgb(236 230 216 / .62); }
@@ -80,13 +82,17 @@
 .v-par .mar { display: flex; gap: .36em; height: .9em; align-items: center; font-size: .95em; } .v-par .mar span { display: flex; gap: .1em; }
 .v-par u { width: .36em; height: .6em; transform: skewX(-7deg); background: rgb(236 230 216 / .22); } .v-par u.si { background: var(--c); } .v-par .pla u { background: #e6fbff; box-shadow: 0 0 .4em rgb(140 230 255 / .9); } .v-par .ob u { height: .2em; background: rgb(255 201 31 / .55); }
 .v-ruta .ec-legend { position: absolute; right: 4.4em; bottom: .8em; padding: 0; background: none; }
+/* solo al jugar en local: progreso normal o todos los mapas abiertos */
+.ec .v-todos { position: absolute; left: 4.4em; bottom: .55em; display: flex; align-items: center; white-space: nowrap; }
+.v-todos small { font: 400 1em var(--cond); font-stretch: 75%; color: var(--dim); margin-right: .9em; } .v-todos .seg + .seg { margin-left: -1px; }
+.ec .v-todos.on small { color: var(--bone); } .ec .v-todos.on .seg { border-color: var(--bone); } .ec .v-todos.on .seg.cur { background: var(--sig); border-color: var(--sig); }
 
-@media (max-width: 1100px) { .ec .v-mundo h2 { font-size: 3.4em; } .ec-lv.sel .mas { display: none; } .ec-lv.sel .yo { flex: 1; } .ec-lv .n { font-size: 1.25em; } .ec-lv .cab { gap: .5em; padding-left: 1.7em; padding-right: .7em; } .v-par em { font-size: .92em; } .v-par .mar { font-size: .8em; } }
+@media (max-width: 1100px) { .v-mundo { --tam: 3.4em; padding-right: 23em; } .ec-lv.sel .mas { display: none; } .ec-lv.sel .yo { flex: 1; } .ec-lv .n { font-size: 1.25em; } .ec-lv .cab { gap: .5em; padding-left: 1.7em; padding-right: .7em; } .v-par em { font-size: .92em; } .v-par .mar { font-size: .8em; } }
 @media (max-width: 960px) { .ec-layer.levels .ec-screen { padding: 1.6em 2em 0; } .v-ruta { margin: 0 -2em; padding: .1em 1em 3.1em; } .v-ruta .paradas { grid-template-columns: repeat(7, minmax(0, 1fr)); } .v-par:first-child .riel { left: -2em; } .v-par:last-child .riel { right: -2em; } .v-mundo .num { width: 12.8em; height: 8em; } .v-mundo { gap: 1.8em; padding-right: 7em; } .ec-lv:not(.sel) .cab i { display: none; } .ec-lv:not(.sel) .n { font-size: 1.12em; } .ec-lv:not(.sel) .cue { padding: .7em 1em .6em 1.3em; } .ec-lv:not(.sel) :is(.f, .a) { font-size: .95em; } .ec-lv:not(.sel).obras .cue { padding-bottom: 1.5em; }
   .v-ruta .paradas:not(:has(.v-par:nth-child(n+8) > svg)) .v-par:nth-child(n+8) { padding-top: 1.9em; } .v-ruta .paradas:not(:has(.v-par:nth-child(n+8) > svg)) .v-par:nth-child(n+8) .riel { top: 1.05em; } }
-@media (max-width: 700px) { .ec .ec-layer.levels .hu-banda { position: relative; right: auto; top: auto; width: calc(100% - 1.6em); max-width: none; flex: none; margin: 1.2em .8em 0; padding-top: 2.1em; } .v-mundo { gap: 1.4em; padding-right: 5.6em; } .v-mundo .num { width: 8.8em; height: 5.5em; align-self: center; } .v-mundo .num b { font-size: 2.8em; } .ec .v-mundo h2 { font-size: 2.2em; } .v-mundo p { font-size: 1.05em; }
-  .v-fichas { flex-direction: column; height: auto; gap: .8em; } .ec .v-fichas .ec-lv, .ec .v-fichas .ec-lv.sel { flex: none; align-self: stretch; height: 3em; } .ec .v-fichas .ec-lv.sel { height: 13.4em; } .ec-lv:not(.sel) .cue { display: none; } .ec-lv:not(.sel) .cinta { left: auto; right: 4em; bottom: -.5em; height: 1.35em; padding: 0 1.2em; font-size: .85em; } .v-ruta .ec-legend { display: none; } .v-ruta { padding-bottom: 1.2em; } .ec-layer.levels .total .pla, .ec-layer.levels .total .ata { display: none; } .ec-lv:not(.sel) .cab i { display: inline; } .ec-lv:not(.sel) .n { font-size: 1.25em; } }
-@media (max-height: 640px) { .v-mundo p { display: none; } .v-mundo .num { width: 11.2em; height: 7em; } .v-mundo .num b { font-size: 3.4em; } }
+@media (max-width: 700px) { .ec .ec-layer.levels .hu-banda { position: relative; right: auto; top: auto; width: calc(100% - 1.6em); max-width: none; flex: none; margin: 1.2em .8em 0; padding-top: 2.1em; } .v-mundo { gap: 1.4em; padding-right: 5.6em; } .v-mundo .num { width: 8.8em; height: 5.5em; align-self: center; } .v-mundo .num b { font-size: 2.8em; } .ec .v-mundo h2 { font-size: min(2.2em, calc(238cqi / var(--p, 10))); white-space: normal; text-wrap: balance; } .v-mundo p { display: none; }
+  .v-fichas { flex-direction: column; height: auto; gap: .8em; } .ec .v-fichas .ec-lv, .ec .v-fichas .ec-lv.sel { flex: none; align-self: stretch; height: 3em; } .ec .v-fichas .ec-lv.sel { height: 13.4em; } .ec-lv:not(.sel) .cue { display: none; } .ec-lv:not(.sel) .cinta { left: auto; right: 4em; bottom: -.5em; height: 1.35em; padding: 0 1.2em; font-size: .85em; } .v-ruta .ec-legend, .ec .v-todos { display: none; } .v-ruta { padding-bottom: 1.2em; } .ec-layer.levels .total .pla, .ec-layer.levels .total .ata { display: none; } .ec-lv:not(.sel) .cab i { display: inline; } .ec-lv:not(.sel) .n { font-size: 1.25em; } }
+@media (min-width: 701px) and (max-height: 640px) { .v-mundo p { display: none; } .v-mundo .num { width: 11.2em; height: 7em; } .v-mundo .num b { font-size: 3.4em; } }
 
 /* el arma del caudillo, de pie sobre la tercera ficha */
 .v-fichas { position: relative; }
@@ -99,9 +105,9 @@
 .tro-dib.sil .a, .tro-dib.sil .b, .tro-dib.sil .c { fill: #34474f; } .tro-dib.sil .r { stroke: #34474f; }
 .v-tro .rotu { display: flex; flex-direction: column; max-width: 15em; } .v-tro .rotu b { font-size: 1.25em; font-weight: 600; line-height: 1.15; } .v-tro:not(.mia) .rotu b { font-size: 1.05em; font-weight: 400; } .v-tro small { font-size: 1.05em; color: var(--dim); } .v-tro.puesta small { color: var(--sig); }
 @media (max-width: 960px) { .v-tro .rotu { display: none; } .ec .v-tro { padding: 0 .8em; } .v-maq { zoom: .8; } }
-@media (max-width: 700px) { .ec .v-tro { height: 4em; padding: 0 .5em; } .v-tro .dib { width: 3.2em; height: 3.2em; } .v-mundo { padding-right: 6.4em; } .v-mundo p { max-width: calc(100vw - 20.5em); } .v-pasa { gap: .6em; } .v-pasa span { white-space: nowrap; } .v-pasa span small:has(+ em) { display: none; } }
+@media (max-width: 700px) { .ec .v-tro { height: 4em; padding: 0 .5em; } .v-tro .dib { width: 3.2em; height: 3.2em; } .v-mundo { padding-right: 6.4em; } .v-pasa { gap: .6em; } .v-pasa span { white-space: nowrap; } .v-pasa em { display: none; } @media (max-width: 385px) { .v-pasa small { display: none; } } .v-par em { font-size: .82em; } }
 /* Móvil en vertical: lo que sobra de alto se quita de los textos, nunca de los mundos */
-@media (max-width: 700px) and (max-height: 930px) { .ec .hu-banda .l { display: none; } .ec .ec-layer.levels .hu-banda { padding-top: 1.7em; margin-top: .6em; } .v-mundo p { display: none; } .ec .v-fichas .ec-lv.sel { height: 12em; } .v-par .mar { display: none; } }
+@media (max-width: 700px) and (max-height: 930px) { .v-mundo { padding-right: 1em; } .ec .hu-banda .l { display: none; } .ec .ec-layer.levels .hu-banda { padding-top: 1.7em; margin-top: .6em; } .ec .v-fichas .ec-lv.sel { height: 12em; } .v-par .mar { display: none; } }
 @media (max-width: 700px) and (max-height: 760px) { .ec .ec-layer.levels .hu-banda { padding: .9em 1.6em .6em 2em; } .ec .hu-banda b { font-size: 2em; } .ec .v-fichas .ec-lv.sel { height: 10.6em; } .v-fichas { gap: .5em; } .v-par em { display: none; } }
 @media (max-width: 700px) and (max-height: 930px) { .ec .v-tro { top: auto; bottom: calc(100% + 7.7em); } }
 @media (max-width: 700px) and (max-height: 880px) { .ec .v-tro { display: none; } }

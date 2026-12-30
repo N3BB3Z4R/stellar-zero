@@ -32,6 +32,7 @@ import { CORTA } from '../run/ruta.ts';
 import { enObras, numeroDe, siguiente, VIAJE } from '../levels/viaje.ts';
 import { viaje } from './viaje.ts';
 import type { Dir } from './viaje.ts';
+import { esLocal } from './local.ts';
 const ACTIONS: (keyof Settings['keys'])[] = ['left', 'right', 'up', 'down', 'jump', 'turbo', 'warp', 'restart', 'pause'];
 export const keyName = (c: string) => L.keys[c] ?? c.replace(/^Key|^Digit/, '').replace(/^Numpad/, 'Num ');
 
@@ -147,7 +148,7 @@ export class Ui {
   showLevelSelect(world?: number): void {
     const s = this.open('levels'), cur = this.current, en = world === undefined || !cur || !this.nivel(cur.index) ? this.sigue() : cur.index; // al volver de un nivel, en él: ya está montado
     this.onBack = () => this.showTitle();
-    const v = viaje({ s, store: this.store, levels: this.levels, en, sigue: this.sigue(), banda: bandaHuida(this.recordHuida()), quieto: this.reduced.matches, item: (e, it, paso) => this.item(e, it, paso), foco: (e, son) => this.focusEl(e, son), volver: () => this.showTitle(), huida: () => this.cb.huida(), juega: i => this.play(i), niega: e => this.deny(e), mira: i => this.cb.preview(i), tinta: w => this.setWorld(w), suena: () => this.cb.sound('move'), sucio: () => { this.sucio = true; }, trofeo: n => { if (alterna(this.store.trofeos, n)) { this.sucio = true; this.guarda(); this.cb.trofeo(); } }, queda: lv => this.queda(lv), vistos: lv => this.vistos(lv) });
+    const v = viaje({ s, store: this.store, levels: this.levels, en, sigue: this.sigue(), banda: bandaHuida(this.recordHuida()), quieto: this.reduced.matches, item: (e, it, paso) => this.item(e, it, paso), foco: (e, son) => this.focusEl(e, son), volver: () => this.showTitle(), huida: () => this.cb.huida(), juega: i => this.play(i), niega: e => this.deny(e), mira: i => this.cb.preview(i), tinta: w => this.setWorld(w), suena: () => this.cb.sound('move'), sucio: () => { this.sucio = true; }, trofeo: n => { if (alterna(this.store.trofeos, n)) { this.sucio = true; this.guarda(); this.cb.trofeo(); } }, queda: lv => this.queda(lv), vistos: lv => this.vistos(lv), todos: esLocal(location.hostname) ? () => { const st = this.store.settings; st.abreTodos = !st.abreTodos; saveStore(this.store); } : undefined });
     this.grid = v.filas; this.onTab = v.pestana; this.mueve = v.mueve; v.empieza();
   }
 
@@ -412,7 +413,7 @@ export class Ui {
   }
 
   /** Consejo de manejo en su sitio: donde va el título, una idea y en grande. */
-  pista(k: string): void { this.introEl.innerHTML = `<p class="gran">${esc(L.avisos[k] ?? '')}</p>`; this.flash(this.introEl, 5000); }
+  pista(k: string): void { if (this.hud.root.hidden) return; /* en el menú, el mundo de fondo también monta su duelo */ this.introEl.innerHTML = `<p class="gran">${esc(L.avisos[k] ?? '')}</p>`; this.flash(this.introEl, 5000); }
 
   intro(info: LevelInfo, tramo = ''): void {
     this.current = info; this.setWorld(info.world);
