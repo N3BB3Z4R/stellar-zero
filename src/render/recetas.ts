@@ -4,6 +4,8 @@ type Receta = [v: number, f: number, l: number, e: number];
 /** Textos sin repetir y, por tubería, qué textos lleva. */
 export interface Libro { c: string[]; t: Receta[]; /** Aprendido al cambiar de mapa: solo lo que no estaba ya. */ parcial?: boolean; /** Cuáles de las comunes (base.rec) usa este mapa. */ b?: number[] }
 type Tuberia = GPURenderPipeline; const A_LA_VEZ = 10, CAJA = 'recetas-1';
+/** Las que vienen con el juego (public/recetas): Firefox en calidad alta, que es donde compilar se nota. Pedir otras solo dejaría un 404 en la consola. */
+const VIENEN = new Set(['q2f']);
 const cose = async (r: Response) => JSON.parse(await new Response(r.body!.pipeThrough(new DecompressionStream('gzip'))).text()) as Libro;
 class Recetas {
   private d?: GPUDevice; private ids = new Map<string, number>(); private txt: string[] = [];
@@ -29,9 +31,10 @@ class Recetas {
   private apunta(r: Receta) { const k = r.join(), h = this.listas.get(k); this.mapa.push(r); this.vistas.add(k); this.cuenta.pedidas++; if (h) this.cuenta.aciertos++; return h; }
   /** Se va a montar este mapa: a pedir lo suyo. Lo que quede por pedir del anterior se deja. */
   para(id: string, q: number) { this.quiere = { id, q }; this.primero = !this.vistas.size; if (!this.d) return; this.mapa = []; Object.assign(this.cuenta, { adelantadas: 0, pedidas: 0, aciertos: 0, de: '' }); void this.pide(id, q, ++this.vez).catch(() => 0); }
-  private url = (id: string, q: number) => `${import.meta.env.BASE_URL}recetas/q${q}${/Firefox/.test(navigator.userAgent) ? 'f' : ''}/${id}`; /* three escribe otro código para Firefox */
+  private carpeta = (q: number) => `q${q}${/Firefox/.test(navigator.userAgent) ? 'f' : ''}`; /* three escribe otro código para Firefox */
+  private url = (id: string, q: number) => `${import.meta.env.BASE_URL}recetas/${this.carpeta(q)}/${id}`;
   private async pide(id: string, q: number, vez: number) {
-    const L: Libro[] = [], mio = await this.aprendido(id, q); if (mio) L.push(mio); if (!mio || mio.parcial) { const [b, m] = await Promise.all(['base', id].map(async (f) => { const r = await fetch(this.url(f, q) + '.rec').catch(() => null); return r?.ok && !/html/.test(r.headers.get('content-type') ?? '') ? cose(r) : null; })); if (m) { if (b) L.push({ c: b.c, t: (m.b ?? []).map((i) => b.t[i]!) }); L.push(m); } } this.cuenta.de = mio ? 'aprendido' : L.length ? 'juego' : 'nada';
+    const L: Libro[] = [], mio = await this.aprendido(id, q); if (mio) L.push(mio); if ((!mio || mio.parcial) && VIENEN.has(this.carpeta(q))) { const [b, m] = await Promise.all(['base', id].map(async (f) => { const r = await fetch(this.url(f, q) + '.rec').catch(() => null); return r?.ok && !/html/.test(r.headers.get('content-type') ?? '') ? cose(r) : null; })); if (m) { if (b) L.push({ c: b.c, t: (m.b ?? []).map((i) => b.t[i]!) }); L.push(m); } } this.cuenta.de = mio ? 'aprendido' : L.length ? 'juego' : 'nada';
     let abiertas = 0, libre = () => {}; const c = this.cuenta;
     for (const b of L) { const n = b.c.map((s) => this.n(s)); for (const t of b.t) {
       while (abiertas >= A_LA_VEZ) await new Promise<void>((r) => { libre = r; });
