@@ -4,10 +4,10 @@ import type { WorldLook } from '../render/worlds.ts';
 const { Fn, If, Loop, cameraProjectionMatrix, cameraViewMatrix, clamp, cos, deltaTime, exp, float, fract, hash, instanceIndex, int, length, max, min, mix, mx_noise_vec3, normalize, positionGeometry, screenUV, sin, smoothstep, storage, struct, time, uint, uniform, uniformArray, uv, varying, vec2, vec3, vec4, instancedArray, cameraPosition, positionView, step, abs, dot } = TSL as any;
 type V = any;
 export interface Emit { p: THREE.Vector3; v: THREE.Vector3; n: number; spread: number; vel: number; life: number; size: number; color: THREE.Color; alpha: number /*0 aditivo, 1 humo*/; grav: number; drag: number; stretch: number }
-const MAXE = 80;
+const MAXE = 80, BLOQUES = 1024;
 /** Partículas en GPU: emisión por rangos, ruido turbulento, gravedad y rebote contra el plano de pista. */
 export class Particles {
-  N: number; mesh: THREE.Mesh; private head = 0; /** Fichas fijas: se copia lo que llega, así nadie reserva memoria ni puede pisar un vector prestado antes de que se lea. */ private q: Emit[] = Array.from({ length: MAXE }, () => ({ p: new THREE.Vector3(), v: new THREE.Vector3(), n: 0, spread: 0.2, vel: 2, life: 0.6, size: 0.15, color: new THREE.Color(1, 1, 1), alpha: 0, grav: 0, drag: 1, stretch: 0 })); private nq = 0; private comp: V; dtU = uniform(0.016); planeP = uniform(new THREE.Vector3()); planeN = uniform(new THREE.Vector3(0, 1, 0)); planeOn = uniform(0); up = uniform(new THREE.Vector3(0, 1, 0)); wake = uniform(new THREE.Vector4(0, 0, 0, 0));
+  N: number; mesh: THREE.Mesh; private head = 0; private geo: THREE.InstancedBufferGeometry; /** Bloques vivos, uno por fotograma y en orden: dónde empiezan, dónde acaban y hasta cuándo duran. */ private ini = new Float64Array(BLOQUES); private fin = new Float64Array(BLOQUES); private vence = new Float64Array(BLOQUES); private nb = 0; private t = 0; private lleno = -1; /** Fichas fijas: se copia lo que llega, así nadie reserva memoria ni puede pisar un vector prestado antes de que se lea. */ private q: Emit[] = Array.from({ length: MAXE }, () => ({ p: new THREE.Vector3(), v: new THREE.Vector3(), n: 0, spread: 0.2, vel: 2, life: 0.6, size: 0.15, color: new THREE.Color(1, 1, 1), alpha: 0, grav: 0, drag: 1, stretch: 0 })); private nq = 0; private comp: V; dtU = uniform(0.016); planeP = uniform(new THREE.Vector3()); planeN = uniform(new THREE.Vector3(0, 1, 0)); planeOn = uniform(0); up = uniform(new THREE.Vector3(0, 1, 0)); wake = uniform(new THREE.Vector4(0, 0, 0, 0));
   private eA: V; private eB: V; private eC: V; private eD: V; private eN = uniform(0, 'uint'); private vals: THREE.Vector4[][];
   constructor(N: number) {
     this.N = N; const pos = instancedArray(N, 'vec4'), vel = instancedArray(N, 'vec4'), col = instancedArray(N, 'vec4'), par = instancedArray(N, 'vec4'); // pos.w edad, vel.w vida, par: tamaño, gravedad, freno, estiramiento
@@ -31,14 +31,22 @@ export class Particles {
     mat.vertexNode = Fn(() => { const vp: V = cameraViewMatrix.mul(vec4(P.xyz, 1)), vv: V = cameraViewMatrix.mul(vec4(W.xyz, 0)).xy, sp = length(vv), d = mix(vec2(0, 1), vv.div(max(sp, 0.001)), step(0.01, Q.w)), sz = Q.x.mul(mix(k.mul(2.2).add(0.6), k.oneMinus().mul(0.9).add(0.1), step(C1.w, 0.01))).mul(alive), ln = sz.add(sp.mul(Q.w)), g = positionGeometry.xy, o = d.mul(g.y.mul(ln)).add(vec2(d.y.negate(), d.x).mul(g.x.mul(sz))); return cameraProjectionMatrix.mul(vec4(vp.xy.add(o), vp.z, 1)); })();
     const r = uv().sub(0.5).length().mul(2), vk = varying(k), vc: V = varying(C1), dz = smoothstep(2.5, 10, varying(cameraViewMatrix.mul(vec4(P.xyz, 1)).z.negate()));
     mat.fragmentNode = Fn(() => { const soft = smoothstep(1, 0, r), core = pow3(soft), smoke = soft.mul(soft).mul(sin(vk.mul(3.1416)).max(0)).mul(vc.w), add = core.mul(vk.oneMinus()); return vec4(vc.rgb.mul(mix(add, smoke, step(0.01, vc.w))).mul(dz), smoke.mul(dz)); })();
-    const g = new THREE.InstancedBufferGeometry(); const pl = new THREE.PlaneGeometry(1, 1); g.index = pl.index; g.setAttribute('position', pl.attributes.position); g.setAttribute('uv', pl.attributes.uv); g.instanceCount = N; this.mesh = new THREE.Mesh(g, mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 5;
+    const g = new THREE.InstancedBufferGeometry(); const pl = new THREE.PlaneGeometry(1, 1); g.index = pl.index; g.setAttribute('position', pl.attributes.position); g.setAttribute('uv', pl.attributes.uv); g.instanceCount = N; this.geo = g; this.mesh = new THREE.Mesh(g, mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 5;
   }
   emit(e: Partial<Emit> & { p: THREE.Vector3; n: number }) {
     if (this.nq >= MAXE || !(e.n >= 1)) return; const q = this.q[this.nq++]!; q.p.copy(e.p); if (e.v) q.v.copy(e.v); else q.v.set(0, 0, 0); if (e.color) q.color.copy(e.color); else q.color.setRGB(1, 1, 1);
     q.n = e.n; q.spread = e.spread ?? 0.2; q.vel = e.vel ?? 2; q.life = e.life ?? 0.6; q.size = e.size ?? 0.15; q.alpha = e.alpha ?? 0; q.grav = e.grav ?? 0; q.drag = e.drag ?? 1; q.stretch = e.stretch ?? 0;
   }
   update(r: THREE.WebGPURenderer, dt: number) {
-    this.dtU.value = dt; const [A, B, C, D, E] = this.vals; for (let i = 0; i < this.nq; i++) { const e = this.q[i]!, n = Math.min(this.N / 6, Math.floor(e.n)); A[i].set(e.p.x, e.p.y, e.p.z, e.spread); B[i].set(e.v.x, e.v.y, e.v.z, e.vel); C[i].set(e.color.r, e.color.g, e.color.b, e.life); D[i].set(e.size, e.grav, e.drag, e.alpha); E[i].set(this.head, n, e.stretch, 0); this.head = (this.head + n) % this.N; } this.eN.value = this.nq; this.nq = 0; r.compute(this.comp);
+    this.dtU.value = dt; this.t += dt; let T = 0, vida = 0; for (let i = 0; i < this.nq; i++) { const e = this.q[i]!; T += Math.min(this.N / 6, Math.floor(e.n)); vida = Math.max(vida, e.life); } this.sitio(T, vida * 1.2 + 0.1); const [A, B, C, D, E] = this.vals; for (let i = 0; i < this.nq; i++) { const e = this.q[i]!, n = Math.min(this.N / 6, Math.floor(e.n)); A[i].set(e.p.x, e.p.y, e.p.z, e.spread); B[i].set(e.v.x, e.v.y, e.v.z, e.vel); C[i].set(e.color.r, e.color.g, e.color.b, e.life); D[i].set(e.size, e.grav, e.drag, e.alpha); E[i].set(this.head, n, e.stretch, 0); this.head = (this.head + n) % this.N; } this.eN.value = this.nq; this.nq = 0; r.compute(this.comp);
+  }
+  /** Dónde van las `n` de este fotograma: el primer hueco libre, para que lo vivo quede apretado al principio y solo se dibuje eso (antes, siempre las sesenta mil). Si no caben, se pisa lo más viejo, en anillo, y se dibuja todo hasta que se vacíe. */
+  private sitio(n: number, dura: number) {
+    const { ini, fin, vence, N, t } = this; if (this.lleno >= 0) { if (n) this.lleno = Math.max(this.lleno, t + dura); if (t < this.lleno) return; this.lleno = -1; this.nb = 0; }
+    let k = 0, z = 0; for (let i = 0; i < this.nb; i++) if (vence[i]! >= t) { ini[k] = ini[i]!; fin[k] = fin[i]!; vence[k++] = vence[i]!; } this.nb = k;
+    if (n) { let a = 0, j = 0; while (j < k && ini[j]! < a + n) a = fin[j++]!; if (a + n > N || k === BLOQUES) { for (let i = 0; i < k; i++) dura = Math.max(dura, vence[i]! - t); this.lleno = t + dura; this.head = k ? fin[k - 1]! % N : 0; this.geo.instanceCount = N; return; }
+      for (let i = k; i > j; i--) { ini[i] = ini[i - 1]!; fin[i] = fin[i - 1]!; vence[i] = vence[i - 1]!; } ini[j] = a; fin[j] = a + n; vence[j] = t + dura; this.nb++; this.head = a; }
+    for (let i = 0; i < this.nb; i++) z = fin[i]!; this.geo.instanceCount = Math.max(1, z);
   }
   dispose() { this.mesh.geometry.dispose(); (this.mesh.material as THREE.Material).dispose(); this.mesh.removeFromParent(); }
 }

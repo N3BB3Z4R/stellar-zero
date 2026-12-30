@@ -10,7 +10,7 @@ import { PLACA, Piezas } from './piezas.ts';
 import { Placas } from './placas.ts';
 import { Plume } from './plume.ts';
 import type { Particles } from '../fx/particles.ts';
-import type { WorldLook } from './worlds.ts';
+import type { WorldLook } from './worlds.ts'; import { aligera } from './ligeras.ts';
 import { Trofeo } from './trofeo.ts';
 import { insiste } from './hilo.ts';
 const { clamp, floor, fract, length, step, varying, Fn, int, normalGeometry, normalLocal, positionGeometry, positionPrevious, storage, attribute, dot, cameraPosition, float, mix, mx_noise_float, normalView, positionLocal, positionViewDirection, positionWorld, pow, sin, smoothstep, time, uniform, uv, vec2, vec3, vec4, abs, normalize, max } = TSL as any;
@@ -58,7 +58,7 @@ export class ShipView {
     });
     const H = hornea({ D, NB, C, I, otros: [P, N, A, S, M].map((a) => ({ a, w: a.length / n })) }, (i) => !crudo[i] && (M[i * 4 + 3] === 1 || M[i * 4 + 3] === 2 || M[i * 4 + 3] === PLACA), (i) => crudo[i] === 2), [hp, hn, ha, hs, hm] = H.otros.map((o) => o.a) as [Float32Array, Float32Array, Float32Array, Float32Array, Float32Array];
     const g = new THREE.BufferGeometry(), set = (nm: string, a: Float32Array, w: number) => g.setAttribute(nm, new THREE.BufferAttribute(a, w)); set('position', hp, 3); set('normal', hn, 3); set('color', H.C, 4); set('uv', new Float32Array((hp.length / 3) * 2), 2); set('aPart', ha, 3); set('aBind', H.D, 3); set('aSlot', hs, 4); set('aMore', hm, 4); g.setIndex(new THREE.BufferAttribute(H.I, 1));
-    const f = (this.fused = new THREE.Mesh(g)); f.frustumCulled = false; f.castShadow = f.receiveShadow = true; f.name = 'fused'; this.root.add(f);
+    const f = (this.fused = new THREE.Mesh(g)); f.frustumCulled = false; f.castShadow = f.receiveShadow = true; f.name = 'fused'; this.root.add(f); aligera(f, 0.03, { pos: 'aBind', parte: 'aPart' });
   }
   /** Chapa, óxido, goma, cristal, ledes, librea y quien pilota, todo en un sombreador. */
   private skin(mats: Materials, look?: WorldLook): THREE.Material {

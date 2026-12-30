@@ -6,6 +6,7 @@ import type { WorldLook } from './worlds.ts';
 import { insiste } from './hilo.ts';
 import { CON } from './arquitectura.ts';
 import { MeshoptSimplifier as Mo } from 'three/addons/libs/meshopt_simplifier.module.js';
+import { aligera } from './ligeras.ts';
 export interface Piece { name: string; lod: { geo: THREE.BufferGeometry; slot: string }[][]; size: THREE.Vector3; min: THREE.Vector3; max: THREE.Vector3 }
 /** Lo mismo que `mergeVertices` de three (igual redondeo, igual orden) para atributos de coma flotante sin índice. Aquel monta un texto por vértice: 100-160 ms por pieza con el menú parado. */
 export function suelda(g: THREE.BufferGeometry) {
@@ -51,5 +52,5 @@ export class Assets {
   get(n: string) { return this.pieces.get(n) ?? null; }
   mesh(name: string, look: WorldLook, tint = 0xffffff, key?: string): THREE.Group | null { const p = this.get(name); if (!p) return null; const g = new THREE.Group(); for (const m of p.lod[0]) { const q = new THREE.Mesh(m.geo, this.mats.slot(m.slot, tint, look, { key })); q.castShadow = q.receiveShadow = true; q.userData.pieza = name; g.add(q); } return g; }
   /** Instancias troceadas por cercanía para que el recorte por cámara sirva. */
-  instances(name: string, mats: THREE.Matrix4[], look: WorldLook, lod: 0 | 1 | 2 = 0, tint = 0xffffff, shadow = true): THREE.InstancedMesh[] { const p = this.get(name); if (!p || !mats.length) return []; return (lod === 2 ? lejana(p) : p.lod[lod]!).map((m) => { const im = new THREE.InstancedMesh(m.geo, this.mats.slot(m.slot, tint, look), mats.length); mats.forEach((x, i) => im.setMatrixAt(i, x)); im.castShadow = shadow; im.receiveShadow = true; im.userData.pieza = name; im.computeBoundingSphere(); return im; }); }
+  instances(name: string, mats: THREE.Matrix4[], look: WorldLook, lod: 0 | 1 | 2 = 0, tint = 0xffffff, shadow = true): THREE.InstancedMesh[] { const p = this.get(name); if (!p || !mats.length) return []; return (lod === 2 ? lejana(p) : p.lod[lod]!).map((m) => { const im = new THREE.InstancedMesh(m.geo, this.mats.slot(m.slot, tint, look), mats.length); mats.forEach((x, i) => im.setMatrixAt(i, x)); im.castShadow = shadow; im.receiveShadow = true; im.userData.pieza = name; im.computeBoundingSphere(); if (shadow) aligera(im, 0.03); return im; }); }
 }

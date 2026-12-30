@@ -2,7 +2,7 @@
 // Todo se crea al cargar y va unido por tramos con el material colosal, que ya está compilado: son 2-3 dibujos por mundo más uno para el agua y la bruma.
 import * as THREE from 'three/webgpu';
 import * as TSL from 'three/tsl';
-import { deGolpe, junta, suelta, type Trozos } from './trozos.ts';
+import { deGolpe, junta, suelta, type Trozos } from './trozos.ts'; import { rodaja } from './ligeras.ts';
 import type { Level } from '../sim/types.ts';
 import type { Curve } from '../track/curve.ts';
 import { composer, Environment, uFogCol, uFogD, uFogSun, uHole, uSun, type Vista } from './environment.ts';
@@ -95,16 +95,17 @@ export class Vistas extends Colossal implements Vista {
   private *rellena(m: THREE.Mesh, L: Pieza[], I: THREE.Matrix4 | null): Trozos { const G: THREE.BufferGeometry[] = []; for (const p of L) { yield; G.push(this.skin(I ? p.g.applyMatrix4(I) : p.g, p.slot, p.tile ?? 12, p.tint, p.panel ?? 0)); } yield; const g = yield* junta(G); yield; g.computeBoundingSphere(); m.geometry = g; }
   private grupos = new Map<number, { L: Pieza[]; M: THREE.Matrix4 }>();
   /** Algo enorme con su propio marco, con sombra lejana. Quita lo que estorbe a la pista. Con `con`, todos los del mismo número salen en un solo dibujo; con `ya`, su geometría está hecha al volver (para repetirla con InstancedMesh): sin él se rellena más tarde y al volver está vacía. */
-  private gigante(L: Pieza[], N: THREE.Matrix4, o: { sombra?: boolean; poda?: boolean; con?: number; ya?: boolean } = {}) { const M = N.clone(); if (o.con !== undefined) { const G = this.grupos.get(o.con) ?? { L: [], M: new THREE.Matrix4().extractRotation(M).setPosition(v3().setFromMatrixPosition(M)) }; this.grupos.set(o.con, G); this.pend!.push(this.agrupa(G.L, L, M, o.poda !== false)); return null; } const m = this.lona(M); if (o.sombra !== false) casts(m); const T = this.termina(m, L, M, o.poda !== false); if (o.ya) deGolpe(T); else this.pend!.push(T); return m; }
+  private gigante(L: Pieza[], N: THREE.Matrix4, o: { sombra?: boolean; poda?: boolean; con?: number; ya?: boolean } = {}) { const M = N.clone(); if (o.con !== undefined) { const G = this.grupos.get(o.con) ?? { L: [], M: new THREE.Matrix4().extractRotation(M).setPosition(v3().setFromMatrixPosition(M)) }; this.grupos.set(o.con, G); this.pend!.push(this.agrupa(G.L, L, M, o.poda !== false)); return null; } const m = this.lona(M); if (o.sombra !== false) casts(m); const T = this.termina(m, L, M, o.poda !== false, o.ya); if (o.ya) deGolpe(T); else this.pend!.push(T); return m; }
   private *podada(L: Pieza[], M: THREE.Matrix4): Trozos<Pieza[]> { const R: Pieza[] = []; for (const q of L) { yield; const g = q.g.clone().applyMatrix4(M); if (!this.pisa(g, 3)) R.push(q); g.dispose(); } return R; }
   private *agrupa(a: Pieza[], L: Pieza[], M: THREE.Matrix4, poda: boolean): Trozos { if (poda) L = yield* this.podada(L, M); for (const q of L) { yield; q.g.applyMatrix4(M); } a.push(...L); }
-  private *termina(m: THREE.Mesh, L: Pieza[], M: THREE.Matrix4, poda: boolean): Trozos { if (poda) L = yield* this.podada(L, M); yield* this.rellena(m, L, null); }
+  private *termina(m: THREE.Mesh, L: Pieza[], M: THREE.Matrix4, poda: boolean, ya = false): Trozos { if (poda) L = yield* this.podada(L, M); yield* this.rellena(m, L, null); if (!ya) { yield; rodaja(m, this.eje()); } }
+  private eje_?: Float64Array; private eje() { return this.eje_ ??= Float64Array.from(this.K.flatMap((k) => [k.p.x, k.p.y, k.p.z])); }
   /** Piezas junto a los bordes, por ráfagas: unas cuantas seguidas a un lado o a los dos, y luego hueco para ver el abismo. */
   private borde(...a: Parameters<Vistas['bordea']>) { deGolpe(this.bordea(...a)); }
   private *bordea(f: (s: number, d: number, i: number, n: number) => Pieza[] | null, o: { n: [number, number]; paso: number; hueco: [number, number]; sep: [number, number]; dos?: number; desde?: number }): Trozos {
     let s = (o.desde ?? 70) + this.R() * 50, d = this.R() < 0.5 ? -1 : 1; while (s < this.lv.length - 140) { const n = Math.round(this.entre(...o.n)), dos = this.R() < (o.dos ?? 0.25), x = this.entre(...o.sep); for (let i = 0; i < n; i++, s += o.paso) for (const e of dos ? [-1, 1] : [d]) { yield; if (!this.recto(s)) continue; const L = f(s, e, i, n); yield; if (L) yield* this.planta(L, this.marco(s, e * (this.orilla(s, e) + x), 0, 0, e < 0 ? Math.PI : 0), s); } d = -d; s += this.entre(...o.hueco); }
   }
-  private *cierra(): Trozos { for (const G of this.grupos.values()) if (G.L.length) { const m = this.lona(G.M); casts(m); yield* this.rellena(m, G.L, G.M.clone().invert()); } this.grupos.clear(); for (const [i, L] of this.trozos) { const C = this.marco(Math.min(this.lv.length, i * TRAMO + TRAMO / 2)), m = this.lona(C); casts(m); yield* this.rellena(m, L, C.clone().invert()); this.vis.push({ m, s0: i * TRAMO - 60, s1: (i + 1) * TRAMO + 60 }); } this.trozos.clear(); yield; this.velo(); this.K = []; this.rej.clear(); }
+  private *cierra(): Trozos { const A = this.eje(); for (const G of this.grupos.values()) if (G.L.length) { const m = this.lona(G.M); casts(m); yield* this.rellena(m, G.L, G.M.clone().invert()); yield; rodaja(m, A); } this.grupos.clear(); for (const [i, L] of this.trozos) { const C = this.marco(Math.min(this.lv.length, i * TRAMO + TRAMO / 2)), m = this.lona(C); casts(m); yield* this.rellena(m, L, C.clone().invert()); yield; rodaja(m, A); this.vis.push({ m, s0: i * TRAMO - 60, s1: (i + 1) * TRAMO + 60 }); } this.trozos.clear(); yield; this.velo(); this.K = []; this.eje_ = undefined; this.rej.clear(); }
 
   // --- agua, lava y bruma: un solo dibujo para todas las del nivel
   private W = { p: [] as number[], uv: [] as number[], k: [] as number[], c: [] as number[], b: [] as number[], i: [] as number[] };

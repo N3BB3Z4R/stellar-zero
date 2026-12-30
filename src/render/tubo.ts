@@ -6,7 +6,7 @@ import { type Giro, RADIO, VUELTA, cerrado, cierre, copia, iguala, medioGiro } f
 import { topAt } from '../sim/sim.ts';
 import type { Block, Level, State } from '../sim/types.ts';
 import type { Curve } from '../track/curve.ts';
-import { hileras, type Geo } from './geo.ts';
+import { hileras, type Geo } from './geo.ts'; import { rodaja } from './ligeras.ts'; import { anclas } from './tramos.ts';
 import type { Mover } from './track.ts';
 import { shared } from './shared.ts';
 import { uBeat } from './materials.ts'; import { Entranas, luzPlaca, uAlba, uBrasa, uCanto, uFondo, uHorno, uNave } from './mundos/garganta.ts'; import { apagaTodo, seApaga, vano } from './apagon.ts';
@@ -53,7 +53,7 @@ export class Tubos {
     // como en el mar: por capas y sin tocar las luces. Y sin sombra propia: con el techo cerrado el interior quedaría negro
     for (const g of fuera) g?.traverse((o: any) => { if (o.isLight || o.userData.dentro) return; this.ajeno.push([o, o.layers.mask, o.userData.capas]); }); this.asoma(0);
     pista.traverse((o: any) => { if (!o.isMesh) return; o.castShadow = o.userData.sh = false; o.material = this.copia(o.material); });
-    this.dentro = new Entranas(lv, cu); this.root.add(this.dentro.root, (this.fuego = this.garganta()), (this.aro = this.anillo()), (this.sombra = this.mancha())); if (lv.flechas) this.root.add(this.flechas()); if (seApaga(lv.id)) { apagaTodo(pista); apagaTodo(this.root); }
+    this.dentro = new Entranas(lv, cu); this.root.add(this.dentro.root, (this.fuego = this.garganta(cu)), (this.aro = this.anillo()), (this.sombra = this.mancha())); if (lv.flechas) this.root.add(this.flechas()); if (seApaga(lv.id)) { apagaTodo(pista); apagaTodo(this.root); }
   }
   private ajeno: [THREE.Object3D, number, unknown][] = []; private ve = true;
   /** El paisaje de fuera: se ve antes de que el tubo se cierre y cerca de donde se abre, si hay más de 400 m de aire libre; dentro, no. Lo que lleve `userData.dentro` se ve siempre. */
@@ -76,14 +76,14 @@ export class Tubos {
   }
   /** Donde el tubo gira: franjas anchas de luz ámbar que se van con el suelo, para que se vea hacia dónde se lleva la nave. */
   private vueltas(s: any, x: any, giros: Giro[]) { let k: any = float(0); for (const q of giros) k = k.add(smoothstep(q.s0, q.s0 + 80, s).mul(smoothstep(q.s1, q.s1 - 80, s))); return vec3(0.075, 0.03, 0.006).mul(smoothstep(0.32, 0.26, abs(fract(x.sub(uGira).div(VUELTA / 8).add(s.mul(0.004))).sub(0.5)).mul(2))).mul(k); }
-  private garganta(): THREE.Mesh {
+  private garganta(cu: Curve): THREE.Mesh {
     const p: number[] = [], w: number[] = [], ix: number[] = [], N = 48, o = this.o, q = this.lv.tubos!, s0 = q[0]!.s0 - 180, s1 = q[q.length - 1]!.s1 + 700, M = Math.ceil((s1 - s0) / 10);
     for (let i = 0; i <= M; i++) for (let k = 0; k <= N; k++) { const s = s0 + ((s1 - s0) * i) / M, x = (k / N - 0.5) * VUELTA; this.cu.at(s, x, -FUEGO - vano(this.lv, s), o); p.push(o[0]!, o[1]!, o[2]!); w.push((x / VUELTA) * Math.PI * 2, s); if (i && k && (q.length < 2 || q.some((t) => s > t.s0 - 170 && s < t.s1 + 10))) { /* con varios tubos, entre uno y otro se ve lo de fuera */ const a = i * (N + 1) + k; ix.push(a - N - 2, a - N - 1, a, a - N - 2, a, a - 1); } }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(w, 2)); g.setIndex(ix);
     // el horno: costra negra con ríos de metal, que late a compás y se aclara a lo lejos. Siempre por debajo de las placas en luz, o no se lee por dónde se pisa
     const m = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide }); m.name = 'garganta'; m.fog = false; const a = uv(), r = vec3(cos(a.x).mul(6), sin(a.x).mul(6), a.y.mul(0.05)), n1 = mx_noise_float(r.add(vec3(0, 0, uBeat.mul(0.03)))), n2 = mx_noise_float(r.mul(3.1).add(n1)), lago = smoothstep(-0.25, 0.45, mx_noise_float(r.mul(0.32).add(9))), v = smoothstep(lago.mul(0.2).add(0.035), 0, abs(n1.add(n2.mul(0.55)))).mul(lago.mul(0.85).add(0.15)), d = positionView.length(), k = smoothstep(80, 700, d), late = fract(uBeat).oneMinus();
     m.colorNode = mix(vec3(0.035, 0.008, 0.005), uBrasa.mul(1.05), v.mul(v)).mul(n2.mul(0.6).add(0.75)).mul(uHorno).mul(late.mul(0.25).add(0.85)).add(uFondo.mul(k.mul(0.5))).add(vec3(1, 0.66, 0.36).mul(smoothstep(uAlba.x, uAlba.y, a.y)).mul(0.35));
-    const f = new THREE.Mesh(g, m); f.matrixAutoUpdate = false; f.frustumCulled = false; f.castShadow = false; f.name = 'garganta'; return f;
+    const f = new THREE.Mesh(g, m); f.matrixAutoUpdate = false; f.frustumCulled = false; f.castShadow = false; f.name = 'garganta'; f.updateMatrixWorld(true); rodaja(f, anclas(cu, s0, s1)); return f;
   }
   /** Dónde se va a caer al cruzar: dos anillos y un punto, que laten a compás. Verde azulado si hay placa, rojo si no. */
   private anillo(): THREE.Mesh {

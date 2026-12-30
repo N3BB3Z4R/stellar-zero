@@ -8,7 +8,7 @@ import { subidas } from '../track/subidas.ts';
 import type { Curve } from '../track/curve.ts';
 import type { Assets } from './assets.ts';
 import { foco } from './luces.ts';
-import { S0 } from './capas.ts';
+import { S0 } from './capas.ts'; import { cola } from './ligeras.ts';
 import type { WorldLook } from './worlds.ts';
 import { focos } from './materials.ts';
 const { attribute, abs, dot, float, floor, fract, instanceIndex, mix, mx_noise_float, normalView, positionLocal, positionViewDirection, positionWorld, pow, sin, smoothstep, texture, time, uniform, uv, varying, vec2, vec3, vec4 } = TSL as any;
@@ -151,9 +151,9 @@ function atlas(): THREE.CanvasTexture {
 let tx: THREE.CanvasTexture | undefined;
 /** Drones que sujetan un panel de neón delante de cada maniobra. */
 export function signs(lv: Level, cu: Curve, look: WorldLook, assets: Assets): THREE.Group {
-  vuelo = null; const g = new THREE.Group(), L = plan(lv); if (!L.length) return g; tx ??= atlas(); const M: THREE.Matrix4[] = [], K = new Float32Array(L.length), o = new Float64Array(12), B = new THREE.Matrix4();
+  vuelo = null; const g = new THREE.Group(), L = plan(lv).sort((a, b) => b.s - a.s); if (!L.length) return g; /* de atrás adelante: los rebasados, a la cola */ tx ??= atlas(); const M: THREE.Matrix4[] = [], K = new Float32Array(L.length), o = new Float64Array(12), B = new THREE.Matrix4();
   L.forEach((e, i) => { cu.at(e.s, e.x, e.y + (e.k === 4 || e.k === 5 ? 12.5 : 10.5), o, true); B.makeBasis(new THREE.Vector3(o[3], o[4], o[5]), new THREE.Vector3(o[6], o[7], o[8]), new THREE.Vector3(-o[9]!, -o[10]!, -o[11]!)).setPosition(o[0]!, o[1]!, o[2]!); if (e.z) B.scale(new THREE.Vector3(e.z, e.z, e.z)); M.push(B.clone()); K[i] = e.k; });
-  const D = assets.instances('drone', M, look, 0, 0xffffff); for (const im of D) g.add(im);
+  const D = assets.instances('drone', M, look, 0, 0xffffff); for (const im of D) { g.add(im); cola(im); }
   const pg = new THREE.PlaneGeometry(4.95, 2.75), m = new THREE.MeshStandardNodeMaterial({ transparent: false }); pg.setAttribute('aK', new THREE.InstancedBufferAttribute(K, 1)); const k: V = varying(attribute('aK', 'float')), u = uv(), a = u.sub(0.5).mul(vec2(1.8, 1)).mul(0.98).add(0.5), inn = smoothstep(0.5, 0.49, abs(a.x.sub(0.5))), t: V = texture(tx, vec2(clampX(a.x).add(floor(k.add(0.1)).mod(4)).div(4), clampX(a.y).add(float(3).sub(floor(k.add(0.1).div(4)))).div(4))).r;
   const is = (n: number) => smoothstep(0.4, 0.1, abs(k.sub(n))), ata = is(11).add(is(12)), c = mix(mix(mix(mix(uniform(nuestro(look.accent)), vec3(0.1, 0.9, 1), is(3)), vec3(1, 0.09, 0.03), is(6)), vec3(0.8, 0.9, 1), is(0).add(is(7)).add(is(8)).min(1)), vec3(1, 0.72, 0.06), is(10)) /* salto, blanco cresta; freno, rojo como su suelo (el turquesa se confunde con el cian que acelera); subir, el amarillo de la plataforma alta */.mul(is(9).add(ata).oneMinus()).add(vec3(1, 0.12, 0.85).mul(is(9))).add(vec3(0.42, 1, 0.1).mul(ata)), px = abs(fract(u.mul(vec2(72, 40))).sub(0.5)), led = smoothstep(0.5, 0.3, px.x.max(px.y)), run = sin(time.mul(7).sub(u.x.mul(5).mul(k.sub(1.5).sign())).add(k)).mul(0.22).add(0.85), edge = smoothstep(0.03, 0.02, u.x.min(u.x.oneMinus()).mul(1.8).min(u.y.min(u.y.oneMinus())));
   m.colorNode = vec3(0.015, 0.02, 0.025); m.roughnessNode = float(0.9); /* pulido, el sol de espaldas lo dejaba en blanco */ m.metalnessNode = float(0); const dib = mix(t.mul(inn).mul(run).add(edge.mul(0.7)), t.mul(inn).mul(0.985).oneMinus().mul(0.36), is(10).add(ata)); m.emissiveNode = c.mul(dib).mul(led).mul(5).add(c.mul(0.05)); const p = new THREE.InstancedMesh(pg, m, L.length); M.forEach((x, i) => p.setMatrixAt(i, new THREE.Matrix4().makeTranslation(0, 0.25, 0.02).premultiply(x))); p.computeBoundingSphere(); p.name = 'senales'; g.add(p);

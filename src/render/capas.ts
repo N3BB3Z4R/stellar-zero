@@ -1,13 +1,17 @@
 // Quién se dibuja en cada pasada, pieza a pieza: la cámara, la cascada de sombra cercana y las dos lejanas miran cada una sus capas. Sin esto, un tramo de 600 m se dibujaba entero en las cuatro.
 import * as THREE from 'three/webgpu';
 import type { Assets, Piece } from './assets.ts';
+import type { Tramo } from './tramos.ts';
+
+/** Armazones de pista montados: se miran a la vez que los lotes. */
+export const PISTAS = new Set<Tramo[]>();
 
 /** Capas: 9 lo que ve la cámara, 10 la sombra cercana, 8 y 11 la media y la lejana. La 0 sale en todas; la 7 es de `farshadow.ts`. */
 export const VE = 1 << 9, S0 = 1 << 10, S1 = 1 << 8, S2 = 1 << 11, TODAS = VE | S0 | S1 | S2, SOMBRAS = [S0, S1, S2] as const;
 const FIJA = 1 << 7, P = [0, 1, 2, 3].map(() => new Float64Array(16)), M = new THREE.Matrix4();
 /** Los cuatro planos laterales de una cámara; los de cerca y lejos no hacen falta. */
-function planos(c: THREE.Camera, o: Float64Array) { const e = M.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse).elements; for (let k = 0; k < 4; k++) { const f = k >> 1, s = k & 1 ? -1 : 1, a = e[3]! + s * e[f]!, b = e[7]! + s * e[4 + f]!, d = e[11]! + s * e[8 + f]!, w = e[15]! + s * e[12 + f]!, n = 1 / Math.hypot(a, b, d); o[k * 4] = a * n; o[k * 4 + 1] = b * n; o[k * 4 + 2] = d * n; o[k * 4 + 3] = w * n; } }
-const toca = (o: Float64Array, x: number, y: number, z: number, r: number) => { for (let k = 0; k < 16; k += 4) if (o[k]! * x + o[k + 1]! * y + o[k + 2]! * z + o[k + 3]! < r) return false; return true; };
+export function planos(c: THREE.Camera, o: Float64Array) { const e = M.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse).elements; for (let k = 0; k < 4; k++) { const f = k >> 1, s = k & 1 ? -1 : 1, a = e[3]! + s * e[f]!, b = e[7]! + s * e[4 + f]!, d = e[11]! + s * e[8 + f]!, w = e[15]! + s * e[12 + f]!, n = 1 / Math.hypot(a, b, d); o[k * 4] = a * n; o[k * 4 + 1] = b * n; o[k * 4 + 2] = d * n; o[k * 4 + 3] = w * n; } }
+export const toca = (o: Float64Array, x: number, y: number, z: number, r: number) => { for (let k = 0; k < 16; k += 4) if (o[k]! * x + o[k + 1]! * y + o[k + 2]! * z + o[k + 3]! < r) return false; return true; };
 
 /** Copias de una pieza en un tramo. `a` completas, `b` ligeras, `c` las de lejos, `s` solo sombra (la más ligera que haya, para las cascadas media y lejana). `on` dice cuál lleva cada copia: 1 completa, 0 ligera, 3 lejos, 2 ninguna. */
 export interface Lote { g: THREE.Object3D; C: Float64Array; on: Uint8Array | null; a: THREE.Object3D[]; b: THREE.Object3D[]; c?: THREE.Object3D[]; s: THREE.Object3D[] }
@@ -15,7 +19,7 @@ export interface Lote { g: THREE.Object3D; C: Float64Array; on: Uint8Array | nul
 export function esferas(pc: Piece, L: THREE.Matrix4[], extra = 0) { const C = new Float64Array(L.length * 4), c = new THREE.Vector3(), r = pc.size.length() / 2; L.forEach((m, i) => { c.addVectors(pc.min, pc.max).multiplyScalar(0.5).applyMatrix4(m); C.set([c.x, c.y, c.z, r * m.getMaxScaleOnAxis() + extra], i * 4); }); return C; }
 /** La copia que solo hace sombra, encogida un poco hacia su centro para no manchar a la completa. */
 export const encoge = (pc: Piece, L: THREE.Matrix4[], k = 0.985) => { const c = new THREE.Vector3().addVectors(pc.min, pc.max).multiplyScalar(0.5), E = new THREE.Matrix4().makeScale(k, k, k).setPosition(c.x * (1 - k), c.y * (1 - k), c.z * (1 - k)); return L.map((m) => m.clone().multiply(E)); };
-const pon = (o: THREE.Object3D, m: number) => { o.layers.mask = (o.layers.mask & FIJA) | m; };
+export const pon = (o: THREE.Object3D, m: number) => { o.layers.mask = (o.layers.mask & FIJA) | m; };
 /** Marca una malla como repartida por capas. `game.ts` las enciende todas en el ensayo de carga (`showAll`). */
 export const reparte = (o: THREE.Object3D, m: number) => { pon(o, m); o.userData.capas = o.layers.mask; };
 
@@ -27,6 +31,7 @@ export function capas(L: Lote[], cam: THREE.Camera, luces: { shadow: { camera: T
       if (!(m & VE) && toca(P[0]!, x, y, z, r - 7)) m |= VE; if (n ? !(m & S0) && toca(P[1]!, x, y, z, r - 7) : true) m |= S0; if (q === 1) a = m; else if (q) c = m; else b = m;
       for (let k = 1; k < n; k++) if (!(far & SOMBRAS[k]!) && toca(P[k + 1]!, x, y, z, r - 14)) far |= SOMBRAS[k]!; }
     for (const o of l.a) pon(o, a & o.userData.capas); for (const o of l.b) pon(o, (b | far) & o.userData.capas); if (l.c) for (const o of l.c) pon(o, c & o.userData.capas); for (const o of l.s) pon(o, far & o.userData.capas); }
+  for (const T of PISTAS) for (const t of T) t.mira(P, cam, luces, n);
 }
 
 /** Torre de la ciudad de abajo, vista siempre desde más de ochenta metros por encima: la malla ligera sin caras que miran al suelo, cristales apagados ni piezas menudas. Las ventanas encendidas se quedan. */

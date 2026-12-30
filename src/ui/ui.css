@@ -362,7 +362,7 @@
 .ec-tira li { display: flex; flex-direction: column; gap: .3em; } .ec-tira li > span { color: var(--dim); font-size: .92em; } .ec-tira li > div { display: flex; gap: .3em; } .ec-tira kbd.pad { padding-inline: .6em; margin-left: .3em; } .ec .ec-tira em { font-style: normal; font-size: 1.1em; }
 /* con los dedos: sin nombres de teclas, y los avisos lejos de los pulgares */
 .ec.dedos :is(.ec-legend, .ec-f8) { display: none; } @media (max-width: 700px) { .ec-row.dos.cab small { display: none; } }
-.ec.dedos .ec-intro { left: 2em; bottom: auto; top: 4.6em; max-width: 43%; } .ec.dedos .ec-intro h2 { font-size: 2.2em; } .ec.dedos .ec-intro p.gran { font-size: 1.7em; } .ec.dedos .ec-intro::before { inset: -.6em -5em -.6em -2em; }
+.ec.dedos .ec-intro { left: 2em; bottom: auto; top: 3.6em; max-width: 43%; } .ec.dedos .ec-intro h2 { font-size: 1.9em; margin: 0; } .ec.dedos:has(.ec-intro.show) :is(.hu-izq > :not(.hu-vidas), .hu-chat, .hu-nota) { animation: ec-cede 5s both; } @keyframes ec-cede { 0%, 92% { opacity: 0; } } .ec.dedos:has(.control.show) :is(.hu-izq > :not(.hu-vidas), .hu-chat, .hu-nota) { animation: ec-cede2 2.6s both; } @keyframes ec-cede2 { 0%, 85% { opacity: 0; } } .ec.dedos .ec-intro p.gran { font-size: 1.7em; } .ec.dedos .ec-intro::before { inset: -.6em -5em -.6em -2em; }
 .ec.dedos .ec-toasts { left: auto; right: 1.4em; top: 6.4em; align-items: flex-end; } .ec.dedos .ec-toast { font-size: 1.15em; } .ec.dedos .ec-hud .caidos { right: 1.4em; top: 4.4em; font-size: 1em; }
 @media (orientation: portrait) { .ec.dedos .ec-intro { max-width: 78%; top: 8em; } .ec.dedos .ec-toasts { top: 9em; } }
 /* móvil tumbado: 390 píxeles de alto. La portada, en dos columnas: el nombre a la izquierda y el menú entero a la derecha */

@@ -5,6 +5,7 @@ import type { Curve } from '../track/curve.ts';
 import type { Assets } from './assets.ts';
 import { Geo, fbm, mulberry } from './geo.ts';
 import { slotCode } from './materials.ts';
+import { rodajas } from './tramos.ts';
 
 /** Cómo construye la pista un mundo. Los módulos son piezas del kit (x hacia fuera, z adelante, 0 = lo que se pisa) que se repiten, se estiran y se doblan con la curva. Un mundo sin descripción usa la losa de siempre. */
 export interface Arquitectura {
@@ -85,10 +86,10 @@ for (const [con, m] of [['furnace', 'forja'], ['tower_a', 'ciudad'], ['monolith_
 /** Malla del armazón: todo con el material del kit, que lee la superficie de cada vértice. Un dibujo por tramo en vez de uno por material. */
 export class GeoKit extends Geo {
   private P = new Float32Array(3 * 4096); private N = new Float32Array(3 * 4096); private C = new Float32Array(4 * 4096); private S = new Float32Array(4 * 4096); private n0 = 0; private code = slotCode('coral');
-  /** Triángulos de los módulos en malla ligera, y qué trozos del índice completo sustituyen. */ private li: number[] = []; private fuera: [number, number][] = [];
-  cambia(desde: number, ligera: number[]) { this.fuera.push([desde, this.i.length]); for (const k of ligera) this.li.push(k); }
-  /** La misma malla con los módulos ligeros: comparte los vértices y solo cambia el índice. */
-  lejana(g: THREE.BufferGeometry) { if (!this.li.length) return null; const I: number[] = []; let p = 0; for (const [a, b] of this.fuera) { for (; p < a; p++) I.push(this.i[p]!); p = b; } for (; p < this.i.length; p++) I.push(this.i[p]!); for (const k of this.li) I.push(k); const q = new THREE.BufferGeometry(); for (const n in g.attributes) q.setAttribute(n, g.attributes[n]!); q.setIndex(I); q.boundingSphere = g.boundingSphere!.clone(); return q; }
+  /** Triángulos de los módulos en malla ligera, y qué trozos del índice completo sustituyen. */ private li: number[] = []; private fuera: [number, number][] = []; private suyo: [number, number][] = [];
+  cambia(desde: number, ligera: number[]) { this.fuera.push([desde, this.i.length]); const a = this.li.length; for (const k of ligera) this.li.push(k); this.suyo.push([a, this.li.length]); }
+  /** La malla en rodajas a lo largo de la carrera (`tramos.ts`): deja ordenado el índice de `g` y devuelve la ligera, que comparte los vértices, si hay módulos que cambiar. */
+  parte(g: THREE.BufferGeometry, A: Float64Array) { const q = rodajas(g.attributes.position!.array, this.i, this.fuera, this.li, this.suyo, A); g.setIndex(new THREE.BufferAttribute(q.full, 1)); if (!q.lig) return { q, l: null }; const l = new THREE.BufferGeometry(); for (const n in g.attributes) l.setAttribute(n, g.attributes[n]!); l.setIndex(new THREE.BufferAttribute(q.lig, 1)); l.boundingSphere = g.boundingSphere!.clone(); return { q, l }; }
   override get count() { return this.n0; }
   /** Superficie de los próximos vértices. */
   con(slot: string) { this.code = slotCode(slot); return this; }

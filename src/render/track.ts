@@ -9,7 +9,7 @@ import { faros } from './faros.ts'; import { postes } from './trama.ts';
 import { subidas } from '../track/subidas.ts';
 import type { Materials } from './materials.ts';
 import type { WorldLook } from './worlds.ts';
-import { cierre } from '../sim/tubo.ts'; import { ARQ, GeoKit, Obra } from './arquitectura.ts'; import { placaTubo } from './tubo.ts'; import { placaCrater } from './crater.ts';
+import { PISTAS } from './capas.ts'; import { Tramo, anclas } from './tramos.ts'; import { cierre } from '../sim/tubo.ts'; import { ARQ, GeoKit, Obra } from './arquitectura.ts'; import { placaTubo } from './tubo.ts'; import { placaCrater } from './crater.ts';
 
 export interface Mover { b: Block; obj: THREE.Object3D; R: THREE.Vector3; U: THREE.Vector3; F: THREE.Vector3; base: THREE.Vector3; /** su centro, visto desde `base` */ eje: THREE.Vector3; /** cómo se montó */ q0: THREE.Quaternion; hidden: boolean }
 const LADEA = new THREE.Quaternion(), BRAZO = new THREE.Vector3();
@@ -18,7 +18,6 @@ export function posa(m: Mover, x: number, y: number, cae: boolean) {
   const p = m.obj.position.copy(m.base).addScaledVector(m.R, x).addScaledVector(m.U, y); m.obj.quaternion.copy(m.q0); if (!cae) return;
   LADEA.setFromAxisAngle(m.F, Math.max(-0.6, Math.min(0, y * 0.012)) * (m.b.id % 2 ? 1 : -1)); m.obj.quaternion.premultiply(LADEA); p.add(m.eje).sub(BRAZO.copy(m.eje).applyQuaternion(LADEA));
 }
-const CERCA = 90; // hasta aquí el armazón va con la malla completa; más allá, con la ligera
 const CHUNK_KIT = 220; // el armazón de un mundo con arquitectura propia va en un solo material: tramos más cortos, y ni lejos ni en las sombras se dibuja lo que no se ve
 const CHUNK = 1320; // cinco o seis materiales por tramo y dos dibujos cada uno; de 440 m eran más de cien dibujos por fotograma para 0,2 M de triángulos
 const ROCKY = new Set(['coral', 'rock', 'basalt', 'sandstone']);
@@ -43,9 +42,10 @@ export class TrackView {
       if (!g.i.length) continue; yield; const [where, kind, slot] = key.split('|');
       const mat = kind === 'kit' ? mats.slot('kit', arq!.tinte, look) : kind === 'deck' ? mats.deck(slot, look) : kind === 'aviso' ? postes(mats.aviso(look)) : kind === 'strip' ? mats.slot('glow', 0xffffff, look) : kind === 'warn' ? mats.slot('glow2', 0xffffff, look) : mats.slot(slot, kind === 'side' ? look.sideTint : 0xffffff, look);
       const m = new THREE.Mesh(g.build(), mat); malla.set(g, m); m.castShadow = kind !== 'strip' && kind !== 'warn' && kind !== 'aviso' && !(kind === 'deck' && this.alSol(m.geometry, where[0] === 'd' ? 0.4 : 0.08)); m.receiveShadow = true; m.userData.sh = m.castShadow; m.geometry.computeBoundingSphere(); if (g.vg) m.geometry.setAttribute('vg', new THREE.Float32BufferAttribute(g.vg, 1));
-      if (where[0] === 'd') { const id = +where.slice(1); if (lv.blocks[id].atajo && kind !== 'deck') m.castShadow = m.userData.sh = false; let q = dynG.get(id); /* cada cornisa va suelta: que solo su losa haga sombra */ if (!q) { q = new THREE.Group(); dynG.set(id, q); this.addMover(lv.blocks[id], q, new THREE.Vector3()); } q.add(m); } else { m.matrixAutoUpdate = false; this.group.add(m); yield; const q = g instanceof GeoKit ? g.lejana(m.geometry) : null; if (q) { const l = new THREE.Mesh(q, mat); l.matrixAutoUpdate = false; l.castShadow = m.castShadow; l.receiveShadow = true; l.userData.sh = m.castShadow; l.userData.par = -1; m.userData.par = 1; this.group.add(l); } }
+      if (where[0] === 'd') { const id = +where.slice(1); if (lv.blocks[id].atajo && kind !== 'deck') m.castShadow = m.userData.sh = false; let q = dynG.get(id); /* cada cornisa va suelta: que solo su losa haga sombra */ if (!q) { q = new THREE.Group(); dynG.set(id, q); this.addMover(lv.blocks[id], q, new THREE.Vector3()); } q.add(m); } else { m.matrixAutoUpdate = false; this.group.add(m); }
+      if (g instanceof GeoKit) { yield; const id = +where.slice(1), b = lv.blocks[id]!, r = where[0] === 'd' ? g.parte(m.geometry, anclas(cu, b.s0, b.s1)) : g.parte(m.geometry, anclas(cu, (id - 1) * CHUNK_KIT, (id + 2) * CHUNK_KIT)); let l: THREE.Mesh | null = null; if (r.l) { l = new THREE.Mesh(r.l, mat); l.matrixAutoUpdate = m.matrixAutoUpdate; l.castShadow = m.castShadow; l.receiveShadow = true; l.userData.sh = m.castShadow; l.userData.par = -1; m.userData.par = 1; m.parent!.add(l); } const T = new Tramo(l ? m : null, l ?? m, r.q); (l ?? m).userData.tramo = T; if (l) m.userData.tramo = null; this.tramos.push(T); }
     }
-    this.buckets.clear(); for (const [id, q] of de) this.muros.set(id, [...q].flatMap(([g, [a, n]]) => { const m = malla.get(g); return m && n ? [{ m, a, n }] : []; }));
+    this.buckets.clear(); for (const [id, q] of de) this.muros.set(id, [...q].flatMap(([g, [a, n]]) => { const m = malla.get(g); return m && n ? [{ m, a, n }] : []; })); PISTAS.add(this.tramos);
   }
   /** Quita de la vista un obstáculo reventado (ariete de La Huida): todos los vértices del muro a un mismo punto, sin mallas ni materiales nuevos. */
   rompe(id: number) { for (const q of this.muros.get(id) ?? []) { const p = q.m.geometry.attributes.position as THREE.BufferAttribute, v = p.array as Float32Array, i = q.a * 3; if (q.era) continue; q.era = v.slice(i, i + q.n * 3); for (let k = 3; k < q.n * 3; k++) v[i + k] = v[i + (k % 3)]!; p.addUpdateRange(i, q.n * 3); p.needsUpdate = true; } for (const m of this.movers) if (m.b.id === id) m.hidden = true; }
@@ -53,9 +53,9 @@ export class TrackView {
   recompone() { for (const l of this.muros.values()) for (const q of l) if (q.era) { const p = q.m.geometry.attributes.position as THREE.BufferAttribute; (p.array as Float32Array).set(q.era, q.a * 3); p.addUpdateRange(q.a * 3, q.n * 3); p.needsUpdate = true; q.era = undefined; } for (const m of this.movers) m.hidden = false; }
   /** Losa que mira entera al sol: la sombra la hace la panza (se dibujan las caras de atrás), así que ella sobra. En bucles y barriles no se cumple. */
   private alSol(g: THREE.BufferGeometry, min: number) { const [x, y, z] = new THREE.Vector3(...this.look.sun).normalize().toArray(), n = g.attributes.normal!; for (let i = 0; i < n.count; i++) if (n.getX(i) * x + n.getY(i) * y + n.getZ(i) * z < min) return false; return true; }
-  private turn = 0;
+  private turn = 0; private tramos: Tramo[] = [];
   /** Solo dibuja y proyecta sombra lo que está al alcance. */
-  cull(p: THREE.Vector3, dist: number) { if (this.turn++ % 8) return; for (const m of this.group.children as any[]) { const b = m.geometry?.boundingSphere; if (!b || !m.isMesh || m.matrixAutoUpdate) continue; const d = b.center.distanceTo(p) - b.radius; const par = m.userData.par; m.visible = d < dist && (!par || par > 0 === d < CERCA); m.castShadow = m.userData.sh && d < 260; } }
+  cull(p: THREE.Vector3, dist: number) { if (this.turn++ % 8) return; for (const m of this.group.children as any[]) { const b = m.geometry?.boundingSphere; if (!b || !m.isMesh || m.matrixAutoUpdate) continue; const d = b.center.distanceTo(p) - b.radius; m.visible = d < dist; m.castShadow = m.userData.sh && d < 260; } }
   private bucket(k: string) { let g = this.buckets.get(k); if (!g) this.buckets.set(k, (g = new Geo())); return g; }
   /** Malla donde va una superficie. Con arquitectura propia, todo menos la cubierta y las placas cae en una sola, y la superficie viaja en el vértice. */
   private cubo(key: string, s: number, dyn = -1): Geo {
@@ -177,5 +177,5 @@ sube = false): Trozos {
     const base = new THREE.Vector3(o[0], o[1], o[2]); g.position.copy(base); if (b.motion || b.trigger) this.addMover(b, g, base); else this.group.add(g); return true;
   }
   private _plain?: THREE.Material; private plain() { return (this._plain ??= Object.assign(new THREE.MeshStandardNodeMaterial({ color: 0x55585c, metalness: 0.9, roughness: 0.35 }))); }
-  dispose() { this.group.traverse((o: any) => { if (o.isMesh && !o.isInstancedMesh && this.group.children.includes(o)) o.geometry.dispose(); }); this.group.removeFromParent(); }
+  dispose() { PISTAS.delete(this.tramos); for (const t of this.tramos) { t.f?.geometry.dispose(); t.l.geometry.dispose(); } this.group.traverse((o: any) => { if (o.isMesh && !o.isInstancedMesh && this.group.children.includes(o)) o.geometry.dispose(); }); this.group.removeFromParent(); }
 }
