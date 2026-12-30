@@ -87,7 +87,7 @@
 .v-todos small { font: 400 1em var(--cond); font-stretch: 75%; color: var(--dim); margin-right: .9em; } .v-todos .seg + .seg { margin-left: -1px; }
 .ec .v-todos.on small { color: var(--bone); } .ec .v-todos.on .seg { border-color: var(--bone); } .ec .v-todos.on .seg.cur { background: var(--sig); border-color: var(--sig); }
 
-@media (max-width: 1100px) { .v-mundo { --tam: 3.4em; padding-right: 23em; } .ec-lv.sel .mas { display: none; } .ec-lv.sel .yo { flex: 1; } .ec-lv .n { font-size: 1.25em; } .ec-lv .cab { gap: .5em; padding-left: 1.7em; padding-right: .7em; } .v-par em { font-size: .92em; } .v-par .mar { font-size: .8em; } }
+@media (max-width: 1100px) { .v-mundo { --tam: 3.4em; padding-right: 24.5em; } .ec-lv.sel .mas { display: none; } .ec-lv.sel .yo { flex: 1; } .ec-lv .n { font-size: 1.25em; } .ec-lv .cab { gap: .5em; padding-left: 1.7em; padding-right: .7em; } .v-par em { font-size: .92em; } .v-par .mar { font-size: .8em; } }
 @media (max-width: 960px) { .ec-layer.levels .ec-screen { padding: 1.6em 2em 0; } .v-ruta { margin: 0 -2em; padding: .1em 1em 3.1em; } .v-ruta .paradas { grid-template-columns: repeat(7, minmax(0, 1fr)); } .v-par:first-child .riel { left: -2em; } .v-par:last-child .riel { right: -2em; } .v-mundo .num { width: 12.8em; height: 8em; } .v-mundo { gap: 1.8em; padding-right: 7em; } .ec-lv:not(.sel) .cab i { display: none; } .ec-lv:not(.sel) .n { font-size: 1.12em; } .ec-lv:not(.sel) .cue { padding: .7em 1em .6em 1.3em; } .ec-lv:not(.sel) :is(.f, .a) { font-size: .95em; } .ec-lv:not(.sel).obras .cue { padding-bottom: 1.5em; }
   .v-ruta .paradas:not(:has(.v-par:nth-child(n+8) > svg)) .v-par:nth-child(n+8) { padding-top: 1.9em; } .v-ruta .paradas:not(:has(.v-par:nth-child(n+8) > svg)) .v-par:nth-child(n+8) .riel { top: 1.05em; } }
 @media (max-width: 700px) { .ec .ec-layer.levels .hu-banda { position: relative; right: auto; top: auto; width: calc(100% - 1.6em); max-width: none; flex: none; margin: 1.2em .8em 0; padding-top: 2.1em; } .v-mundo { gap: 1.4em; padding-right: 5.6em; } .v-mundo .num { width: 8.8em; height: 5.5em; align-self: center; } .v-mundo .num b { font-size: 2.8em; } .ec .v-mundo h2 { font-size: min(2.2em, calc(238cqi / var(--p, 10))); white-space: normal; text-wrap: balance; } .v-mundo p { display: none; }
@@ -112,3 +112,19 @@
 @media (max-width: 700px) and (max-height: 930px) { .ec .v-tro { top: auto; bottom: calc(100% + 7.7em); } }
 @media (max-width: 700px) and (max-height: 880px) { .ec .v-tro { display: none; } }
 @media (max-width: 700px) and (max-height: 700px) { .ec .hu-banda small { display: none; } .ec .v-fichas .ec-lv.sel { height: 11.6em; } .v-par .foto { aspect-ratio: 8 / 4; } .v-ruta { padding-bottom: .6em; } }
+
+/* dificultad: de uno a cinco galones, como los de la calzada. En la ficha, a la altura de «Tu mejor»; en el móvil, dentro de la cabecera */
+.ec-lv .dif { position: absolute; top: 3.95em; right: 1.5em; display: flex; gap: .14em; pointer-events: none; }
+.ec-lv .dif u { width: .78em; height: 1.05em; background: rgb(236 230 216 / .17); clip-path: polygon(0 0, 45% 0, 100% 50%, 45% 100%, 0 100%, 55% 50%); } .ec-lv .dif .si { background: var(--sig); }
+.ec-lv.locked .dif .si { background: color-mix(in srgb, var(--sig) 60%, #55656b); }
+@media (min-width: 1101px) { .ec-lv.sel .dif { right: auto; left: 17.1em; transform: translateX(-100%); } }
+@media (max-width: 1100px) { .ec .v-fichas .n.medio { font-size: 1.06em; } .ec .v-fichas .n.largo { font-size: .92em; } .ec .v-fichas .sel .n.medio { font-size: 1.2em; } .ec .v-fichas .sel .n.largo { font-size: 1.1em; } }
+@media (max-width: 700px) and (max-height: 700px) { .ec .v-mundo h2 { font-size: min(1.85em, calc(238cqi / var(--p, 10))); } }
+@media (max-width: 700px) { .ec .v-fichas .sel .n.largo { font-size: .95em; } .ec-lv .n { margin-right: 3.6em; } .ec-lv .dif { top: 1.05em; right: 3.7em; gap: .08em; } .ec-lv .dif u { width: .68em; height: .95em; } .ec-lv.sel:not(.locked) .dif u { background: rgb(6 19 26 / .22); } .ec-lv.sel:not(.locked) .dif .si { background: var(--ink); } }
+/* ventanas estrechas y bajas (900×700): la ruta en una fila, la banda recogida y el rótulo sin meterse debajo de ella */
+.v-pasa em { white-space: nowrap; } @media (max-width: 1100px) { .v-pasa span { white-space: nowrap; } .v-pasa small { display: none; } }
+@media (min-width: 701px) and (max-width: 960px) { .v-mundo { padding-right: 26em; } }
+@media (min-width: 701px) and (max-width: 960px) and (max-height: 860px) {
+  .v-ruta .paradas { grid-template-columns: repeat(14, minmax(0, 1fr)); } .ec .v-ruta .paradas:not(:has(.v-par:nth-child(n+8) > svg)) .v-par:nth-child(n+8) { padding-top: 4.35em; } .v-ruta .paradas:not(:has(.v-par:nth-child(n+8) > svg)) .v-par:nth-child(n+8) .riel { top: 3.5em; }
+  .v-par em { font-size: .84em; } .v-par .mar { font-size: .7em; } .ec .hu-banda .l { display: none; }
+}

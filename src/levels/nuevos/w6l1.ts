@@ -43,7 +43,7 @@ export default function w6l1() {
   b.section('Azotea cien').map([...f('00000', 5), '.....', ...f('00000', 4)]).control(-50);
 
   b.section('Aparcamiento').curve({ yaw: 24, pitch: -6, roll: 10 }, 120)
-    .map([...f('00000', 4), ...f('0.0.0', 3), '0.0.c', '0.0.0', '.....', ...f('00.00', 4), '.....', ...f('0000.', 3), ...f('000.0', 3), '000.i', '.....']).curve({ yaw: 20, pitch: -8 }, 60)
+    .map([...f('00000', 4), '.....', ...f('0.0.0', 2), '0.0.c', '0.0.0', '.....', ...f('00.00', 4), '.....', ...f('0000.', 3), ...f('000.0', 3), '000.i', '.....']).curve({ yaw: 20, pitch: -8 }, 60)
     .map([...f('xxx..', 3), ...f('xx.xx', 3), '.....', ...f('.xxx.', 3), '.....', ...f('00000', 4)], { delay: 1.1 }).control(-50);
 
   b.section('La avenida').curve({ yaw: 0, pitch: -20, roll: 0 }, 110).curve({ pitch: -2 }, 420); b.wind(40, 200, -9).wind(330, 120, 9);
@@ -54,6 +54,6 @@ export default function w6l1() {
 
   b.section('Meta', true).curve({ yaw: 0, pitch: 0, roll: 0 }, 120).map(f('00000', 12));
   // tres oleadas, en metros del mapa: un ariete barre la derecha antes de las vigas; en el aparcamiento, dos taladros a contrapié; en la avenida, otro contra el lado bueno
-  b.oleada(-b.s, [{ k: 'embestida', s: 2620, lado: 1 }, { k: 'taladro', s: 4161, carril: 2, len: 38 }, { k: 'taladro', s: 4265, carril: -2, len: 40 }, { k: 'taladro', s: 4920, carril: -2, len: 40 }]);
+  b.oleada(-b.s, [{ k: 'embestida', s: 2620, lado: 1 }, { k: 'taladro', s: 4161, carril: 2, len: 38 }, { k: 'taladro', s: 4265, carril: -2, len: 40 }, { k: 'taladro', s: 4940, carril: -2, len: 38 }]);
   const lv = b.build(); lv.sinGesta = true; return lv; // su imagen es el ascensor
 }

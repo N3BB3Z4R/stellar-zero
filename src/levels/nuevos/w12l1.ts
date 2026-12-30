@@ -35,8 +35,8 @@ function mapa(): Level {
   F.forEach((f, i) => { const a = f.indexOf('0'); if (a < 0) return; b.put(i * 20, 20, a - 2, f.lastIndexOf('0') - 2, { trigger: { type: 'losa', dist: i * 20 + 1, dur: ARBOL.dur, dy: ARBOL.dy, ve: s0 - ARBOL.cae, delay: i > 18 ? 11 : 1.7 + i * 0.4 } }); });
   b.s = s0 + F.length * 20; b.y -= ARBOL.dy; b.gap(20, -5).rama(250, { a: -2, b: -0.6 }).cell(-20, -1, 14, true).gap(20, -8).m('00000*3').control(-30);
   b.section('A contrapié').curve({ yaw: 9, roll: 15, pitch: 3 }, 160).gap(20, -1.2).m('.xxx.*3 ..... xxx..*3 ..... ..xxx*3 00000*3', { delay: 1.6 }).control(-40).gap(20, -6).rama(250, { a: 0.6, b: 2 });
-  b.rama(385, { a: -2.6, b: -1.4, ds: -90, sube: 2 }).cell(60, -2, 2 * H + 1, true); b.s += 60; b.y += 3 * H; b.cell(150, 1, 1, true).m('..000*9 ..... ..000*2 ..... .000.*3');
-  b.curve({ yaw: 0, roll: 0, pitch: 0 }, 160).gap(24, -4).m('.00..*4 ..... ...00*4 ..... .00..*4').gap(20, -3).section('Meta', true).oleada(-b.s, [{ k: 'taladro', s: 2175, carril: 0 }, { k: 'taladro', s: 2775, carril: 1 }, { k: 'embestida', s: 3855, lado: 1 }]).claros.push([s0 - 600, s0 + F.length * 20 + 40]); b.m('00000*8');
-  const lv = b.build(); lv.sinGesta = lv.sinCarguero = true; for (const k of lv.blocks) if (k.rama !== undefined) k.propio = true; /* la madera clara de las que lanzan la pone src/render/rama.ts */ return lv;
+  b.rama(445, { a: -2.6, b: -1.4, ds: -150, sube: 2 }).cell(60, -2, 2 * H + 1, true); b.s += 60; b.y += 3 * H; b.cell(150, 1, 1, true).m('..000*9 ..... ..000*2 ..... .000.*3');
+  b.curve({ yaw: 0, roll: 0, pitch: 0 }, 160).gap(24, -4).m('.00..*4 ..... ...00*4 ..... .00..*4').gap(20, -3).section('Meta', true).oleada(-b.s, [{ k: 'taladro', s: 2175, carril: 0 }, { k: 'taladro', s: 2775, carril: 1 }, { k: 'embestida', s: 3855, lado: 1 }]).claros.push([s0 - 600, s0 + 1190]); b.m('00000*8');
+  const lv = b.build(); lv.vacio = [s0 + 230, s0 + 1540]; lv.sinGesta = lv.sinCarguero = true; for (const k of lv.blocks) if (k.rama !== undefined) k.propio = true; /* la madera clara de las que lanzan la pone src/render/rama.ts */ return lv;
 }
 export default mapa;

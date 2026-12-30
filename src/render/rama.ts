@@ -7,7 +7,7 @@ import { T } from '../sim/tuning.ts';
 import type { Block, Level, SimEvent, State } from '../sim/types.ts';
 import type { Curve } from '../track/curve.ts';
 import { mulberry } from './geo.ts';
-import { shared, sharedArray } from './shared.ts'; import { pielPaso } from './selva/paso.ts';
+import { shared, sharedArray } from './shared.ts'; import { pielPaso } from './selva/paso.ts'; import { pielHojaGrande } from './selva/hojagrande.ts';
 const { abs, attribute, clamp, fract, mix, mx_noise_float, positionGeometry, positionWorld, sin, smoothstep, time, varying, vec3 } = TSL as any;
 
 /** Sitios para ramas y hojas de un mapa. */
@@ -21,7 +21,7 @@ const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 export class Ramas {
   root = new THREE.Group(); private lv: Level; private cu: Curve; private o = new Float64Array(12); private raya: THREE.Mesh; private hojas: Block[]; private toque = new Map<number, number>(); private M = new THREE.Matrix4();
   constructor(lv: Level, cu: Curve) {
-    this.lv = lv; this.cu = cu; this.hojas = lv.blocks.filter((b) => b.hoja); const verde = malla(), madera = malla(), luz = malla(), clara = malla(), R = mulberry(91), n = lv.ramas?.length ?? 0;
+    this.lv = lv; this.cu = cu; this.hojas = lv.blocks.filter((b) => b.hoja && !b.propio); const verde = malla(), madera = malla(), luz = malla(), clara = malla(), R = mulberry(91), n = lv.ramas?.length ?? 0;
     for (const [id, r] of (lv.ramas ?? []).entries()) {
       const L = r.s1 - r.s0, cx = (r.x0 + r.x1) / 2;
       // hojas del borde, unas caídas y otras levantadas hacia fuera: nunca tapan por dónde se pisa, y dicen de lejos cuál es una rama
@@ -41,7 +41,7 @@ export class Ramas {
     const hoja = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, roughness: 0.46, metalness: 0 }); hoja.name = 'rama-hoja'; hoja.positionNode = pos;
     { const u = attribute('uv', 'vec2'), z = varying(rr.z), cama = varying(rr.y).mul(0).add(smoothstep(1.5, 2, varying(attribute('uv', 'vec2').y.mul(0).add(rr.z)))), nervio = smoothstep(0.1, 0.035, abs(u.x)), vena = smoothstep(0.3, 0.05, abs(fract(u.y.mul(9).sub(abs(u.x).mul(2.2))).sub(0.5))).mul(0.5), tono = fract(z.mul(7.13));
       const base = mix(mix(vec3(0.05, 0.24, 0.04), vec3(0.3, 0.44, 0.05), tono), vec3(0.32, 0.62, 0.1), cama), c = mix(base.mul(vena.mul(0.4).add(0.8)), mix(vec3(0.3, 0.42, 0.12), vec3(0.95, 1, 0.9), cama), nervio);
-      hoja.colorNode = c; hoja.emissiveNode = c.mul(mix(0.22, 0.42, cama)).add(vec3(0.9, 1, 0.8).mul(nervio).mul(cama).mul(0.9)); }
+      hoja.colorNode = c; hoja.emissiveNode = c.mul(mix(0.22, 0.42, cama)).add(vec3(0.9, 1, 0.8).mul(nervio).mul(cama).mul(0.9)); pielHojaGrande(hoja, u, z, cama); }
     const palo = new THREE.MeshStandardNodeMaterial({ roughness: 0.92, metalness: 0 }); palo.name = 'rama-palo'; palo.positionNode = pos;
     { const u = attribute('uv', 'vec2'), f = mx_noise_float(vec3(u.x.mul(9), u.y.mul(0.35), 3)).add(mx_noise_float(vec3(u.x.mul(26), u.y.mul(1.4), 8)).mul(0.5)).toVar(), musgo = smoothstep(0.05, 0.55, mx_noise_float(positionWorld.mul(0.23)).add(f.mul(0.3))); palo.colorNode = mix(mix(vec3(0.035, 0.022, 0.013), vec3(0.16, 0.1, 0.055), smoothstep(-0.5, 0.6, f)), vec3(0.07, 0.12, 0.02), musgo.mul(0.7)); }
     // el canto: ámbar apagado en reposo, sube al volver y se pone blanco cuando toca saltar

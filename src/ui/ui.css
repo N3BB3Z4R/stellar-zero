@@ -294,7 +294,7 @@
 .ec-hud .control { position: absolute; top: 17%; left: 0; opacity: 0; min-width: 17em; padding: .5em 3.2em .6em 2.4em; text-align: left; background: linear-gradient(90deg, rgb(4 26 20 / .82) 62%, transparent); border-left: 5px solid #7dffb8; }
 .ec-hud .control.show { animation: ec-control 2.6s cubic-bezier(.2, .9, .2, 1) both; }
 .ec-hud .control small { display: block; font: 600 1.15em var(--cond); letter-spacing: .3em; color: #7dffb8; } .ec-hud .control strong { font: 700 3.6em/1 var(--cond); } .ec-hud .control sub { font-size: .45em; opacity: .6; vertical-align: baseline; }
-.ec-hud .control p { margin: .2em 0 0; font: 500 1.1em var(--cond); font-variant-numeric: tabular-nums; } .ec-hud .control u { margin-left: .8em; text-decoration: none; font-weight: 700; } .ec-hud .control .bien { color: #7dffb8; } .ec-hud .control .mal { color: var(--sig); }
+.ec-hud .control p { margin: .2em 0 0; font: 500 1.1em var(--cond); font-variant-numeric: tabular-nums; } .ec-hud .control u { margin-left: .6em; text-decoration: none; font-weight: 700; font-size: 1.7em; } .ec .tags .bien b { color: #7dffb8; } .ec .tags .mal b { color: #ff6a60; } .ec-hud .control .bien { color: #7dffb8; } .ec-hud .control .mal { color: #ff5148; }
 .ec-hud .control em { position: absolute; inset: 0; background: linear-gradient(100deg, transparent 40%, rgb(255 255 255 / .55) 50%, transparent 60%) 120% 0 / 250% 100% no-repeat; animation: ec-luz 700ms 80ms both; }
 @keyframes ec-control { 0% { opacity: 0; transform: scale(1.5, .1); } 8% { opacity: 1; transform: none; } 82% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-1em); } }
 @keyframes ec-luz { to { background-position: -60% 0; } }

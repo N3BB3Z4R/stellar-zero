@@ -93,21 +93,21 @@ const TOPE = 6, MIN = 0.5 * D;
 /** Segundos a la vista antes de llegar a cada peligro de `lista`. Un parpadeo de 0,4 s o menos no corta la cuenta. */
 export function avisos(lv: Level, cu: Curve, r: Ruta, tomas: Toma[], lista: Peligro[]): Aviso[] {
   const por: Block[][] = []; for (const b of lv.blocks) for (let i = Math.ceil((b.s0 + cu.before) / cu.step); i <= Math.floor((b.s1 + cu.before) / cu.step); i++) (por[i] ??= []).push(b);
-  const m: number[] = [0, 0, 0], out: Aviso[] = [];
+  const m: number[] = [0, 0, 0], out: Aviso[] = [], t0 = tomas[0]!.t < 0.1 ? 0 : tomas[0]!.t; /* rutas que no empiezan en la salida: justo.ts */
   for (const g of lista) {
-    const tA = r.st[en(r, g.s - 3)]!.t; if (tA < TOPE * 0.5) continue; // la salida no da tiempo a nada
+    const tA = r.st[en(r, g.s - 3)]!.t; if (tA - t0 < (t0 ? 0.3 : TOPE * 0.5)) continue; // la salida no da tiempo a nada
     const mira = (c: Toma): 0 | 1 | 2 | 3 | 4 => { // 0 se ve; 1 pequeño; 2 tapado; 3 fuera de cuadro; 4 el suelo que sigue, más bajo, queda pegado a la vista detrás del borde y el vacío no se ve
-      if (g.a !== undefined && !((curso(c.st, g.a)?.[1] ?? -1) >= 0)) return 2; let ox = 0, oy = 0; if (g.b?.motion || g.b?.trigger) { if (g.b.trigger?.type === 'arrive' && markOf(c.st, g.b.id) < 0) return 2; const o = blockOffset(lv, c.st, g.b); ox = o.x; oy = o.y; }
+      if (g.a !== undefined && !((curso(c.st, g.a)?.[1] ?? -1) >= 0)) return 2; let ox = 0, oy = 0, os = 0; if (g.b?.vagon !== undefined || g.b?.rama !== undefined) { const o = blockOffset(lv, c.st, g.b); ox = o.x; oy = o.y; os = o.s; } else if (g.b?.motion || g.b?.trigger) { if (g.b.trigger?.type === 'arrive' && markOf(c.st, g.b.id) < 0) return 2; const o = blockOffset(lv, c.st, g.b); ox = o.x; oy = o.y; }
       let peor: 1 | 2 | 3 | 4 = 3; const libre = (q: { W: V; s: number }) => !tapado(lv, cu, por, c, q.W, q.s);
       for (const col of g.col) {
-        const pts = col.map(([s, x, y]) => { cu.at(s, x + ox, y + oy, m); const W: V = [m[0]!, m[1]!, m[2]!], d = sub(W, c.p), z = dot(d, c.f); return { W, d: uni(d), s, ok: z > 0.5 && Math.abs(dot(d, c.u) / z) < c.ty * 0.97 && Math.abs(dot(d, c.r) / z) < c.ty * 1.78 * 0.97 }; });
+        const pts = col.map(([s, x, y]) => { cu.at(s + os, x + ox, y + oy, m); const W: V = [m[0]!, m[1]!, m[2]!], d = sub(W, c.p), z = dot(d, c.f); return { W, d: uni(d), s, ok: z > 0.5 && Math.abs(dot(d, c.u) / z) < c.ty * 0.97 && Math.abs(dot(d, c.r) / z) < c.ty * 1.78 * 0.97 }; });
         const ang = (a: number, b: number) => Math.acos(Math.min(1, dot(pts[a]!.d, pts[b]!.d))), tramo = (f: (i: number) => boolean) => { let best = 0, a = -1; for (let i = 0; i < pts.length; i++) { if (!f(i)) { a = -1; continue; } if (a < 0) a = i; if (i > a) best = Math.max(best, ang(a, i)); } return best; };
         if (tramo(() => true) < MIN) { if (peor === 3) peor = 1; continue; } if (tramo((i) => pts[i]!.ok) < MIN) continue;
         if (tramo((i) => pts[i]!.ok && libre(pts[i]!)) >= MIN) return 0; if (peor !== 4) peor = (g.clase === 'hueco' || g.clase === 'estrechamiento') && libre(pts[0]!) ? 4 : 2;
       }
       return peor;
     };
-    let i = Math.min(tomas.length - 1, Math.floor(tA / CADA)), desde = -1, ciego = 0, por2: Aviso['por'] = ''; const N = ['', 'pequeño', 'tapado', 'fuera de cuadro', 'solo el borde'] as const;
+    let i = Math.min(tomas.length - 1, Math.floor((tA - t0) / CADA)), desde = -1, ciego = 0, por2: Aviso['por'] = ''; const N = ['', 'pequeño', 'tapado', 'fuera de cuadro', 'solo el borde'] as const;
     for (; i >= 0 && tomas[i]!.t > tA - TOPE; i--) { const k = mira(tomas[i]!); if (!k) { desde = tomas[i]!.t; ciego = 0; por2 = ''; } else { if (!ciego++) por2 = N[k]; if (desde >= 0 && ciego * CADA > 0.4) break; } }
     out.push({ clase: g.clase, s: g.s, x: (g.x0 + g.x1) / 2, t: desde < 0 ? 0 : Math.max(0, tA - desde), por: por2, ruta: porAhi(r, g) });
   }

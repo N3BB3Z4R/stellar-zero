@@ -15,7 +15,7 @@ import type { Block, Level } from '../../sim/types.ts';
 import { Kit } from '../kit.ts';
 
 /** Lo que el decorado (src/decorado/w10l3.ts) tiene que saber: placas que disparan, tubos que barren, tubos puente y metros de cada sitio. */
-export const ACZ = { culatas: [] as { id: number; s0: number; s1: number; x0: number; x1: number; y: number; dy: number }[], tubos: [] as { id: number; lado: number }[], puentes: [] as { id: number; lado: number }[], castillo: [0, 0], andanada: [0, 0], aros: [] as { s: number; x0: number; x1: number }[], canon: { s0: 0, tubo: 0, boca: 0, y: 0 }, duelo: 0 };
+export const ACZ = { culatas: [] as { id: number; s0: number; s1: number; x0: number; x1: number; y: number; dy: number }[], tubos: [] as { id: number; lado: number }[], puentes: [] as { id: number; lado: number }[], castillo: [0, 0], andanada: [0, 0], aros: [] as { s: number; x0: number; x1: number }[], canon: { s0: 0, tubo: 0, boca: 0, y: 0, dis: 0 }, duelo: 0 };
 export default function w10l3(): Level {
   const b = new Kit({ id: 'w10l3', world: 9, index: 2, name: 'El Acorazado', hint: 'Las placas con franjas disparan: salta con el retroceso y subes dos cubiertas.', g: 38, bpm: 144, m2: true });
   ACZ.culatas = []; ACZ.tubos = []; ACZ.puentes = []; ACZ.aros = [];
@@ -52,19 +52,19 @@ export default function w10l3(): Level {
   b.m('000..*4 ..... .00..*3 ..... 0f0..*3 ..... ..0..*2 ..... 0s0..*3 .....*2').m('00000*3');
 
   const AND = b.s; b.section('La andanada').curve({ yaw: -15, pitch: -13, roll: -9 }, 120).curve({ pitch: 2 }, 520); ACZ.andanada = [b.s, b.s + 600];
-  b.control(10); b.m('00000*5 ..... xx.xx*3 ..... ..xxx*3 ..... xx...*3 ..... ..xx.*2', { delay: 0.7 });
-  b.m('00000*2'); for (let i = 0; i < 8; i++) b.put(i * 20, 20, -2, 2, { trigger: { type: 'losa', dist: i * 20 + 1, dur: 1.8, dy: 10, delay: 2 + i * 0.35 } });
+  b.control(10); b.m('00000*5 ..... xx.xx*3 ..... .xxxx*3 ..... xxx..*3 ..... ..xxx*3', { delay: 0.95 });
+  b.control(6); b.m('00000'); for (let i = 0; i < 8; i++) b.put(i * 20, 20, -2, 2, { trigger: { type: 'losa', dist: i * 20 + 1, dur: 1.8, dy: 10, delay: 2 + i * 0.35 } });
   b.s += 160; b.y -= 10; b.m('..... 00.00*2 ..... ..00.*2 ..... 00...*2');
 
   const SIL = b.s; b.section('Silencio', true).curve({ yaw: 17, pitch: 0, roll: 4 }, 100).m('00000*2 s0000 s0c00 00000*2');
 
-  b.section('El cañón').curve({ yaw: 0, pitch: 10, roll: 0 }, 120); ACZ.canon.s0 = b.s; b.control(6); b.m('00000 .000.*6'); ACZ.canon.tubo = b.s; ACZ.canon.y = b.y;
-  aro(60, -1, 1); aro(125, -1, 0); aro(180, 0, 1); aro(235, -1, 0); aro(295, -1, 1); b.cell(127, 1); b.cell(182, -1);
-  { const n = b.blocks.length; b.m('.000.*17'); for (const e of b.blocks.slice(n)) e.propio = true; } culata(-1, 1, 10, 80, 0.65); ACZ.canon.boca = b.s;
+  b.section('El cañón').curve({ yaw: 0, pitch: 10, roll: 0 }, 120); ACZ.canon.s0 = b.s; b.m('00000 .000.*6'); ACZ.canon.tubo = b.s; ACZ.canon.y = b.y;
+  aro(60, -1, 1); aro(125, -1, 0); aro(180, 0, 1); aro(235, -1, 0); b.cell(127, 1); b.cell(182, -1);
+  { const n = b.blocks.length; b.m('.000.*15'); for (const e of b.blocks.slice(n)) e.propio = true; } ACZ.canon.dis = b.s; culata(-1, 1, 10, 120, 0.6); ACZ.canon.boca = b.s;
   b.y -= 36; b.curve({ pitch: -10 }, 120); b.gap(110); piso(120, 0, '....0*2 ...0c ...00*4'); b.m('000..*8').curve({ pitch: 4 }, 260).m('.000.*2 00000*2');
 
   b.section('Proa').control(-30).m('000..*2');
-  culata(-2, -1, 6, 60); b.gap(30).m('00...*2 ..... ..00.*2 ..... 00...*2 ..... ..00.*2'); culata(0, 1, 6, 60); b.gap(30).m('..00.*2 ..... 00...*2 ..... .000.'); culata(-1, 1, 7, 60); piso(90, 7, '...0. ...0d ...0. ..... ...00*2'); b.gap(30).m('00...*2 ..... ..00.*2 ..... 00...*2 .....'); b.y -= 6; b.m('00000*6');
+  culata(-2, -1, 6, 60); b.gap(30).m('00...*2 ..... ..00.*2 ..... 00...*2 ..... ..00.*2'); culata(0, 1, 6, 100, 0.45); b.gap(30).m('..00.*2 ..... 00...*2 ..... .000.'); culata(-1, 1, 7, 60); piso(90, 7, '...0. ...0d ...0. ..... ...00*2'); b.gap(30).m('00...*2 ..... ..00.*2 ..... 00...*2 .....'); b.y -= 6; b.m('00000*4');
 
   // el duelo, entre las chimeneas: un valle con regalo, el peralte de babor con planchas que ceden y las dos trampas en alto y en la viga
   b.section('Rey Peaje').curve({ pitch: -7 }, 160); ACZ.duelo = b.s;

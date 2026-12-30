@@ -8,13 +8,16 @@
 //   Cruza         ámbar: el camión se cambia de fila contigo encima. Y el lanzacoches, segunda vez, más largo
 //   La grúa       engancha el camión que pisas y lo sube 30 m; se sigue por contenedores colgados que se sueltan al pisarlos y por la pluma. El convoy pasa por debajo: quien se cae de lo alto cae en otro camión
 //   El salto      juguete, tercera vez: de la punta de la pluma a la barcaza, 40 m más abajo
+//   Bajo el Arca  el gran momento: el Arca vuelve por detrás, a caballo de la pista, y pasa por encima; una barrera, un salto y una elección entre sus ruedas
 //   Tres dudas    tres parejas en que se mueven los dos: sin fila buena clara
 import { caida, Kit } from '../kit.ts';
 import type { Level } from '../../sim/types.ts';
 
 const L = -1, R = 1;
+/** Los que se mueven a lo largo acaban de moverse 1,7 s antes de llegar a ellos: cuando hay que decidir, ya están quietos. */
+const PRONTO = { seg: 4.6, aviso: 1.5, dur: 1.4 };
 /** Metros que dibuja src/decorado/w10l1.ts. */
-export const SITIOS = { arca: 0, arcaFin: 0, iza: 0, izaFin: 0, cuelgan: [] as [number, number, number][], pluma: 0, plumaFin: 0, rampas: [] as { s0: number; s1: number; x0: number; x1: number; y: number; up: number }[] };
+export const SITIOS = { arca: 0, arcaFin: 0, iza: 0, izaFin: 0, cuelgan: [] as [number, number, number][], pluma: 0, plumaFin: 0, /** metro en que la panza del Arca alcanza a la nave */ bajo: 0, rampas: [] as { s0: number; s1: number; x0: number; x1: number; y: number; up: number }[] };
 
 class Cola extends Kit {
   /** Deja puesto un giro de pista a `ds` metros del cursor, sin moverlo. */
@@ -31,9 +34,9 @@ class Cola extends Kit {
 export default (): Level => {
   const b = new Cola({ id: 'w10l1', world: 9, index: 0, name: 'Cola', hint: 'Mira dos camiones más allá: verde se va, rojo viene, ámbar cambia de fila.', g: 38, bpm: 144, m2: true, canta: 9 }); SITIOS.cuelgan = []; SITIOS.rampas = [];
   b.section('La cola').barcaza(230, false);
-  b.camion(18, L, 'plataforma', 150, { carga: 0 }).camion(192, L, 'caja', 140).camion(356, L, 'plataforma', 150);
-  b.camion(18, R, 'plataforma', 170).camion(212, R, 'cisterna', 124).camion(360, R, 'caja', 146, { celda: true });
-  b.s += 530; b.barcaza(150);
+  b.camion(18, L, 'plataforma', 150, { carga: 0 }).camion(192, L, 'caja', 140, { celda: true });
+  b.camion(18, R, 'plataforma', 170).camion(212, R, 'cisterna', 124);
+  b.s += 354; b.barcaza(150);
 
   b.section('Trampolín'); b.tuerce(20, { yaw: 14, roll: 10 }, 200).tuerce(320, { yaw: 0, roll: 0 }, 200); // a derechas, ladeada
   b.rampa(20, L, 180).camion(318, L, 'caja', 190).valla(152);
@@ -41,7 +44,7 @@ export default (): Level => {
   b.s += 530; b.barcaza(150);
 
   b.section('Acelera');
-  b.camion(22, L, 'caja', 120).acelera(168, L, 'cisterna', 116, 36).camion(352, L, 'caja', 170, { celda: true }).valla(118);
+  b.camion(22, L, 'caja', 120).acelera(168, L, 'cisterna', 122, 30, PRONTO).camion(352, L, 'caja', 170, { celda: true }).valla(118);
   b.camion(22, R, 'plataforma', 160).camion(206, R, 'caja', 136).camion(368, R, 'plataforma', 154);
   b.s += 542; b.barcaza(150);
 
@@ -51,12 +54,12 @@ export default (): Level => {
   b.floor(110, -2, 2, { up: 7 }).floor(60, -2, 2); SITIOS.arcaFin = b.s; b.control(-52);
 
   b.section('Los castillos'); b.y = 14.5; b.tuerce(170, { yaw: -16, roll: -12 }, 200).tuerce(500, { yaw: 0, roll: 0 }, 200); // a izquierdas
-  b.camion(36, L, 'caja', 108).camion(168, L, 'plataforma', 130).camion(322, L, 'caja', 140, { celda: true });
-  b.camion(36, R, 'plataforma', 100).descuelga(188, R, 'plataforma', 130, 40, { carga: 0 }).camion(343, R, 'cisterna', 125);
+  b.camion(28, L, 'caja', 116).camion(168, L, 'plataforma', 130).camion(322, L, 'caja', 140, { celda: true });
+  b.camion(28, R, 'plataforma', 108).descuelga(188, R, 'plataforma', 140, 24, { carga: 0, ...PRONTO }).camion(343, R, 'cisterna', 125);
   b.s += 488; b.y = 6.5;
-  b.camion(0, L, 'caja', 150).suelta(172, L, 'plataforma', 140, { carga: 0, seg: 4.9, aviso: 2.7 });
-  b.camion(0, R, 'plataforma', 130).camion(154, R, 'caja', 160, { celda: true }).valla(112);
-  b.s += 336; b.y = 0; b.barcaza(190);
+  b.camion(0, L, 'caja', 150).valla(104);
+  b.camion(0, R, 'plataforma', 150, { celda: true });
+  b.s += 172; b.y = 0; b.barcaza(190);
 
   b.section('Cruza'); b.tuerce(20, { pitch: -6 }, 200).tuerce(290, { pitch: 5 }, 200).tuerce(560, { pitch: 0 }, 160); // una vaguada: se ve la fila entera por debajo
   b.camion(22, L, 'caja', 136).camion(384, L, 'plataforma', 120);
@@ -72,11 +75,15 @@ export default (): Level => {
   b.y = ALTO; for (const [i, k] of [-1.1, 0.9, -1.1, 0.9, 0].entries()) { b.gap(24); SITIOS.cuelgan.push([b.s, b.s + 68, k * 6]); b.floor(68, k, k, { w: 10, ...(i ? { trigger: caida(1.1) } : null) }); if (i === 1 || i === 3) b.cell(-24, k, 1, true); }
   b.gap(20); SITIOS.pluma = b.s; b.floor(110, 0, 0, { w: 9, up: 5 }).gap(20).floor(80, 0, 0, { w: 9, up: 4 }); SITIOS.plumaFin = b.s;
   { const s = b.s, y = b.y; b.s = bajo; b.y = 0; b.camion(40, L, 'plataforma', 215, { carga: 0 }).valla(190).camion(280, L, 'plataforma', 215, { carga: 0 }).valla(176, -1, 3.4).camion(520, L, 'plataforma', 172, { carga: 0 }).valla(130); b.camion(20, R, 'plataforma', 215, { carga: 0 }).valla(170, 1, 3.4).camion(260, R, 'plataforma', 215, { carga: 0 }).valla(120).camion(500, R, 'plataforma', 192, { carga: 0 }).valla(150, -1, 3.4); b.s = s; b.y = y; }
-  b.section('El salto').gap(24); b.y = 0; b.barcaza(440, false); b.control(-90);
+  b.section('El salto').gap(24); b.y = 0; b.barcaza(360, false); b.control(-160);
+
+  // el Arca, por detrás y por encima: lo dibuja y lo mueve el decorado; la pista solo pide un salto, otro y un lado
+  b.section('Bajo el Arca'); b.camion(22, L, 'caja', 160).camion(22, R, 'plataforma', 160, { carga: 0 }); b.s += 204;
+  SITIOS.bajo = b.s + 236; b.barcaza(336, false).valla(150); b.gap(26); b.barcaza(250, false).valla(130, 1, 3.4);
 
   b.section('Tres dudas');
-  b.camion(24, L, 'caja', 110).valla(72).acelera(156, L, 'cisterna', 118, 36).valla(92).suelta(344, L, 'plataforma', 130, { carga: 0 }).valla(80).acelera(500, L, 'plataforma', 114, 34, { carga: 0, celda: true }).valla(74, 1, 3.4).camion(672, L, 'cisterna', 110).valla(58);
-  b.camion(24, R, 'plataforma', 130).descuelga(204, R, 'plataforma', 120, 36, { carga: 0 }).camion(350, R, 'cisterna', 144).valla(104).suelta(516, R, 'caja', 130, { seg: 4.9, aviso: 2.7 }).valla(84).camion(668, R, 'caja', 112).valla(62);
-  b.s += 804; b.section('Meta', true).barcaza(330, false);
-  const lv = b.build(); lv.sinGesta = true; lv.libres = [[SITIOS.arca + 60, SITIOS.arcaFin + 70], [SITIOS.iza - 60, SITIOS.plumaFin + 40]]; return lv;
+  b.camion(24, L, 'caja', 118).valla(76).acelera(156, L, 'cisterna', 130, 24, PRONTO).valla(98).suelta(344, L, 'plataforma', 130, { carga: 0, celda: true }).valla(80).camion(500, L, 'cisterna', 112).valla(58);
+  b.camion(24, R, 'plataforma', 130).descuelga(198, R, 'plataforma', 126, 24, { carga: 0, ...PRONTO }).camion(330, R, 'cisterna', 146).valla(104).camion(500, R, 'caja', 112).valla(62);
+  b.s += 636; b.section('Meta', true).barcaza(330, false);
+  const lv = b.build(); lv.sinGesta = true; lv.libres = [[SITIOS.arca + 60, SITIOS.arcaFin + 70], [SITIOS.iza - 60, SITIOS.bajo + 460]]; return lv;
 };

@@ -10,7 +10,7 @@ import { getLang, L, levelHint, levelName, setLang } from './i18n.ts';
 import { abierto, defaultSettings, saveStore, vigente } from './store.ts';
 import type { Settings, Store } from './store.ts';
 
-export interface RunResult { /** Veredicto y botón de los retos por enlace. */ reto?: FichaReto; levelIndex: number; time: number; fuel: number; chain: number; shield: number; medal: 0 | 1 | 2 | 3 | 4; /** Veces que se ha caído en la vuelta. */ caidas: number; medals: [number, number, number]; record: boolean; assisted: boolean; prevBest?: number; /** Las que esta medalla abre en La Huida. */ piezas?: ModId[] }
+export interface RunResult { /** Veredicto y botón de los retos por enlace. */ reto?: FichaReto; levelIndex: number; time: number; fuel: number; chain: number; shield: number; medal: 0 | 1 | 2 | 3 | 4; /** Veces que se ha caído en la vuelta. */ caidas: number; medals: [number, number, number]; record: boolean; assisted: boolean; prevBest?: number; /** La del gran momento de esta vuelta. */ foto?: Foto | null; /** Las que esta medalla abre en La Huida. */ piezas?: ModId[] }
 export interface UiCallbacks { photo(): void; play(levelIndex: number): void; resume(): void; restart(): void; quit(): void; settings(s: Settings): void; preview(levelIndex: number): void; /** Se ha puesto o quitado un trofeo. */ trofeo(): void; /** Pantalla de entrada de La Huida. */ huida(): void; sound(k: 'move' | 'ok' | 'back'): void; firstGesture(): void }
 /** `sections` (opcional): metros donde empieza cada tramo, para las marcas de la línea de progreso. */
 /** `index`: número fijo del mapa (`TODOS`); `world`, índice de código de su mundo. La lista de la interfaz va en el orden del viaje, tres por mundo. */
@@ -18,7 +18,7 @@ export interface LevelInfo { index: number; world: number; id: string; name: str
 /** `ghostDelta`: segundos respecto al fantasma; positivo = vas por detrás. */
 export interface HudState { speed: number; thr: number; fuel: number; shield: number; progress: number; chain: number; q: number; time: number; fps: number; turbo: boolean; ghostDelta?: number; g: number; vx: number; vy: number; air: boolean; dt: number; /** Luz del panel, de `luzCabina`. */ luz?: readonly number[] }
 
-import { Cockpit } from './cabina.ts';
+import { Cockpit } from './cabina.ts'; import { revela } from './revelado.ts'; import type { Foto } from '../run/instante.ts';
 import type { WorldLook } from '../render/worlds.ts';
 import { avisoPiezas, bandaHuida } from '../run/pantallas.ts';
 import { ENSAYO_CAIDAS, Tablero } from '../run/tablero.ts';
@@ -215,7 +215,7 @@ export class Ui {
       segs.forEach((e, i) => e.addEventListener('click', ev => { ev.stopPropagation(); this.cb.sound('ok'); apply(i); }));
       show();
     };
-    type Flag = 'bounceRing' | 'wideWindow' | 'slow' | 'checkpoints' | 'raiders' | 'ghost' | 'colorblind' | 'showFps' | 'abreTodos';
+    type Flag = 'bounceRing' | 'vibra' | 'wideWindow' | 'slow' | 'checkpoints' | 'raiders' | 'ghost' | 'colorblind' | 'showFps' | 'abreTodos';
     const flag = (label: string, help: string, k: Flag, noMedal = false) =>
       choice(label + (noMedal ? `<b class="ec-tag">${T_.noMedal}</b>` : ''), help, [T_.no, T_.yes], () => +st[k], i => { st[k] = !!i; });
 
@@ -230,6 +230,7 @@ export class Ui {
       slider(...T_.motionBlur, () => st.motionBlur, v => { st.motionBlur = v; }, 0, 1, 0.1);
       slider(...T_.shake, () => st.shake, v => { st.shake = v; }, 0, 1, 0.1);
       slider(...T_.fov, () => st.fov, v => { st.fov = v; }, 0.8, 1.2, 0.05);
+      flag(...T_.vibra, 'vibra');
       flag(...T_.bounceRing, 'bounceRing');
       flag(...T_.ghost, 'ghost'); { const n = grid.length, F = TR().firmaFila, va = () => this.showSettings(from, 1, n); row_(F[0], F[1], `<span class="seg cur">${st.iniciales ?? TR().poner}</span>`, { ok: () => firma(this, this.store, va, va) }); }
       flag(...T_.colorblind, 'colorblind');
@@ -304,7 +305,7 @@ export class Ui {
     s.innerHTML = `<div class="ec-rep"><i></i>${L.replay}</div><div class="ec-side ec-result">
       <div class="meta">${lv ? `<span>${L.levels.world(numeroDe(lv.world))}</span><span>${esc(levelName(lv.id, lv.name))}</span>` : ''}<span>${R.finish}</span></div>
       <div class="time">${clock(r.time)}</div>
-      <div class="tags">${r.record ? `<b class="rec">${R.record}</b>` : ''}${d !== null ? `<span>${R.versus(delta(d))}</span>` : ''}${r.assisted ? `<b class="ec-tag">${R.assisted}</b>` : ''}</div>
+      <div class="tags">${r.record ? `<b class="rec">${R.record}</b>` : ''}${d !== null ? `<span class="${d <= 0 ? 'bien' : 'mal'}">${R.versus(`<b>${delta(d)}</b>`)}</span>` : ''}${r.assisted ? `<b class="ec-tag">${R.assisted}</b>` : ''}</div>
       ${r.reto?.html ?? ''}<ul class="cuts">${cuts}</ul>${avisoPiezas(r.piezas ?? [])}${K.cerca === undefined ? '' : this.caza(Math.max(1, Math.round(K.cerca)))}
       <dl class="stats">${stat(R.tank, String(Math.round(r.fuel)), R.tankGoal, r.fuel >= 25)}${stat(R.chain, '×' + r.chain, R.chainGoal, r.chain >= 3)}${stat(R.shield, L.pct(Math.round(r.shield)), R.shieldGoal, r.shield >= T.shield)}${stat(R.caidas, String(r.caidas), R.caidasMeta, r.caidas === 0)}${stat(R.derribos, String(K.derribos), R.derribosDe)}${hay ? stat(R.atajos, L.levels.deAtajos(van, hay), van >= hay ? R.atajosTodos : R.atajosFaltan(hay - van), van >= hay) : ''}</dl>
       <nav class="ec-menu row"></nav>${r.reto?.boton ? '<p class="rt-copia" role="status"></p>' : ''}</div>${this.legend(L.legend.choose, L.legend.levels)}`;
@@ -312,6 +313,7 @@ export class Ui {
     if (r.reto?.boton) list.splice(r.reto.html ? 0 : 1, 0, r.reto.boton); if (next && abierto(this.store, next.id)) list.unshift([R.next, '', () => this.play(next.n)]);
     this.onBack = () => this.quit();
     this.menu(this.q('.ec-menu'), list, true);
+    if (r.foto) { const b = revela(this.q('.ec-result'), r.foto, lv ? levelName(lv.id, lv.name) : '', lv?.id ?? ''); this.item(b.boton, { ok: b.guarda }); this.grid[0]!.push(b.boton); }
     this.focus(0, 0, false);
   }
 
@@ -380,8 +382,8 @@ export class Ui {
   /** Puntos de control del nivel (0 a 1) y cuántos se han activado ya. */
   marks(at: number[], got: number): void { const u = this.hud; u.cab.marks = at; u.cab.got = got; u.puntos.innerHTML = at.map((m, i) => `<i class="${i < got ? 'si' : ''}${i === got - 1 ? ' ya' : ''}" style="left:${(m * 100).toFixed(2)}%">${i + 1}</i>`).join(''); }
   /** Cartel grande al cruzar un arco. */
-  checkpoint(n: number, of: number, time: number, delta?: number): void {
-    const e = this.hud.control; e.innerHTML = `<em></em><div><small>${L.hud.gate}</small><strong>${n}<sub>/${of}</sub></strong></div><p>${L.hud.saved} <b>${clock(time)}</b>${delta === undefined ? '' : `<u class="${delta <= 0 ? 'bien' : 'mal'}">${delta <= 0 ? '−' : '+'}${Math.abs(delta).toFixed(2).replace('.', L.decimal)}</u>`}</p>`; this.flash(e, 2600);
+  checkpoint(n: number, of: number, time: number, dif?: number): void {
+    const e = this.hud.control; e.innerHTML = `<em></em><div><small>${L.hud.gate}</small><strong>${n}<sub>/${of}</sub></strong></div><p>${L.hud.saved} <b>${clock(time)}</b>${dif === undefined ? '' : `<u class="${dif <= 0 ? 'bien' : 'mal'}">${delta(dif)}</u>`}</p>`; this.flash(e, 2600);
   }
 
   /** Saqueadores derribados en esta vuelta. */
@@ -422,7 +424,7 @@ export class Ui {
     this.introEl.innerHTML = `<div class="meta"><span>${L.levels.world(numeroDe(info.world))}</span><span>${L.worlds[info.world] ?? ''}</span>${tramo ? `<span>${tramo}</span>` : ''}</div><h2>${esc(levelName(info.id, info.name))}</h2>${info.aviso ? `<p class="gran">${esc(L.avisos[info.aviso] ?? '')}</p>` : `<p>${esc(levelHint(info.id, info.hint))}</p>`}`;
     this.flash(this.introEl, 5000);
     // con la pantalla aún en negro se pintan una vez las capas que luego aparecen de golpe: si no, el navegador compila sus degradados en plena carrera (330 ms parado)
-    const e = div('ec-hud ensayo', `<div class="caidos pop">1</div><div class="jefe trozos" style="--n:6"><small>A</small><strong>A</strong><i><b></b></i></div><div class="duelo dado" data-f="3"><strong>A</strong><div><i></i><i class="salta"></i><i class="roto"></i></div><em>¡A!</em></div><div class="duelo" data-f="1" style="top:30%"><strong>A</strong><div><i></i></div><em>A</em></div><div class="prisa si">0</div><i class="golpe izq"></i><i class="golpe der"></i><i class="golpe der seco"></i><div class="sinesc si">${L.hud.noShield}</div><div class="control show"><em></em><div><small>A</small><strong>1<sub>/2</sub></strong></div><p>A <b>0</b><u class="bien">−0</u></p></div><div class="ec-death" style="opacity:1"><b>A</b><div class="line"><i></i></div><span>0</span></div><div class="ec-toasts"><div class="ec-toast good">A</div><div class="ec-toast warn">A</div></div>${ENSAYO_CAIDAS}${this.ensayo}`, this.el);
+    const e = div('ec-hud ensayo', `<div class="caidos pop">1</div><div class="jefe trozos" style="--n:6"><small>A</small><strong>A</strong><i><b></b></i></div><div class="duelo dado" data-f="3"><strong>A</strong><div><i></i><i class="salta"></i><i class="roto"></i></div><em>¡A!</em></div><div class="duelo" data-f="1" style="top:30%"><strong>A</strong><div><i></i></div><em>A</em></div><div class="prisa si">0</div><i class="golpe izq"></i><i class="golpe der"></i><i class="golpe der seco"></i><div class="sinesc si">${L.hud.noShield}</div><div class="control show"><em></em><div><small>A</small><strong>1<sub>/2</sub></strong></div><p>A <b>0</b><u class="bien">−0</u><u class="mal">+0</u></p></div><div class="ec-death" style="opacity:1"><b>A</b><div class="line"><i></i></div><span>0</span></div><div class="ec-toasts"><div class="ec-toast good">A</div><div class="ec-toast warn">A</div></div>${ENSAYO_CAIDAS}${this.ensayo}`, this.el);
     e.setAttribute('aria-hidden', 'true'); u.root.classList.add('previa'); setTimeout(() => { u.root.classList.remove('previa'); e.remove(); }, 800);
   }
 

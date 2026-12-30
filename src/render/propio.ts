@@ -6,9 +6,10 @@ import type * as THREE from 'three/webgpu';
 import type { Level, State } from '../sim/types.ts'; import type { Curve } from '../track/curve.ts'; import { lookOf, WORLDS, type WorldLook } from './worlds.ts';
 import type { Blasts } from '../fx/blast.ts';
 import type { Ctx } from '../fx/blast.ts';
-import type { Taller } from './caida.ts';
-/** Lo que presta el juego: sonido (tipo, lado de -1 a 1 y metros), temblor, tirón de cámara, explosiones, partículas y el estado de la partida, que es lo único que va a compás. */
-export interface Presta { suena(t: string, pan: number, dist: number): void; tiembla(k: number): void; empuja(k: number): void; blasts: Blasts; polvo: Ctx; estado(): State | null }
+import type { Taller } from './caida.ts'; import type { Golpe } from '../fx/remate.ts'; import { mangaDePrueba } from './manga.ts';
+/** Lo que presta el juego: sonido (tipo, lado de -1 a 1 y metros), temblor, rugido del mando (`retumba`, de 0 a 1, en cada fotograma mientras dure), tirón de cámara, la foto del momento (`foto`, al verse lo mejor; cuenta la primera de cada vuelta), explosiones, partículas y el estado de la partida, que es lo único que va a compás. */
+export interface Presta { suena(t: string, pan: number, dist: number): void; tiembla(k: number): void; retumba(k: number): void; foto(): void; empuja(k: number): void; blasts: Blasts; polvo: Ctx; estado(): State | null;
+  /** lo que hace que un gran momento se sienta (sombra que te adelanta, silencio, golpe, cristal y luz): se pide una vez, al montar */ remate(g: Golpe): void }
 /** `mueve` recibe el metro de la nave: lo que pase en el gran momento, en función de él, para que al reaparecer o en la repetición salga igual. */
 export interface Vivo { mueve?(s: number, seg: number, cam: THREE.Vector3): void; tira?(): void }
 export type Propio = (t: Taller, q: Presta) => Vivo | void;
@@ -29,4 +30,7 @@ export const fuera = (lv: Level, que: 'vistas' | 'mega' | 'siembra' | 'convoy') 
 export const estorbaPropio = (lv: Level, cu: Curve) => (puesto?.id === lv.id && puesto.sitio.estorba?.(lv, cu)) || [];
 /** Antes de montar el entorno de un nivel. */
 export function prestaPropio(q: Presta) { presta = q; }
-export const montaPropio = (t: Taller): Vivo | void => (puesto?.id === t.lv.id && presta ? puesto.f(t, presta) : undefined);
+export const montaPropio = (t: Taller): Vivo | void => {
+  const v = puesto?.id === t.lv.id && presta ? puesto.f(t, presta) : undefined; if (!import.meta.env?.DEV || !presta) return v;
+  const m = mangaDePrueba(t, presta); return m ? { mueve: (s, seg, cam) => { v?.mueve?.(s, seg, cam); m.mueve(s, seg, cam); }, tira: v?.tira } : v;
+};

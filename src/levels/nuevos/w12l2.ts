@@ -6,13 +6,14 @@
 //   4 El panal     la colmena que cuelga en medio, girando al revés: la miel frena pero sostiene; por la cera seca, celdillas a saltos
 //   5 Rendijas     peralte cerrado con el sol a tiras: el interior corre, el exterior aguanta. Juguete, 2
 //   6 El fondo     se rompe el suelo: la madera se suelta y baja con la nave encima, y se deshace del borde al centro
-//   7 El tobogán   la cascada interior: se baja por el agua a 120 m/s, vuelta entera, y al final te escupe sobre el río
-//   8 Cocodrilos   a ras de agua, de lomo en lomo, y por dentro de una boca
-//   9 Raíces       se levantan al llegar y se hunden al pisarlas. Lo más difícil; después, la luz del día
+//   7 El tobogán   la cascada interior: se baja por el agua a 120 m/s; delante, el tronco se raja de arriba abajo y el río revienta la pared: te alcanza y te saca por la grieta
+//   8 La herida    fuera, a cien metros sobre la selva: se baja por la raíz con la cascada a los lados
+//   9 Cocodrilos   a ras de agua, de lomo en lomo, y por dentro de una boca
+//  10 Raíces       se levantan al llegar y se hunden al pisarlas. Lo más difícil; después, la luz del día
 import type { Level } from '../../sim/types.ts';
 import { Kit } from '../kit.ts';
 /** Metros que el decorado necesita y que salen del trazado. */
-export const TRONCO = { nudo: 0, estantes: 0, carcoma: 0, panal: 0, rendijas: 0, fondo: 0, salto: 0, tobogan: 0, vuelo: 0, rio: 0, raices: 0, meta: 0 };
+export const TRONCO = { nudo: 0, estantes: 0, carcoma: 0, panal: 0, rendijas: 0, fondo: 0, salto: 0, tobogan: 0, /** donde alcanza el río */ golpe: 0, /** la boca del agua, ya fuera */ vuelo: 0, rio: 0, raices: 0, meta: 0 };
 const mapa = (): Level => {
   const b = new Kit({ id: 'w12l2', world: 11, index: 1, name: 'Tronco hueco', hint: 'La miel frena, pero sostiene. En la galería, toques cortos: el salto entero da en el techo.', g: 38, bpm: 116, m2: true, canta: 11 }), H = b.H, M = TRONCO;
   const agua = (rows: string, o: Parameters<Kit['m']>[1] = {}) => { const n = b.blocks.length; b.m(rows, o); for (const q of b.blocks.slice(n)) if (q.role === 'floor') q.propio = true; return b; };
@@ -22,7 +23,7 @@ const mapa = (): Level => {
   // 2. setas a un lado y a otro
   b.section('Estantes'); M.estantes = b.s; b.curve({ yaw: 22, roll: 12, pitch: -11 }, 140).curve({ pitch: -3 }, 420);
   b.gap(40, -H).m('000..*4').gap(40, -H).m('...00*3 ..c00').gap(40, -H).m('00...*2 000..*2').gap(40, -H).m('00000*2 .0000 ..000*2'); b.hoja(-40, 1); b.put(14, 150, -2, -1, { y: b.y + 2 * H, th: 1.6, w: 8 }).lvl = 2; b.cell(50, -1.5, 2 * H + 1, true);
-  b.gap(40, -H).m('.0000*2 ..000*2 .0000').gap(40, -H).m('00000 00... 000..*2 ..... ..000*3'); b.control(-30);
+  b.gap(40, -H).m('.0000*5').gap(40, -H).m('00000 00... 000..*2 ..... .0000*3'); b.control(-30);
   // 3. bajo techo: huecos de una fila, con la viga encima
   b.section('Carcoma'); M.carcoma = b.s; b.curve({ yaw: 26, roll: 8, pitch: -9 }, 120).curve({ pitch: -4 }, 320);
   const techo = () => { /* sin cara de arriba: por encima no se corre; la viga la pone el decorado */ b.put(-10, 48, -2, 2, { y: b.y + 103.5, th: 100, role: 'roof', w: 32 }).propio = true; return b.gap(26); };
@@ -39,20 +40,23 @@ const mapa = (): Level => {
   b.section('El fondo'); M.fondo = b.s; b.curve({ yaw: 16, roll: 12, pitch: -4 }, 130).m('00000 0c000 00000'); b.control(-10); const s0 = b.s, baja = 30;
   for (let i = 0; i < 22; i++) {
     const p = (a: number, c: number, delay: number) => b.put(i * 20, 20, a, c, { trigger: { type: 'losa', dist: i * 20 + 1, dur: 4.6, dy: baja, delay } }), dura = 1.5 + i * 0.4;
-    if (i === 6 || i === 7 || i === 12 || i === 13) continue; else if (i === 8 || i === 14) p(-2, 2, dura); else if (i < 6) { p(-2, -2, 0.7 + i * 0.3); p(-1, 1, dura); p(2, 2, 0.7 + i * 0.3); } else if (i < 12) { p(-2, -1, 0.5 + i * 0.15); p(0.5, 2, dura); } else if (i < 17) { p(-2, -0.5, dura); p(1, 2, 0.5 + i * 0.15); } else if (i === 17) p(-2, 2, 0.35); else { p(-2, 0, 12); p(1, 2, 0.5 + i * 0.15); }
+    if (i === 6 || i === 7 || i === 12 || i === 13) continue; else if (i === 8 || i === 14) b.put(i * 20 - 10, 30, -2, 2, { trigger: { type: 'losa', dist: i * 20 - 9, dur: 4.6, dy: baja, delay: dura } }); else if (i === 9 || i === 15) p(-2, 2, dura); else if (i < 6) { p(-2, -2, 0.7 + i * 0.3); p(-1, 1, dura); p(2, 2, 0.7 + i * 0.3); } else if (i < 12) { p(-2, -1, 0.5 + i * 0.15); p(0.5, 2, dura); } else if (i < 17) { p(-2, -0.5, dura); p(1, 2, 0.5 + i * 0.15); } else if (i === 17) p(-2, 2, 0.35); else { p(-2, 0, 12); p(1, 2, 0.5 + i * 0.15); }
   }
-  b.s = s0 + 440; b.y -= baja; b.m('00000 0c000 00000'); M.salto = b.s;
+  b.s = s0 + 440; b.y -= baja; b.m('00000 0c000 00000'); b.control(-45); M.salto = b.s;
   // 7. la cascada
   b.m('.000. .0c0.').curve({ yaw: 28, roll: 27, pitch: -27 }, 150); b.gap(60, -10); b.section('El tobogán'); M.tobogan = b.s;
-  agua('00000*5'); b.curve({ pitch: -20 }, 360); agua('00.00*4 000..*3').gap(44); agua('..000*4 0..00*2 00..0*3').gap(44); agua('000..*2 0c0.. 000..*2').gap(50); agua('..000*4 00000*2');
-  b.curve({ yaw: 0, roll: 0, pitch: -3 }, 160); agua('00000*3 .000.*2'); M.vuelo = b.s; b.y -= 26; b.gap(90);
+  agua('00000*5'); b.curve({ pitch: -20 }, 360); agua('00.00*4 000..*3').gap(44); agua('..000*4 0..00*2 00..0*3').gap(44); b.curve({ yaw: 3, roll: 5, pitch: -13 }, 170); agua('000..*2 0c0.. 000..*2').gap(40);
+  // la espiral se endereza hacia la pared: ahí es donde se raja. Dentro del agua, un salto y un cambio de carril
+  M.golpe = b.s + 20; agua('00000*3 ..000*3').gap(36); agua('.0000*2 0000.*3 00000*2'); M.vuelo = b.s;
+  // fuera: la raíz baja con la cascada, con la selva entera debajo
+  b.section('La herida'); b.curve({ pitch: -21 }, 110); agua('00000*4'); b.control(-60); agua('00.00*3 00..0*2 000..*2').gap(38); b.curve({ pitch: 0 }, 170); agua('..000*3 .0000*2 0c000 00000*2').gap(40, -4);
   // 8. el río
   b.section('Cocodrilos'); M.rio = b.s; b.curve({ yaw: -7, pitch: 0 }, 160); b.m('00000*3 00c00 00000*3'); b.control(-50);
-  for (const [r, g] of [['xx...*3', 36], ['...xx*2', 38], ['.x...*2', 40], ['...xx*2', 40], ['xx...*3', 34]] as const) { b.gap(g); b.m(r, { delay: 1.1 }); }
+  for (const [r, g, y] of [['xxx..*4', 28, 0], ['..xxx*3', 30, 0], ['.xxx.*3', 24, H] /* este va más alto */, ['xx.xx*3', 32, -H] /* dos a la vez */] as const) { b.gap(g, y); b.m(r, { delay: 1.5 }); }
   b.gap(24).m('00000*2 00c00 00000*3'); b.control(-80);
   // 9. las raíces
   b.section('Raíces'); M.raices = b.s; b.curve({ yaw: 9, roll: 8, pitch: 2 }, 160);
-  /* tres saltos de lado a lado, levantados ya a 340 m */ b.gap(24).m('aa...*4 ..... ...aa*4 ..... aa...*4 ..... ...aa*4', { dist: 340 }).gap(30).m('xxx..*2 .xx..', { delay: 0.9 }).gap(30).m('..xx.*2 ...xx', { delay: 0.9 }).gap(40).m('.xx..', { delay: 0.9 }).gap(40).m('...xx', { delay: 0.9 }).gap(42).m('.xx..', { delay: 0.9 }).gap(42).m('xx...*2', { delay: 0.9 }).gap(30);
+  /* dos saltos de lado a lado, levantados y quietos a 460 m; luego, escalera de raíces que se hunden: siempre hay un carril en común con la anterior */ b.gap(28).m('aaa..*4', { dist: 460 }).gap(28).m('..aaa*4', { dist: 460 }).gap(30).m('aaa..*3', { dist: 460 }).gap(30).m('.xxx.*3', { delay: 1.3 }).gap(30, H).m('..xx.*3', { delay: 1.3 }).gap(32).m('...xx*3', { delay: 1.3 }).gap(32, -H).m('..xx.*3', { delay: 1.3 }).gap(32).m('.xx..*2 xxx..', { delay: 1.3 }).gap(30);
   b.section('Meta', true); M.meta = b.s; b.curve({ yaw: 0, roll: 0, pitch: 0 }, 140).m('00000*7');
   // los que atacan: uno en el peralte, otro antes de que se rompa el suelo y el último al caer al río, que empuja hacia el primer cocodrilo
   b.oleada(-b.s, [{ k: 'taladro', s: M.rendijas + 140, carril: 1, len: 40 }, { k: 'barrera', s: M.fondo + 5, libre: 2 }, { k: 'embestida', s: M.rio + 80, lado: 1 }]);

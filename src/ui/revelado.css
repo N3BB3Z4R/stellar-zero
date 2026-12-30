@@ -1,0 +1,13 @@
+/* La foto del gran momento, pegada con cinta al lado del panel de resultados. Solo sale ahí: nada de esto llega a la carrera. */
+.ec .ec-papel { position: absolute; right: 4.5em; bottom: 6.5em; width: 34em; margin: 0; padding: 1em 1em .8em; background: linear-gradient(160deg, #f1eadb, #d9cfb9); color: #1b1a17; transform: rotate(2.6deg); transform-origin: 80% 100%; box-shadow: 0 1.2em 2.6em rgb(0 0 0 / .55), 0 0 0 1px rgb(0 0 0 / .25); animation: ec-pega 420ms 260ms cubic-bezier(.2, 1.2, .3, 1) both; }
+.ec .ec-papel::before { content: ""; position: absolute; top: -1em; left: 34%; width: 9em; height: 2.1em; transform: rotate(-3deg); background: repeating-linear-gradient(90deg, rgb(255 176 20 / .92) 0 1em, rgb(24 20 14 / .92) 1em 2em); clip-path: polygon(0 0, 2% 20%, 0 40%, 2% 60%, 0 80%, 2% 100%, 98% 100%, 100% 80%, 98% 60%, 100% 40%, 98% 20%, 100% 0); }
+.ec .ec-papel canvas { display: block; width: 100%; height: auto; background: #1a1510; animation: ec-revela 2.4s 500ms ease-out both; }
+.ec .ec-papel figcaption { display: flex; align-items: baseline; gap: .7em; padding: .6em .2em 0; min-height: 2.5em; padding-right: 11em; } .ec .ec-papel b { font: 700 1.5em/1.1 var(--cond); } .ec .ec-papel small { font: 500 1.15em var(--cond); opacity: .7; white-space: nowrap; }
+.ec .ec-papel button { position: absolute; right: .9em; bottom: .6em; padding: .25em .8em; font: 600 1.15em var(--cond); color: #1b1a17; background: none; border: 1.5px solid #1b1a17; cursor: pointer; } .ec .ec-papel button.on { background: #1b1a17; color: #f1eadb; }
+@keyframes ec-pega { from { opacity: 0; transform: rotate(9deg) translateY(-3em) scale(1.12); } }
+@keyframes ec-revela { from { filter: sepia(1) brightness(2.6) contrast(.25); } 45% { filter: sepia(.8) brightness(1.5) contrast(.6); } to { filter: none; } }
+@media (max-width: 1240px) { .ec .ec-papel { width: min(28em, 44vw); right: 2.6em; top: 6em; bottom: auto; } }
+@media (max-width: 1000px) { .ec .ec-papel { width: 23em; } .ec .ec-papel figcaption { padding-right: 0; padding-bottom: 2.4em; } }
+@media (max-width: 760px) { .ec .ec-papel { position: relative; inset: auto; flex: none; width: min(26em, 92%); margin: 1.2em 0 .6em .6em; transform: rotate(1.4deg); } }
+@media (prefers-reduced-motion: reduce) { .ec .ec-papel, .ec .ec-papel canvas { animation: none; } }
+@media (max-width: 760px) { .ec .ec-rep { top: .5em; right: 1.2em; font-size: 1em; } }

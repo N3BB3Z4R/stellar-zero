@@ -9,7 +9,7 @@ import type { Curve } from '../track/curve.ts';
 import { hileras, type Geo } from './geo.ts';
 import type { Mover } from './track.ts';
 import { shared } from './shared.ts';
-import { uBeat } from './materials.ts'; import { Entranas, luzPlaca, uAlba, uBrasa, uCanto, uFondo, uHorno, uNave } from './mundos/garganta.ts'; import { apagaTodo, seApaga } from './apagon.ts';
+import { uBeat } from './materials.ts'; import { Entranas, luzPlaca, uAlba, uBrasa, uCanto, uFondo, uHorno, uNave } from './mundos/garganta.ts'; import { apagaTodo, seApaga, vano } from './apagon.ts';
 const { abs, attribute, cos, float, fract, mix, mx_noise_float, positionGeometry, positionView, sin, smoothstep, uv, vec3 } = TSL as any;
 
 const FUEGO = 50, /** la cámara no gira más deprisa que esto, en radianes por segundo, salvo en la media vuelta del cruce */ TOPE = 2.1; // la nave gira hasta 1,9 (106° por segundo), y algo más si el tubo la empuja; el muelle pone el arranque y la frenada
@@ -78,7 +78,7 @@ export class Tubos {
   private vueltas(s: any, x: any, giros: Giro[]) { let k: any = float(0); for (const q of giros) k = k.add(smoothstep(q.s0, q.s0 + 80, s).mul(smoothstep(q.s1, q.s1 - 80, s))); return vec3(0.075, 0.03, 0.006).mul(smoothstep(0.32, 0.26, abs(fract(x.sub(uGira).div(VUELTA / 8).add(s.mul(0.004))).sub(0.5)).mul(2))).mul(k); }
   private garganta(): THREE.Mesh {
     const p: number[] = [], w: number[] = [], ix: number[] = [], N = 48, o = this.o, q = this.lv.tubos!, s0 = q[0]!.s0 - 180, s1 = q[q.length - 1]!.s1 + 700, M = Math.ceil((s1 - s0) / 10);
-    for (let i = 0; i <= M; i++) for (let k = 0; k <= N; k++) { const s = s0 + ((s1 - s0) * i) / M, x = (k / N - 0.5) * VUELTA; this.cu.at(s, x, -FUEGO, o); p.push(o[0]!, o[1]!, o[2]!); w.push((x / VUELTA) * Math.PI * 2, s); if (i && k && (q.length < 2 || q.some((t) => s > t.s0 - 170 && s < t.s1 + 10))) { /* con varios tubos, entre uno y otro se ve lo de fuera */ const a = i * (N + 1) + k; ix.push(a - N - 2, a - N - 1, a, a - N - 2, a, a - 1); } }
+    for (let i = 0; i <= M; i++) for (let k = 0; k <= N; k++) { const s = s0 + ((s1 - s0) * i) / M, x = (k / N - 0.5) * VUELTA; this.cu.at(s, x, -FUEGO - vano(this.lv, s), o); p.push(o[0]!, o[1]!, o[2]!); w.push((x / VUELTA) * Math.PI * 2, s); if (i && k && (q.length < 2 || q.some((t) => s > t.s0 - 170 && s < t.s1 + 10))) { /* con varios tubos, entre uno y otro se ve lo de fuera */ const a = i * (N + 1) + k; ix.push(a - N - 2, a - N - 1, a, a - N - 2, a, a - 1); } }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(w, 2)); g.setIndex(ix);
     // el horno: costra negra con ríos de metal, que late a compás y se aclara a lo lejos. Siempre por debajo de las placas en luz, o no se lee por dónde se pisa
     const m = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide }); m.name = 'garganta'; m.fog = false; const a = uv(), r = vec3(cos(a.x).mul(6), sin(a.x).mul(6), a.y.mul(0.05)), n1 = mx_noise_float(r.add(vec3(0, 0, uBeat.mul(0.03)))), n2 = mx_noise_float(r.mul(3.1).add(n1)), lago = smoothstep(-0.25, 0.45, mx_noise_float(r.mul(0.32).add(9))), v = smoothstep(lago.mul(0.2).add(0.035), 0, abs(n1.add(n2.mul(0.55)))).mul(lago.mul(0.85).add(0.15)), d = positionView.length(), k = smoothstep(80, 700, d), late = fract(uBeat).oneMinus();

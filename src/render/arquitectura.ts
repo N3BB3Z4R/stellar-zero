@@ -95,7 +95,7 @@ export class GeoKit extends Geo {
   private crece() { const x = (a: Float32Array) => { const b = new Float32Array(a.length * 2); b.set(a); return b; }; this.P = x(this.P); this.N = x(this.N); this.C = x(this.C); this.S = x(this.S); }
   override v(px: number, py: number, pz: number, _u = 0, _w = 0, ao = 1, _e = 0, _f = 99, rnd = 0.5, wear = 0) { return this.vn(px, py, pz, 0, 0, 0, ao, wear, rnd, 1, this.code, 0); }
   vn(px: number, py: number, pz: number, nx: number, ny: number, nz: number, ao: number, wear: number, rnd: number, luz: number, S: ArrayLike<number>, o: number) {
-    const i = this.n0++, a = i * 3, b = i * 4; if (b + 4 > this.C.length) this.crece(); const { P, N, C } = this; P[a] = px; P[a + 1] = py; P[a + 2] = pz; N[a] = nx; N[a + 1] = ny; N[a + 2] = nz; C[b] = ao; C[b + 1] = wear; C[b + 2] = rnd; C[b + 3] = luz; for (let k = 0; k < 4; k++) this.S[b + k] = S[o + k]!; return i;
+    const i = this.n0++, a = i * 3, b = i * 4; if (b + 4 > this.C.length) this.crece(); const { P, N, C } = this; P[a] = px; P[a + 1] = py; P[a + 2] = pz; N[a] = nx; N[a + 1] = ny; N[a + 2] = nz; C[b] = ao; C[b + 1] = wear; C[b + 2] = rnd; C[b + 3] = this.marca > 1 ? this.marca : luz; for (let k = 0; k < 4; k++) this.S[b + k] = S[o + k]!; return i;
   }
   lee(i: number): Punto { return [this.P[i * 3]!, this.P[i * 3 + 1]!, this.P[i * 3 + 2]!]; }
   override build() {

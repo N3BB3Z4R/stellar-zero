@@ -33,7 +33,7 @@ export const uEstela = uniform(0.16);
 
 export class Pipeline {
   rp: THREE.RenderPipeline; q: Quality;
-  private passes: V[] = []; private scale = 0; uBlur = uniform(1); uExposure = uniform(1); uSat = uniform(1); uGrade = uniform(new THREE.Vector3(1, 1, 1)); uLift = uniform(0); uFlash = uniform(new THREE.Vector4(1, 1, 1, 0)); uDamage = uniform(0); uSpeedFx = uniform(0); /** Visión túnel: 0 hasta 82 m/s, 1 a fondo con turbo. */ uTun = uniform(0); uFade = uniform(0); uHud = uniform(1); lens = new Lens(); eye!: Eye; uShadowTint = uniform(new THREE.Vector3(1, 1, 1)); uHighTint = uniform(new THREE.Vector3(1, 1, 1));
+  private passes: V[] = []; private scale = 0; uBlur = uniform(1); uExposure = uniform(1); uSat = uniform(1); uGrade = uniform(new THREE.Vector3(1, 1, 1)); /** Luz y color de los grandes momentos (fx/remate.ts). */ uMomento = uniform(new THREE.Vector3(1, 1, 1)); uLift = uniform(0); uFlash = uniform(new THREE.Vector4(1, 1, 1, 0)); uDamage = uniform(0); uSpeedFx = uniform(0); /** Visión túnel: 0 hasta 82 m/s, 1 a fondo con turbo. */ uTun = uniform(0); uFade = uniform(0); uHud = uniform(1); lens = new Lens(); eye!: Eye; uShadowTint = uniform(new THREE.Vector3(1, 1, 1)); uHighTint = uniform(new THREE.Vector3(1, 1, 1));
   uSunUv = uniform(new THREE.Vector3(0.5, 0.5, 0)); uShaft = uniform(new THREE.Color(1, 0.7, 0.4)); parts: Record<string, any> = {}; private sv = new THREE.Vector3();
   constructor(renderer: THREE.WebGPURenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, sun: THREE.DirectionalLight, q: Quality, off: Set<string> = new Set()) {
     this.q = q; this.rp = new THREE.RenderPipeline(renderer); this.rr = renderer;
@@ -76,7 +76,7 @@ export class Pipeline {
       const b = img.sample(u).rgb, rr = img.sample(u.add(ca)).r, bb = img.sample(u.sub(ca)).b;
       const wet: V = vec3(rr, b.g, bb).toVar(); If(bd.w.greaterThan(0.02), () => { const s = bd.w.mul(0.011), a: V = vec3(0).toVar(); for (const [x, y] of [[1, 0.3], [-0.3, 1], [-1, -0.3], [0.3, -1], [0.45, -0.4], [-0.45, 0.4]] as const) a.addAssign(img.sample(clamp(u.add(vec2(s.mul(x), s.mul(y * 1.6))), 0.001, 0.999)).rgb); wet.assign(a.div(6)); });
       let c: V = wet.add(bl.rgb ?? bl).add(this.uShaft.mul((shafts.sample ? shafts.sample(u).r : float(0)).mul(this.uSunUv.z))); c = c.mul(max(bd.z.mul(bd.w).add(1), 0));
-      c = c.mul(this.uExposure).mul(this.eye.k).mul(this.uGrade); const Y = luminance(c); c = c.mul(mix(this.uShadowTint, this.uHighTint, smoothstep(0.03, 0.7, Y))); c = max(vec3(0), mix(vec3(luminance(c)), c, this.uSat)).add(this.uLift);
+      c = c.mul(this.uExposure).mul(this.eye.k).mul(this.uGrade).mul(this.uMomento); const Y = luminance(c); c = c.mul(mix(this.uShadowTint, this.uHighTint, smoothstep(0.03, 0.7, Y))); c = max(vec3(0), mix(vec3(luminance(c)), c, this.uSat)).add(this.uLift);
       c = view.dirt(u0, c); c = mix(c, this.uFlash.xyz, this.uFlash.w.mul(smoothstep(0.02, 0.3, r2).mul(0.8).add(0.2))); /* el fogonazo, por los bordes: el centro es por donde sigue la pista */ c = c.mul(smoothstep(float(0.95).sub(this.uTun.mul(0.4)), float(0.25).sub(this.uTun.mul(0.17)), r2.mul(1.25)).mul(this.uTun.mul(0.34).add(0.3)).add(float(0.7).sub(this.uTun.mul(0.34)))); c = mix(c, vec3(0.35, 0.02, 0), this.uDamage.mul(r2).mul(1.4)); return vec4(c.mul(this.uFade.oneMinus()), 1);
     })();
     // el afilado va al final, con la imagen ya en pantalla: recupera el detalle que se come el reescalado temporal

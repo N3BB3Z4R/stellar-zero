@@ -8,10 +8,11 @@ import { uFogCol, uFogD, uFogH, uFogSun, uSun, uZen } from '../environment.ts';
 import { fbm } from '../geo.ts';
 import { HOURS } from '../worlds.ts';
 import { ondas } from '../ola.ts';
+import { espumaEn } from '../mar.ts';
 import { altura } from './agua.ts';
 import { flota, PIEZAS_FLOTA } from './flota.ts';
 import type { Mundo } from './index.ts';
-import { aguaDe, n1, nd, uHondo, uNivel, uNoche, uOjo, uTemp } from './temporal.ts';
+import { aguaDe, n1, nd, uAbismo, uAgua, uHondo, uNivel, uNoche, uOjo, uTemp } from './temporal.ts';
 import { shared } from '../shared.ts';
 const { Fn, abs, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, dot, exp, float, floor, fract, hash, instanceIndex, length, max, mix, mod, normalize, positionGeometry, positionWorld, pow, sin, smoothstep, step, time, uv, varying, vec2, vec3, vec4 } = TSL as any;
 type V = any;
@@ -19,9 +20,9 @@ export const PIEZAS_MAREJADA: string[] = PIEZAS_FLOTA;
 
 /** Lo que el temporal le hace a la luz en cada sitio, y cuánto hay de entrada. */
 const PEOR = [
-  { base: 0, ojo: 0, noche: 0, fog: 0x2f4c50, sol: 0xe9dca4, zen: 0x0d2028, fogD: 0.0011, luz: 0.5, env: 0.6, key: 0.14, rayos: 0.8 },
-  { base: 0.72, ojo: 0, noche: 1, fog: 0x10222e, sol: 0x7fa2c0, zen: 0x030810, fogD: 0.0012, luz: 0.75, env: 0.7, key: 0.115, rayos: 1.7 },
-  { base: 0.1, ojo: 1, noche: 0, fog: 0x2b4652, sol: 0xffdca4, zen: 0x0f2c44, fogD: 0.0009, luz: 0.7, env: 0.7, key: 0.14, rayos: 1 },
+  { agua: 0x2f9a7c, abismo: 0x08303c, base: 0, ojo: 0, noche: 0, fog: 0x2f4c50, sol: 0xe9dca4, zen: 0x0d2028, fogD: 0.0011, luz: 0.5, env: 0.6, key: 0.14, rayos: 0.8 },
+  { agua: 0x1f9a60, abismo: 0x062420, base: 0.72, ojo: 0, noche: 1, fog: 0x10222e, sol: 0x7fa2c0, zen: 0x030810, fogD: 0.0012, luz: 0.75, env: 0.7, key: 0.115, rayos: 1.7 },
+  { agua: 0x2ab4a4, abismo: 0x083a46, base: 0.1, ojo: 1, noche: 0, fog: 0x2b4652, sol: 0xffdca4, zen: 0x0f2c44, fogD: 0.0009, luz: 0.7, env: 0.7, key: 0.14, rayos: 1 },
 ];
 /** Bajo el agua. */
 const MAR = { fog: new THREE.Color(0x0d5a62), sol: new THREE.Color(0x8fe8d0), zen: new THREE.Color(0x0a3c48), fogD: 0.0052 };
@@ -50,8 +51,8 @@ function jirones() {
   const viento = O.uF.mul(-1).add(vec3(0.35, 0, 0)), P = Fn(() => { const s = sc.sub(vida.mul(3)).toVar(), y = altura(O, x, s).x.add(O.uN.x); return O.uP.add(O.uF.mul(s.sub(O.uS.x))).add(vec3(O.uF.z.negate(), 0, O.uF.x).mul(x)).mul(vec3(1, 0, 1)).add(vec3(0, y, 0)).add(viento.mul(vida.mul(vida.mul(20).add(24)))).add(vec3(0, sin(vida.mul(2.6)).mul(A.mul(0.22).add(2)), 0)); })();
   const fuerza = smoothstep(4, 20, A).mul(smoothstep(0, 0.12, vida)).mul(smoothstep(1, 0.35, vida)).mul(uHondo.oneMinus()), tam = A.mul(0.42).add(5).mul(vida.mul(1.1).add(0.6)).mul(step(0.004, fuerza));
   m.vertexNode = Fn(() => { const c: V = cameraViewMatrix.mul(vec4(P, 1)), g = positionGeometry.xy, w = cameraViewMatrix.mul(vec4(viento, 0)).xy, e = normalize(w.add(vec2(0.001, 0))); return cameraProjectionMatrix.mul(vec4(c.xy.add(e.mul(g.x.mul(tam).mul(2.1))).add(vec2(e.y.negate(), e.x).mul(g.y.mul(tam))), c.z, 1)); })();
-  const u: V = uv(), q = varying(vec2(z.mul(91), fuerza)), d = varying(length(P.sub(cameraPosition))), n = n1(vec2(u.x.mul(4).add(q.x), u.y.mul(7).add(q.x))).mul(0.6).add(n1(vec2(u.x.mul(11).add(q.x), u.y.mul(19))).mul(0.4)), b = length(u.sub(0.5)).mul(2); void nd;
-  m.fragmentNode = vec4(uFogCol.mul(1.25).add(uFogSun.mul(0.3)), smoothstep(0.32, 0.8, n.mul(smoothstep(1, 0.15, b)).mul(1.5)).mul(q.y).mul(0.62).mul(smoothstep(14, 60, d)).mul(exp(d.mul(-0.0009)))); return placas(N, m, 'jirones', 5);
+  const u: V = uv(), q = varying(vec2(z.mul(91), fuerza)), d = varying(length(P.sub(cameraPosition))), e1 = espumaEn(vec2(u.x.mul(0.34).add(q.x), u.y.mul(0.5).add(q.x)), 1), e2 = espumaEn(vec2(u.x.mul(0.9).sub(q.x), u.y.mul(1.7)), 1), n = e1.w.mul(0.42).add(e1.z.mul(0.22)).add(e2.z.mul(0.36)), b = length(u.sub(0.5)).mul(2); void nd;
+  m.fragmentNode = vec4(uFogCol.mul(1.15).add(uFogSun.mul(e2.x.mul(0.5).add(0.12))), smoothstep(0.3, 0.92, n.mul(smoothstep(1, 0.15, b)).mul(1.5)).mul(q.y).mul(0.62).mul(smoothstep(14, 60, d)).mul(exp(d.mul(-0.0009)))); return placas(N, m, 'jirones', 5);
 }
 /** Rayos de sol bajo el agua: planchas de luz inclinadas alrededor de la cámara. */
 function columnas() {
@@ -76,6 +77,7 @@ export const marejada: Mundo = (t) => {
   const { lv, env, root, look } = t, k = Math.max(0, HOURS[8]!.findIndex((h) => h.acts === look.acts)), Q = PEOR[k]!, peor = { fog: new THREE.Color(Q.fog), sol: new THREE.Color(Q.sol).multiplyScalar(0.58), zen: new THREE.Color(Q.zen) };
   const L = [aguacero(), aguacero(true), cortinas(), jirones(), columnas()], f = fondo(t); if (f) { L.push(f as any); const A = lv.aguas!; t.vis.push({ m: f, s0: A[0]!.a + 1000, s1: A.at(-1)!.z }); } for (const o of L) { o.userData.mar = true; root.add(o); } void aguaDe; void dot; void normalize;
   const mueve = flota(t), antes = new THREE.Vector3(); let ta = 0;
+  uAgua.value.set(Q.agua); uAbismo.value.set(Q.abismo);
   return (s, seg, cam) => {
     let a = 0; for (const o of lv.olas ?? []) a += Math.max(ampDe(o, s), ampDe(o, s + 260) * 0.8); const h = hondo(lv, s), T = Math.min(1, Math.max(Q.base, (a - 5) / 21)), M = env.mood; uTemp.value = T; uHondo.value = h; uOjo.value = Q.ojo; uNoche.value = Q.noche;
     { const A = lv.aguas?.find((q) => s > q.a && s < q.z); if (A) uNivel.value = ondas.uP.value.y >= -1e8 ? ondas.uN.value.x : 0; }

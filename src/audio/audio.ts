@@ -3,7 +3,7 @@ import { Sirena } from './sirena.ts';
 import type { Ataque, Level, State } from '../sim/types.ts';
 import { tope } from '../run/fisica.ts';
 import { Ambience } from './ambience.ts';
-import { Avisos, ladoDe } from './avisos.ts';
+import { Avisos, ladoDe } from './avisos.ts'; import { VozRemate } from './remate.ts'; import type { rem as Rem } from '../fx/remate.ts';
 import { bake, type Baked } from './bake.ts';
 import { Booms } from './booms.ts';
 import { bocas, Descenso, type Boca } from './descenso.ts';
@@ -52,7 +52,7 @@ export class GameAudio {
   private booms: Booms | null = null;
   private passers: Passers | null = null;
   private rush: Rush | null = null; private mar: Mar | null = null; private canta = 0; private medio: Medio | null = null;
-  private avisos: Avisos | null = null;
+  private avisos: Avisos | null = null; private remate: VozRemate | null = null;
   private descenso: Descenso | null = null;
   private nivel: Level | null = null; private bocas: Boca[] = [];
   private flying = false;
@@ -110,7 +110,7 @@ export class GameAudio {
   /** Hornea los sonidos; `now`, de un tirón (pruebas). Mientras tanto suenan los sencillos. */
   private async prepara(now = false): Promise<void> {
     const g = this.graph; if (!g) return;
-    try { const b = await bake(g.ctx.sampleRate, now); this.baked = b; this.booms = new Booms(g.ctx, g.hitIn, b); this.passers = new Passers(g.ctx, g.hitIn, b); this.rush = new Rush(g, b); this.avisos = new Avisos(g, b); this.baja(); } catch (err) { console.warn('[audio] sin sonidos horneados:', err); }
+    try { const b = await bake(g.ctx.sampleRate, now); this.baked = b; this.booms = new Booms(g.ctx, g.hitIn, b); this.passers = new Passers(g.ctx, g.hitIn, b); this.rush = new Rush(g, b); this.avisos = new Avisos(g, b); this.remate = new VozRemate(g); this.baja(); } catch (err) { console.warn('[audio] sin sonidos horneados:', err); }
   }
   private blast(t: number, k: number, d: number, pan: number): void {
     const g = this.graph!, w = this.booms!.hit(t, k, d, pan), at = t + Math.max(0, d - 15) / 340; if (w <= 0) return; g.duck(w, at); if (d < 17 && w > 0.72) g.deafen(clamp((w - 0.6) / 0.7, 0, 1), at);
@@ -247,6 +247,8 @@ export class GameAudio {
   rompeHielo(k = 1, pan = 0): void { if (!this.paused && this.ctx?.state === 'running') this.medio?.rompe(k, pan); }
   /** Regla «cráter», cada fotograma: `h`, altura por la pared de 0 a 1; `pan`, de qué lado queda. Con 0 se calla. */
   crater(h: number, pan = 0): void { if (!this.paused && this.ctx?.state === 'running') this.medio?.crater(h, this.baked, pan); }
+  /** Los grandes momentos (fx/remate.ts), cada fotograma: rumor, silencio, golpe y salida. */
+  momento(r: typeof Rem): void { if (this.mode === 'game' && !this.paused && this.ctx?.state === 'running') this.remate?.lleva(r); }
   syncMusic(simTime: number): void {
     this.pendingSimTime = simTime;
     if (!this.ctx || !this.music || this.mode !== 'game' || this.paused) return;
@@ -265,7 +267,7 @@ export class GameAudio {
   }
 
   /** Fuera de la carrera no quedan motores, viento ni máquina. */
-  private hush(): void { this.graph?.motor(false); this.passers?.silence(); this.rush?.silence(); this.mar?.calla(); this.avisos?.silencio(); this.descenso?.calla(); this.medio?.calla(); this.roar(0); }
+  private hush(): void { this.graph?.motor(false); this.passers?.silence(); this.rush?.silence(); this.mar?.calla(); this.avisos?.silencio(); this.descenso?.calla(); this.medio?.calla(); this.remate?.calla(); this.roar(0); }
 
   menuMusic(): void {
     if (this.mode === 'menu' && this.music) return;

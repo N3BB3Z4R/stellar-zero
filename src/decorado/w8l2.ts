@@ -8,6 +8,8 @@ import { fbm, mulberry, ridge } from '../render/geo.ts';
 import { losaDe, vuelco } from '../render/hitosPresa.ts';
 import { beam, box, prep, v3, type Part } from '../render/mega.ts';
 import { pielMonte, pielPino } from '../render/montes.ts';
+import { Orillas } from '../render/orillas.ts';
+import { cava, Derrumbe, lagoDe, type Lago } from '../render/derrumbe.ts';
 type P3 = THREE.Vector3; type M4 = THREE.Matrix4; type Pieza = Part & { tile?: number; panel?: number };
 const sm = (a: number, b: number, v: number) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); }, T = (x: number, y: number, z: number) => new THREE.Matrix4().makeTranslation(x, y, z), UP = v3(0, 1, 0);
 const NARANJA = 0xe0701c, AMARILLO = 0xe8b020, CREMA = 0xe4d8bc, OXIDO = 0x9a5a38, TIERRA = new THREE.Color(0.32, 0.27, 0.2);
@@ -23,21 +25,29 @@ function pielMina(mats: any): THREE.Material {
   const tierra: any = mix(mix(otra.mul(smoothstep(0, 0.35, f).mul(0.4).add(0.66)), cara, hierro), mix(suelo, llano.mul(vec3(0.95, 0.72, 0.68)), hierro), smoothstep(0.8, 0.95, ny)).mul(dot(c, vec3(0.4, 0.5, 0.1)).mul(2.2).add(0.72)), k: any = smoothstep(0.3, 0.62, uv().x.add(on.mul(0.16))), fin: any = mix(c, tierra, k).toVar(); m.colorNode = fin; m.emissiveNode = luz.mul(fin); return m;
 }
 
+/** La misma malla por casillas de `lado` metros, para no pintar la que queda fuera de la vista. */
+function trocea(g: THREE.BufferGeometry, lado: number) {
+  const I = g.index!.array, P = g.attributes.position!, C = new Map<string, number[]>(); for (let i = 0; i < I.length; i += 3) { const a = I[i]!, k = Math.floor(P.getX(a) / lado) + '|' + Math.floor(P.getZ(a) / lado); let L = C.get(k); if (!L) C.set(k, (L = [])); L.push(a, I[i + 1]!, I[i + 2]!); }
+  const p = new THREE.Vector3(); return [...C.values()].map((L) => { const t = new THREE.BufferGeometry(); for (const n in g.attributes) t.setAttribute(n, g.attributes[n]!); t.setIndex(L); const b = new THREE.Box3(); for (const i of L) b.expandByPoint(p.fromBufferAttribute(P, i)); t.boundingBox = b; t.boundingSphere = b.getBoundingSphere(new THREE.Sphere()); return t; });
+}
+
 /** La forma de la ladera: bajo la calzada va pegada a ella; lejos, bancos de mina, y más allá, el monte. */
 export class Ladera {
   private E: number[] = []; /* x, y, z, peso, llano */ private malla_: THREE.BufferGeometry | null = null; x0 = 1e9; x1 = -1e9; z0 = 1e9; z1 = -1e9;
-  constructor(v: Taller, puente: number) {
+  lago: Lago;
+  constructor(v: Taller, puente: number, lago: Lago) { this.lago = lago;
     const cu = v.env.cu, o = new Float64Array(12), pon = (x: number, y: number, z: number, w: number, llano: number) => { this.E.push(x, y, z, w, llano); this.x0 = Math.min(this.x0, x); this.x1 = Math.max(this.x1, x); this.z0 = Math.min(this.z0, z); this.z1 = Math.max(this.z1, z); }, Z = cu.trineo!;
     for (let s = 0; s < v.lv.length + 330; s += 14) { cu.at(s, 0, v.hy(s), o); const t = s > Z.s0 - 30 && s < Z.s1; pon(o[0]!, o[1]!, o[2]!, sm(puente - 60, puente + 60, s), t ? 58 : 24); }
     for (let i = 0; i < Z.via.length; i += 7) { const q = Z.via[i]!; pon(q[0]!, q[1]! + v.hy(Z.s1 + 5), q[2]!, 1, 58); }
   }
-  alto(x: number, z: number): number {
+  /** `entero`, el monte tal como estaba, sin el tajo del lago. */
+  alto(x: number, z: number, entero = false): number {
     const E = this.E; let d2 = 1e12, a = 0, w = 0, techo = 1e9; for (let i = 0; i < E.length; i += 5) { const dx = E[i]! - x, dz = E[i + 2]! - z, q = dx * dx + dz * dz; if (E[i + 3]! > 0.01) { if (q < d2) d2 = q; const k = E[i + 3]! / (q * q + 9e5); a += E[i + 1]! * k; w += k; } if (q < 9e4) { const d = Math.sqrt(q), y = E[i + 1]! - (E[i + 4]! > 40 ? 27 : 9) + Math.max(0, d - E[i + 4]!) * 1.15; if (y < techo) techo = y; } }
     const d = Math.sqrt(d2), base = a / w - 20, m = fbm(x * 0.0042, z * 0.0042, 4, 3), g = ridge(x * 0.0011, z * 0.0011, 9, 4), lejos = sm(330, 1100, d), norte = sm(-900, -2400, z), sur = sm(2300, 3900, z), lados = sm(0, 1500, Math.max(this.x0 - x, x - this.x1));
     let h = base + m * 46 * sm(40, 200, d); h += lejos * (g * 620 - 210 + norte * 520 + lados * 380 - sur * 260);
     // bancos de mina: escalones de 24 m con la cara casi a plomo y una pista de camiones en cada uno
     { const P = 24, e = h / P + m * 0.8, i = Math.floor(e), f = e - i, k = 0.88 * sm(34, 80, d) * (1 - sm(500, 900, d)); h += (i + sm(0.66, 0.98, f) - e) * P * k; }
-    return Math.min(h, techo) + fbm(x * 0.03, z * 0.03, 7, 2) * 3 * sm(20, 60, d);
+    if (!entero) h = cava(this.lago, x, z, h); return Math.min(h, techo) + fbm(x * 0.03, z * 0.03, 7, 2) * 3 * sm(20, 60, d);
   }
   malla(): THREE.BufferGeometry {
     if (this.malla_) return this.malla_; const P: number[] = [], I: number[] = [], f = 16, F = 400, X0 = this.x0 - F, Z0 = this.z0 - F, nx = Math.ceil((this.x1 + F - X0) / f), nz = Math.ceil((this.z1 + F - Z0) / f), X1 = X0 + nx * f, Z1 = Z0 + nz * f;
@@ -52,7 +62,7 @@ export class Ladera {
 
 class Mina {
   v: Taller; q: Presta; L: Ladera; r = mulberry(812); private o = new Float64Array(12); fijas: Pieza[][] = []; sec: (n: string) => number;
-  constructor(v: Taller, q: Presta) { this.v = v; this.q = q; this.sec = (n) => v.lv.sections.find((e) => e.name === n)!.s; this.L = new Ladera(v, this.sec('Primera curva') + 60); }
+  constructor(v: Taller, q: Presta) { this.v = v; this.q = q; this.sec = (n) => v.lv.sections.find((e) => e.name === n)!.s; this.L = new Ladera(v, this.sec('Primera curva') + 60, lagoDe(v, this.sec('El lago') + 100)); }
   /** Marco del metro `s`, con su cuesta: x a la derecha, y hacia arriba, −z hacia delante, 0 en la calzada. `dy`, para lo que va con la terraza. */
   en(s: number, x = 0, y = 0, z = 0, alt = this.v.hy(s)): M4 { const o = this.o; this.v.env.cu.at(s, 0, alt, o as any, true); const F = v3(o[9], o[10], o[11]).normalize(), R = v3(-F.z, 0, F.x).normalize(), U = v3().crossVectors(R, F); return new THREE.Matrix4().makeBasis(R, U, F.negate()).setPosition(o[0]!, o[1]!, o[2]!).multiply(T(x, y, z)); }
   p(s: number, x = 0, y = 0) { return v3().setFromMatrixPosition(this.en(s, x, y)); }
@@ -66,10 +76,13 @@ class Mina {
 
   ladera() {
     const v = this.v, mats = (v.env as any).mats, c = mats.cache as Map<string, THREE.Material>, mat = (k: string, f: () => THREE.Material) => { let m = c.get(k); if (!m) { m = f(); m.name = k; c.set(k, m); } return m; };
-    const m = new THREE.Mesh(this.L.malla(), mat('w8l2|mina', () => pielMina(mats))); m.name = 'ladera'; m.receiveShadow = false; m.castShadow = false; m.frustumCulled = false; m.matrixAutoUpdate = false; v.root.add(m); /* con sombra recibida, 17 texturas: no cabe */
+    for (const g of trocea(this.L.malla(), 420)) { const m = new THREE.Mesh(g, mat('w8l2|mina', () => pielMina(mats))); m.name = 'ladera'; m.receiveShadow = false; m.castShadow = false; m.matrixAutoUpdate = false; v.root.add(m); } /* con sombra recibida, 17 texturas: no cabe */
     // pinos: donde la mina no ha llegado, y alguno en los bancos
-    const N: number[] = [], r = this.r, L = this.L; for (let t = 0; t < 5200 && N.length < 4 * 3600; t++) { const x = L.x0 - 500 + r() * (L.x1 - L.x0 + 1000), z = L.z0 - 500 + r() * (L.z1 - L.z0 + 1000), d = L.cerca(x, z); if (d < 70 || (d < 260 && r() < 0.6)) continue; const y = L.alto(x, z); if (Math.abs(L.alto(x + 9, z) - y) + Math.abs(L.alto(x, z + 9) - y) > 9) continue; for (let k = 0; k < 4; k++) { const a = x + (r() - 0.5) * 34, b = z + (r() - 0.5) * 34; N.push(a, L.alto(a, b) - 2, b, 10 + r() * 15); } }
-    const g = new THREE.ConeGeometry(0.24, 1, 6, 2, true).toNonIndexed().translate(0, 0.5, 0), pi = new THREE.InstancedMesh(g, mat('presa|pino', pielPino), N.length / 4), M = new THREE.Matrix4(), q = new THREE.Quaternion(); for (let i = 0; i < N.length; i += 4) pi.setMatrixAt(i / 4, M.compose(v3(N[i], N[i + 1], N[i + 2]), q.setFromAxisAngle(UP, i), v3(N[i + 3], N[i + 3], N[i + 3]))); pi.name = 'pinos'; pi.frustumCulled = false; pi.castShadow = pi.receiveShadow = false; pi.matrixAutoUpdate = false; v.root.add(pi);
+    const N: number[] = [], r = this.r, L = this.L; for (let t = 0; t < 5200 && N.length < 4 * 3600; t++) { const x = L.x0 - 500 + r() * (L.x1 - L.x0 + 1000), z = L.z0 - 500 + r() * (L.z1 - L.z0 + 1000), d = L.cerca(x, z); if (d < 70 || (d < 260 && r() < 0.6)) continue; const y = L.alto(x, z); if (y < L.lago.y + 3) continue; if (Math.abs(L.alto(x + 9, z) - y) + Math.abs(L.alto(x, z + 9) - y) > 9) continue; for (let k = 0; k < 4; k++) { const a = x + (r() - 0.5) * 34, b = z + (r() - 0.5) * 34; N.push(a, L.alto(a, b) - 2, b, 10 + r() * 15); } }
+    // tres pisos de ramas con el borde a picos, no un cono
+    const PN: number[] = []; for (let e = 0; e < 3; e++) { const y0 = 0.1 + e * 0.26, y1 = y0 + 0.44 - e * 0.03, R = 0.27 - e * 0.074; for (let k = 0; k < 8; k++) { const a = (k / 8) * 6.2832 + e, b = ((k + 1) / 8) * 6.2832 + e, ra = R * (k % 2 ? 0.62 : 1), rb = R * (k % 2 ? 1 : 0.62); PN.push(Math.cos(b) * rb, y0 + (k % 2 ? 0 : 0.05), Math.sin(b) * rb, Math.cos(a) * ra, y0 + (k % 2 ? 0.05 : 0), Math.sin(a) * ra, 0, y1, 0); } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(PN, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((PN.length / 3) * 2), 2)); g.computeVertexNormals(); const M = new THREE.Matrix4(), q = new THREE.Quaternion(), C = new Map<string, number[]>(); for (let i = 0; i < N.length; i += 4) { const k = Math.floor(N[i]! / 520) + '|' + Math.floor(N[i + 2]! / 520); if (!C.has(k)) C.set(k, []); C.get(k)!.push(i); }
+    for (const J of C.values()) { const pi = new THREE.InstancedMesh(g, mat('presa|pino', pielPino), J.length); J.forEach((i, k) => pi.setMatrixAt(k, M.compose(v3(N[i], N[i + 1], N[i + 2]), q.setFromAxisAngle(UP, i), v3(N[i + 3], N[i + 3], N[i + 3])))); pi.name = 'pinos'; pi.computeBoundingSphere(); pi.castShadow = pi.receiveShadow = false; pi.matrixAutoUpdate = false; v.root.add(pi); }
   }
 
   /** La pluma: una grúa de medio kilómetro de alto; la calzada va por encima de su brazo, tendido hasta el monte. */
@@ -137,7 +150,7 @@ class Mina {
     add(this.pz('metal_painted', box(R * 1.1, R * 0.5, R * 0.9, v3(0, R * 0.55, 0)), CREMA, 9, 6), this.pz('metal_painted', new THREE.CylinderGeometry(R * 0.5, R * 0.62, R * 0.3, 24).translate(0, R * 0.18, 0), OXIDO, 8), this.pz('metal_painted', box(R * 0.36, R * 0.5, R * 0.4, v3(R * 0.2, R * 1.02, R * 0.1)), NARANJA, 6, 4));
     for (const x of [-1, 1]) for (const z of [-1, 1]) add(this.pz('rust', box(R * 0.62, R * 0.2, R * 0.26, v3(x * R * 0.5, -2, z * R * 0.5)), 0x4a4038, 5));
     const top = v3(0, R * 2.1, 0), punta = v3(-R * 2.3, h, 0), cola = v3(R * 1.7, R * 1.05, 0); add(...this.celosia(v3(0, R * 0.7, 0), top, R * 0.22, R * 0.2, NARANJA, 1.6), ...this.celosia(v3(-R * 0.3, R * 0.8, 0), punta, R * 0.24, R * 0.2, NARANJA, 1.6), ...this.celosia(v3(R * 0.3, R * 0.85, 0), cola, R * 0.24, R * 0.2, NARANJA, 1.6), this.pz('concrete', box(R * 0.5, R * 0.5, R * 0.6, cola), 0x8a8070, 8)); for (const e of [punta, cola]) for (const z of [-1, 1]) add(this.pz('steel', beam(top.clone().add(v3(0, 0, z * 3)), e.clone().add(v3(0, 4, z * 6)), 1), 0x33373a)); add(this.pz('glow', box(4, 4, 4, top.clone().add(v3(0, 4, 0))), 0xffffff));
-    for (let k = 0; k < 6; k++) add(this.pz('glow2', box(R * 0.05, 1.4, 1, v3(-R * 0.5 + k * R * 0.2, R * 0.72, R * 0.46)), 0xffffff)); this.v.gigante(L, B, { sombra: true, poda: false });
+    for (let k = 0; k < 6; k++) add(this.pz('glow2', box(R * 0.05, 1.4, 1, v3(-R * 0.5 + k * R * 0.2, R * 0.72, R * 0.46)), 0xffffff)); this.v.gigante(L, B, { sombra: false, poda: false });
     const W: Pieza[] = [this.pz('metal_painted', new THREE.TorusGeometry(R * 0.82, R * 0.05, 8, 40), AMARILLO, 6), this.pz('metal_painted', new THREE.TorusGeometry(R * 0.5, R * 0.04, 6, 30), AMARILLO, 6), this.pz('rust', new THREE.CylinderGeometry(R * 0.16, R * 0.16, R * 0.3, 16).rotateX(Math.PI / 2), 0x5a4638, 5)]; for (let k = 0; k < 14; k++) { const a = (k / 14) * Math.PI * 2, c = Math.cos(a), n = Math.sin(a); W.push(this.pz('metal_painted', beam(v3(c * R * 0.12, n * R * 0.12, 0), v3(c * R * 0.82, n * R * 0.82, 0), R * 0.045), AMARILLO)); const g = new THREE.BoxGeometry(R * 0.2, R * 0.25, R * 0.3); g.rotateZ(a + 0.35).translate(c * R * 0.92, n * R * 0.92, 0); W.push(this.pz('rust', g, 0x8a5a3c, 5)); }
     const base = B.clone().multiply(T(-R * 2.35, h - R * 0.1, 0)), m = this.v.gigante(W, base, { sombra: false, poda: false }); if (m) this.rueda.push({ m, base });
   }
@@ -180,8 +193,10 @@ class Mina {
   alturas() { const V = this.v.env.cu.trineo!.via, n = V.length - 1; for (let i = 0; i < 90; i++) for (let j = 0; j < 16; j++) { const q = V[Math.round((j / 15) * n)]!, x = this.C[i * 5 + 1]!; this.Y[i * 16 + j] = this.L.alto(q[0]! + Math.cos(q[3]!) * x, q[2]! + Math.sin(q[3]!) * x); } }
 }
 const monta: Propio = (v, q) => {
-  const m = new Mina(v, q); m.ladera(); m.pluma(); m.flechas(); m.caballetes(); m.castillete(m.sec('La pared') + 280, -1, 115, 150); m.tunel(); m.grua(); m.andamio(); m.rotopala(m.sec('Horquilla 2') + 330, -1, 62, 200, 0.6); m.rotopala(m.sec('Horquilla 1') + 330, 1, 44, 200, 2.6); m.planta(6755, 120, 34, 0x2f7f86); m.planta(7370, 90, 30, 0xb8442c); m.rotopala(7120, -1, 52, 150, 1.2); m.terraza(); m.alturas(); m.barrenos();
-  return { mueve: (s, seg) => m.mueve(s, seg) };
+  const m = new Mina(v, q); m.ladera(); m.pluma(); m.flechas(); m.caballetes(); m.castillete(m.sec('La pared') + 280, -1, 115, 150); m.tunel(); m.grua(); m.andamio(); m.rotopala(m.sec('Horquilla 2') + 330, -1, 62, 200, 0.6); m.rotopala(m.sec('Horquilla 1') + 330, 1, 44, 200, 2.6); m.planta(6855, 120, 34, 0x2f7f86); m.planta(7470, 90, 30, 0xb8442c); m.rotopala(7220, -1, 52, 150, 1.2); m.terraza(); m.alturas(); m.barrenos();
+  const d = new Derrumbe(v, q, { alto: (x, z, e) => m.L.alto(x, z, e), pz: (a, g, t, l, p) => m.pz(a, g, t, l, p) }, 5960, m.L.lago);
+  const S = (n: string) => m.sec(n), o = new Orillas(v, { alto: (x, z) => m.L.alto(x, z), cerca: (x, z) => m.L.cerca(x, z), p: (s, x, y) => m.p(s, x, y), pz: (a, g, t, l, p) => m.pz(a, g, t, l, p) }, [{ s0: S('Horquilla 1') - 60, s1: S('El tajo') + 60, piedra: 0xc4b89c, mata: 0x8fb04a, propio: 'muros', lado: 1 }, { s0: S('La pared') - 60, s1: S('La grúa caída') + 60, piedra: 0xa0b4c8, mata: 0x4f8478, propio: 'faroles', lado: 1 }, { s0: S('El borde') + 80, s1: S('Meta'), piedra: 0xe0a078, mata: 0x8c9050, propio: 'mineral', lado: -1 }]);
+  return { mueve: (s, seg, cam) => { m.mueve(s, seg); o.mueve(s, seg); d.mueve(s, seg, cam); } };
 };
 /** Un día entero de mina, de arriba abajo: mañana limpia en la caliza, sombra azul en el tajo de pizarra, polvo cuando se suelta la terraza y el sol a ras sobre el hierro. Nada de la presa: ni compuertas ni pilas ni lluvia. */
 export const sitio: Sitio = { sin: ['vistas', 'siembra'], look: { weather: 'dust', wet: 0.1, sun: [0.8, 0.17, -0.55], sunCol: 0xffa85c, sunI: 14, zenith: 0x5c6f7c, fog: 0xb08c68, fogSun: 0xffa64e, fogD: 0.00046, fogH: 0.005, deckTint: 0x868a90, sideTint: 0xa8a29a, sat: 1.1, shadow: [0.92, 0.98, 1.1], light: [1.1, 1, 0.86], acts: [{ at: 0, sunCol: 0xffefd0, sunI: 13, fog: 0xb4c4d0, fogSun: 0xffe8bc, fogD: 0.00034, zenith: 0x3f7fc0, tint: 0xd4e6ff, shadow: [0.9, 0.98, 1.12], light: [1.04, 1.02, 0.96] }, { at: 0.25, sunCol: 0xffefd0, sunI: 13, fog: 0xb4c4d0, fogSun: 0xffe8bc, fogD: 0.00034, zenith: 0x3f7fc0, tint: 0xd4e6ff, shadow: [0.9, 0.98, 1.12], light: [1.04, 1.02, 0.96] }, { at: 0.34, sunCol: 0xb4ccff, sunI: 7.5, fog: 0x587490, fogSun: 0x9cb8d4, fogD: 0.0005, zenith: 0x274a78, tint: 0x9cbcec, sat: 1.02, shadow: [0.82, 0.96, 1.22], light: [0.94, 1, 1.1] }, { at: 0.6, sunCol: 0xb4ccff, sunI: 7.5, fog: 0x587490, fogSun: 0x9cb8d4, fogD: 0.0005, zenith: 0x274a78, tint: 0x9cbcec, sat: 1.02, shadow: [0.82, 0.96, 1.22], light: [0.94, 1, 1.1] }, { at: 0.69, sunCol: 0xffb468, sunI: 13, fog: 0xb8824e, fogSun: 0xffa850, fogD: 0.0006, zenith: 0x7a6656 }, { at: 0.8, sunCol: 0xff9450, sunI: 13.5, fog: 0x8c5a5c, fogSun: 0xff8244, fogD: 0.00046, zenith: 0x3c3f7c, tint: 0xffd6d0, sat: 0.98, shadow: [0.9, 0.94, 1.2] }, { at: 1, sunCol: 0xff9450, sunI: 13.5, fog: 0x8c5a5c, fogSun: 0xff8244, fogD: 0.00046, zenith: 0x3c3f7c, tint: 0xffd6d0, sat: 0.98, shadow: [0.9, 0.94, 1.2] }] } };

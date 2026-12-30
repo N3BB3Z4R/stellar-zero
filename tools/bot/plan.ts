@@ -23,56 +23,62 @@ export function search(lv: Level, start: State, vT: number, horizon: number, wid
   T.hitHalfW = o.w; T.hitHalfL = o.l; T.hitH = o.h; T.cornerForgive = o.c; T.shipHalf = o.sh;
   return p ?? beamSearch(lv, start, vT, horizon, width, nominal, onFail, dir0);
 }
+/** Lo que no cambia dentro de una búsqueda, y lo que va saliendo de ella. */
+interface Haz { lv: Level; start: State; vT: number; nominal: Path | null; m2: boolean; prisa: number; largos: ReturnType<typeof vacios>; encima: boolean; seen: Map<number, Node>; fin: Node | null }
+const inp: Input = { dir: 0, jump: false, thr: 0 };
+/** Una decisión (mandos `d` y `j` durante TICK pasos) desde un nodo. Va aparte para que el motor de JavaScript la compile entera: dentro del bucle largo se recompilaba sin parar. */
+function prueba(hz: Haz, nd: Node, k: number, d: number, j: boolean): void {
+    const { lv, start, vT, nominal, m2, prisa, largos, encima, seen } = hz, st = nd.st, holding = st.prevJump;
+    const s2 = cloneState(st); inp.jump = j; ev.length = 0;
+    let cost = nd.cost + (d !== nd.dir ? 0.3 : 0) + (d ? 0.02 : 0) + (j && !holding ? 0.35 : 0) + (holding && !j && st.cut && st.mode === 1 && (m2 ? st.vy > 0 : st.jumpT < T.cutTime + 0.07) ? (m2 ? 0.5 : 3) : 0); // en el manejo nuevo, medir el salto es lo normal
+    if (holding && st.mode === 1) cost += j ? 0.04 : st.vy < -4 ? 4 : 0; // soltar tarde arriesga un salto no querido al tocar
+    const ch = d !== nd.dir ? k : nd.ch; if (d !== nd.dir) { if (k - nd.ch < 3) cost += 2.5; if (st.mode === 2) cost += 2; } // toques cortos y giros en el botecito no son humanos if (d !== nd.dir && st.mode === 1 && st.jumped && st.jumpT < 0.27) cost += 5;
+    for (let i = 0; i < TICK && !s2.dead && !s2.done; i++) { inp.dir = d as Input['dir']; gas(lv, s2, vT, inp); step(lv, s2, inp, ev); }
+    // por debajo de todo el suelo cercano ya no hay salvación: no dejar que llene el haz
+    if (lv.ramas && s2.jumps > st.jumps && st.ramas?.length) { const d = st.t + 1 / 30 - st.ramas[st.ramas.length - 1]![1]; if (nota(d) > 0) cost += Math.min(6, Math.abs(d - T.ramaDura) * 30); } // apunta al centro de la ventana de la rama
+    if (lv.blades.length && ev.some((e) => e.t === 'graze') && lv.blades.some((b) => Math.abs(b.s - s2.s) < T.hitHalfL + 4)) return; // un aspa solo quita una placa, pero el bot la esquiva como a un muro
+    if (lv.oleadas && ev.some((e) => e.t === 'alcanza')) return; // los ataques de las oleadas se esquivan como un muro
+    if (s2.dead || (Math.abs(s2.x) > (lv.crateres ? 140 : 24) && !lv.tubos) || (s2.mode === 1 && s2.vy < 0 && s2.y < lv.killY[Math.min(lv.killY.length - 1, Math.floor(s2.s / 16))] + 11)) return;
+    if (lv.crateres && s2.mode === 1 && fuera(lv, s2) > 0) return; // vuela por fuera y ya no vuelve: en la luna tarda cuatro segundos en morir y llenaba el haz
+    if (lv.surcos && s2.mode !== 1 && (s2.surco ?? -1) >= 0) cost += !lv.surcos[s2.surco!]!.roto === !via.malo ? -0.14 : 0.1;
+    const gb = lv.blocks[s2.ground]; let al = nd.al; if (gb?.atajo) { if (!suyo(gb)) { if (!encima) return; cost += 0.5; } else if (gb.id > al) { al = gb.id; cost -= 30; } } if (st.atajo > 0 && !s2.atajo) al = 1e9; // ha caído a la calzada: subir luego de rebote ya no cuenta como plan
+    if (st.mode === 1 && s2.jumps > st.jumps) cost += 9; // cortesía del borde: solo para emergencias
+    if (st.ground >= 0 && s2.jumps > st.jumps && st.mode === 0) { const z = lv.blocks[st.ground].s1 - st.s + (lv.blocks[st.ground].vagon !== undefined ? donde(lv, st, lv.blocks[st.ground].vagon!).s : 0); const o = m2 ? Math.max(9, st.v * 0.16) : 9; if (z < o) cost += (o - z) * 0.6; if (z < 13 && suyo(lv.blocks[st.ground])) cost += 13 - z; } // en un atajo no se apura el borde: pasado el labio se pierde el impulso de la rampa
+    if (s2.mode === 1 && s2.jumped && s2.jumpT > T.commitTime && s2.jumpT <= T.commitTime + 0.07) { const c = Math.abs(s2.commitVx); cost += Math.max(0, Math.min(c, T.latV - c)) * 0.8; }
+    const lab = m2 ? Math.max(8, s2.v * 0.16) : 8, fin = m2 ? Math.max(7, s2.v * 0.13) : 7; // un jugador deja holgura en tiempo, no en metros: a 110, 160 ms son 18 m
+    for (const e of ev) {
+      if (e.t === 'land') {
+        const b = lv.blocks[e.id], vg = b.vagon === undefined ? 0 : donde(lv, s2, b.vagon).s, a = s2.s - vg - b.s0, z = b.s1 + vg - s2.s; if (a < lab) cost += (lab - a) * 0.9; if (suyo(b) && a < 18) cost += (18 - a) * 0.8; if (z < fin && !lv.blocks.some((q) => q.role === 'floor' && Math.abs(q.s0 - b.s1) < 0.5 && Math.abs(q.y0 - b.y1) < 0.4 && q.x0 <= s2.x && q.x1 >= s2.x)) cost += (fin - z) * 0.6;
+        if (b.motion) cost += 0.6; cost += (1 - s2.support) * 12 + (s2.support < 0.75 ? 8 : 0) + Math.max(0, Math.abs(s2.x - (b.x0 + b.x1) / 2 - copia(lv, s2.s, s2.x, (b.x0 + b.x1) / 2)) - (b.x1 - b.x0) / 2 + (m2 ? 3 : 2)) * 0.8;
+      } else if (e.t === 'graze' || e.t === 'ember') cost += 14; else if (e.t === 'tilt') cost += 5; else if (e.t === 'near') cost += 0.8; else if (e.t === 'jump' && k - ch < 4) cost += 4; else if (e.t === 'jump' && st.mode === 2) cost += prisa ? 1 : lv.tubos && e.q > T.tuboNota ? 5 + (1 - e.q) * 40 : 5 + e.q * 3; /* el que va a cruzar apunta al centro de la ventana */ else if (e.t === 'cell') cost -= 2; else if (e.t === 'lanza' && prisa) cost -= 14 * e.q; // quien corre busca los pisos de arriba
+    }
+    if (prisa) cost -= (s2.s - st.s - (vT * TICK) / 120) * prisa * 0.6; // va por delante de quien solo corre
+    if (s2.mode !== 1 && s2.support < 1) cost += (1 - s2.support) * 1.2;
+    if (m2 && s2.mode !== 1 && s2.surf === 'freno') cost += 0.6; // el agua es la salida segura, no la primera opción
+    cost += 0.02 * (aim(lv, s2.s + 55, s2.x) + aim(lv, s2.s + 80, s2.x));
+    if (lv.tubos && (s2.mode !== 1 || s2.vy < 0 || s2.y + (s2.vy * s2.vy) / (2 * lv.g) < RADIO)) cost += muro(lv, s2.s, s2.x) * 0.12; // el muro se ve de lejos: cruzar pronto deja sitio para otro intento
+    if (lv.crateres && s2.mode !== 1) { const q = mio(lv, s2), u = q ? sube(q, s2.x) : 0; if (u > 0.8) cost += (u - 0.8) * 12; } if (lv.crateres && s2.jumps > st.jumps && st.crater !== undefined) cost += 5; // nadie apura el borde del cráter por gusto
+    if (nominal) { const q = Math.min(nominal.n - 1, idxAt(nominal, s2.s)); cost += Math.max(0, Math.abs(s2.x - nominal.xs[q] - copia(lv, s2.s, s2.x, nominal.xs[q]!)) - 1.5) * 0.05 + Math.min(4, Math.abs(s2.y - nominal.ys[q])) * 0.02; }
+    let key = ((((Math.round(s2.x / 0.8) + 64) * 128 + Math.round((s2.y - start.y) / 1.2) + 64) * 40 + Math.round(s2.vy / 3) + 16) * 9 + s2.mode * 3 + Math.sign(Math.round(s2.commitVx / 6)) + 1) * 2 + (j ? 1 : 0); if (m2) key = (key * 32 + (Math.round(s2.v / 8) & 31)) * 64 + (Math.round(s2.s / 8) & 63) + (s2.der !== undefined ? 1e12 * (1 + Math.min(4, Math.floor(s2.der / 0.4))) : 0) + (s2.mode === 1 && s2.airT > T.m2Vuelo - 0.2 && largos.some((z) => s2.s > z[0] && s2.s < z[1] + 300) ? (Math.round(s2.vx / 5) + 8) * 1e13 : 0); /* en vuelo largo: sin la velocidad de lado, quien empieza a girar en vuelo se confundía con quien no, más barato, y el bot no corregía nunca */ // con velocidad propia, mismo sitio no es misma situación
+    if (lv.ramas && s2.ramas?.length) { const q = s2.ramas[s2.ramas.length - 1]!, d = s2.t - q[1]; if (d < 1.6) key += (1 + Math.round(d / 0.08) * 8 + Math.round(q[2])) * 1e14; } // mismo sitio, otro momento de la rama
+    if (lv.crateres) key = key * 16 + ((Math.round((s2.vaiven ?? 0) / 4) + 8) & 15); // el vaivén de la pared
+    const o = seen.get(key); if (!o || cost < o.cost) { const nn: Node = { st: s2, cost, par: nd, dir: d, jump: j, ch, al, pot: promesa(lv, s2, al) + (s2.der ? Math.min(1.7, s2.der) * 9 : 0) }; seen.set(key, nn); if ((s2.done || s2.s >= via.fin) && (!hz.fin || cost < hz.fin.cost)) hz.fin = nn; }
+}
 function beamSearch(lv: Level, start: State, vT: number, horizon: number, width: number, nominal: Path | null, onFail?: (s: number) => void, dir0 = 0): Path | null {
   const m2 = !!lv.perfil, prisa = m2 ? via.prisa : 0, largos = m2 ? vacios(lv) : []; let beam: Node[] = [{ st: start, cost: 0, par: null, dir: dir0, jump: start.prevJump, ch: -9, al: start.ground, pot: 0 }];
-  const inp: Input = { dir: 0, jump: false, thr: 0 }; let doneNode: Node | null = null; const encima = start.atajo > 0 || !!lv.blocks[start.ground]?.atajo;
-  for (let k = 0; k < horizon && !doneNode; k++) {
-    const seen = new Map<number, Node>();
+  const encima = start.atajo > 0 || !!lv.blocks[start.ground]?.atajo, hz: Haz = { lv, start, vT, nominal, m2, prisa, largos, encima, seen: new Map(), fin: null }; inp.dir = 0; inp.jump = false; inp.thr = 0; inp.turbo = undefined;
+  for (let k = 0; k < horizon && !hz.fin; k++) {
+    const seen = (hz.seen = new Map<number, Node>());
     for (const nd of beam) {
       const st = nd.st, inAir = st.mode === 1, holding = st.prevJump;
       const dirs = inAir && st.commitT > T.commitTime && st.vy > -4 ? [Math.sign(nd.dir)] : [0, -1, 1]; if (prisa && st.mode === 0 && st.v > 60) { const c = lv.perfil!.ky[Math.min(lv.perfil!.ky.length - 1, Math.floor(st.s / 4))]!; if (Math.abs(c) > T.m2DerCurva) dirs.push(2 * Math.sign(c)); }
       const jumps = holding ? (st.mode === 1 ? [true, false] : [false]) : inAir && st.coyote <= 0 ? [false] : [false, true];
-      for (const d of dirs) for (const j of jumps) {
-        const s2 = cloneState(st); inp.jump = j; ev.length = 0;
-        let cost = nd.cost + (d !== nd.dir ? 0.3 : 0) + (d ? 0.02 : 0) + (j && !holding ? 0.35 : 0) + (holding && !j && st.cut && st.mode === 1 && (m2 ? st.vy > 0 : st.jumpT < T.cutTime + 0.07) ? (m2 ? 0.5 : 3) : 0); // en el manejo nuevo, medir el salto es lo normal
-        if (holding && st.mode === 1) cost += j ? 0.04 : st.vy < -4 ? 4 : 0; // soltar tarde arriesga un salto no querido al tocar
-        const ch = d !== nd.dir ? k : nd.ch; if (d !== nd.dir) { if (k - nd.ch < 3) cost += 2.5; if (st.mode === 2) cost += 2; } // toques cortos y giros en el botecito no son humanos if (d !== nd.dir && st.mode === 1 && st.jumped && st.jumpT < 0.27) cost += 5;
-        for (let i = 0; i < TICK && !s2.dead && !s2.done; i++) { inp.dir = d as Input['dir']; gas(lv, s2, vT, inp); step(lv, s2, inp, ev); }
-        // por debajo de todo el suelo cercano ya no hay salvación: no dejar que llene el haz
-        if (lv.ramas && s2.jumps > st.jumps && st.ramas?.length) { const d = st.t + 1 / 30 - st.ramas[st.ramas.length - 1]![1]; if (nota(d) > 0) cost += Math.min(6, Math.abs(d - T.ramaDura) * 30); } // apunta al centro de la ventana de la rama
-        if (lv.blades.length && ev.some((e) => e.t === 'graze') && lv.blades.some((b) => Math.abs(b.s - s2.s) < T.hitHalfL + 4)) continue; // un aspa solo quita una placa, pero el bot la esquiva como a un muro
-        if (lv.oleadas && ev.some((e) => e.t === 'alcanza')) continue; // los ataques de las oleadas se esquivan como un muro
-        if (s2.dead || (Math.abs(s2.x) > (lv.crateres ? 140 : 24) && !lv.tubos) || (s2.mode === 1 && s2.vy < 0 && s2.y < lv.killY[Math.min(lv.killY.length - 1, Math.floor(s2.s / 16))] + 11)) continue;
-        if (lv.crateres && s2.mode === 1 && fuera(lv, s2) > 0) continue; // vuela por fuera y ya no vuelve: en la luna tarda cuatro segundos en morir y llenaba el haz
-        if (lv.surcos && s2.mode !== 1 && (s2.surco ?? -1) >= 0) cost += !lv.surcos[s2.surco!]!.roto === !via.malo ? -0.14 : 0.1;
-        const gb = lv.blocks[s2.ground]; let al = nd.al; if (gb?.atajo) { if (!suyo(gb)) { if (!encima) continue; cost += 0.5; } else if (gb.id > al) { al = gb.id; cost -= 30; } } if (st.atajo > 0 && !s2.atajo) al = 1e9; // ha caído a la calzada: subir luego de rebote ya no cuenta como plan
-        if (st.mode === 1 && s2.jumps > st.jumps) cost += 9; // cortesía del borde: solo para emergencias
-        if (st.ground >= 0 && s2.jumps > st.jumps && st.mode === 0) { const z = lv.blocks[st.ground].s1 - st.s + (lv.blocks[st.ground].vagon !== undefined ? donde(lv, st, lv.blocks[st.ground].vagon!).s : 0); const o = m2 ? Math.max(9, st.v * 0.16) : 9; if (z < o) cost += (o - z) * 0.6; if (z < 13 && suyo(lv.blocks[st.ground])) cost += 13 - z; } // en un atajo no se apura el borde: pasado el labio se pierde el impulso de la rampa
-        if (s2.mode === 1 && s2.jumped && s2.jumpT > T.commitTime && s2.jumpT <= T.commitTime + 0.07) { const c = Math.abs(s2.commitVx); cost += Math.max(0, Math.min(c, T.latV - c)) * 0.8; }
-        const lab = m2 ? Math.max(8, s2.v * 0.16) : 8, fin = m2 ? Math.max(7, s2.v * 0.13) : 7; // un jugador deja holgura en tiempo, no en metros: a 110, 160 ms son 18 m
-        for (const e of ev) {
-          if (e.t === 'land') {
-            const b = lv.blocks[e.id], vg = b.vagon === undefined ? 0 : donde(lv, s2, b.vagon).s, a = s2.s - vg - b.s0, z = b.s1 + vg - s2.s; if (a < lab) cost += (lab - a) * 0.9; if (suyo(b) && a < 18) cost += (18 - a) * 0.8; if (z < fin && !lv.blocks.some((q) => q.role === 'floor' && Math.abs(q.s0 - b.s1) < 0.5 && Math.abs(q.y0 - b.y1) < 0.4 && q.x0 <= s2.x && q.x1 >= s2.x)) cost += (fin - z) * 0.6;
-            if (b.motion) cost += 0.6; cost += (1 - s2.support) * 12 + (s2.support < 0.75 ? 8 : 0) + Math.max(0, Math.abs(s2.x - (b.x0 + b.x1) / 2 - copia(lv, s2.s, s2.x, (b.x0 + b.x1) / 2)) - (b.x1 - b.x0) / 2 + (m2 ? 3 : 2)) * 0.8;
-          } else if (e.t === 'graze' || e.t === 'ember') cost += 14; else if (e.t === 'tilt') cost += 5; else if (e.t === 'near') cost += 0.8; else if (e.t === 'jump' && k - ch < 4) cost += 4; else if (e.t === 'jump' && st.mode === 2) cost += prisa ? 1 : lv.tubos && e.q > T.tuboNota ? 5 + (1 - e.q) * 40 : 5 + e.q * 3; /* el que va a cruzar apunta al centro de la ventana */ else if (e.t === 'cell') cost -= 2; else if (e.t === 'lanza' && prisa) cost -= 14 * e.q; // quien corre busca los pisos de arriba
-        }
-        if (prisa) cost -= (s2.s - st.s - (vT * TICK) / 120) * prisa * 0.6; // va por delante de quien solo corre
-        if (s2.mode !== 1 && s2.support < 1) cost += (1 - s2.support) * 1.2;
-        if (m2 && s2.mode !== 1 && s2.surf === 'freno') cost += 0.6; // el agua es la salida segura, no la primera opción
-        cost += 0.02 * (aim(lv, s2.s + 55, s2.x) + aim(lv, s2.s + 80, s2.x));
-        if (lv.tubos && (s2.mode !== 1 || s2.vy < 0 || s2.y + (s2.vy * s2.vy) / (2 * lv.g) < RADIO)) cost += muro(lv, s2.s, s2.x) * 0.12; // el muro se ve de lejos: cruzar pronto deja sitio para otro intento
-        if (lv.crateres && s2.mode !== 1) { const q = mio(lv, s2), u = q ? sube(q, s2.x) : 0; if (u > 0.8) cost += (u - 0.8) * 12; } if (lv.crateres && s2.jumps > st.jumps && st.crater !== undefined) cost += 5; // nadie apura el borde del cráter por gusto
-        if (nominal) { const q = Math.min(nominal.n - 1, idxAt(nominal, s2.s)); cost += Math.max(0, Math.abs(s2.x - nominal.xs[q] - copia(lv, s2.s, s2.x, nominal.xs[q]!)) - 1.5) * 0.05 + Math.min(4, Math.abs(s2.y - nominal.ys[q])) * 0.02; }
-        let key = ((((Math.round(s2.x / 0.8) + 64) * 128 + Math.round((s2.y - start.y) / 1.2) + 64) * 40 + Math.round(s2.vy / 3) + 16) * 9 + s2.mode * 3 + Math.sign(Math.round(s2.commitVx / 6)) + 1) * 2 + (j ? 1 : 0); if (m2) key = (key * 32 + (Math.round(s2.v / 8) & 31)) * 64 + (Math.round(s2.s / 8) & 63) + (s2.der !== undefined ? 1e12 * (1 + Math.min(4, Math.floor(s2.der / 0.4))) : 0) + (s2.mode === 1 && s2.airT > T.m2Vuelo - 0.2 && largos.some((z) => s2.s > z[0] && s2.s < z[1] + 300) ? (Math.round(s2.vx / 5) + 8) * 1e13 : 0); /* en vuelo largo: sin la velocidad de lado, quien empieza a girar en vuelo se confundía con quien no, más barato, y el bot no corregía nunca */ // con velocidad propia, mismo sitio no es misma situación
-        if (lv.ramas && s2.ramas?.length) { const q = s2.ramas[s2.ramas.length - 1]!, d = s2.t - q[1]; if (d < 1.6) key += (1 + Math.round(d / 0.08) * 8 + Math.round(q[2])) * 1e14; } // mismo sitio, otro momento de la rama
-        if (lv.crateres) key = key * 16 + ((Math.round((s2.vaiven ?? 0) / 4) + 8) & 15); // el vaivén de la pared
-        const o = seen.get(key); if (!o || cost < o.cost) { const nn: Node = { st: s2, cost, par: nd, dir: d, jump: j, ch, al, pot: promesa(lv, s2, al) + (s2.der ? Math.min(1.7, s2.der) * 9 : 0) }; seen.set(key, nn); if ((s2.done || s2.s >= via.fin) && (!doneNode || cost < doneNode.cost)) doneNode = nn; }
-      }
+      for (const d of dirs) for (const j of jumps) prueba(hz, nd, k, d, j);
     }
     if (!seen.size) { onFail?.(Math.max(...beam.map((n) => n.st.s))); return null; }
     beam = diverse([...seen.values()].sort((a, b) => a.cost - a.pot - b.cost + b.pot), width, !!lv.tubos, !!lv.crateres);
   }
-  let nd: Node | null = doneNode ?? beam[0]; const end = nd!.st, seq: Node[] = [];
+  let nd: Node | null = hz.fin ?? beam[0]; const end = nd!.st, seq: Node[] = [];
   while (nd?.par) { seq.push(nd); nd = nd.par; } seq.reverse();
   return { n: seq.length, dir: Int8Array.from(seq, (q) => q.dir), jump: Uint8Array.from(seq, (q) => +q.jump), xs: Float32Array.from(seq, (q) => q.st.x), ys: Float32Array.from(seq, (q) => q.st.y), ss: Float32Array.from(seq, (q) => q.st.s), end };
 }

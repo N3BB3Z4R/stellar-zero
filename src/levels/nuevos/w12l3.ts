@@ -9,11 +9,12 @@
 // 3120 La cima: se cruza la punta de la pirámide y se salta a la vuelta siguiente del cuerpo; enfrente, otra vez la cabeza
 // 3304 La rosca: media vuelta con peralte, anillo a anillo, rozando la cabeza, que te sigue con la mirada
 // 3886 El latigazo: su cuerpo se dobla y te lanza (el juguete, por tercera vez) · 4391, el duelo con Compadre Machete, hasta el 7871
+// 7990 La huida, y el nudo: ya sin Machete, viene a por ti; se enrosca alrededor de la pista, la boca te pasa por encima y se cierra en cuanto sales
 import { Kit } from '../kit.ts'; import type { Opts } from '../builder.ts';
 import type { Level } from '../../sim/types.ts';
 
 /** Metros que el decorado necesita saber: dónde se para todo, dónde empieza y acaba el cuerpo y dónde se corta. */
-export const SIERPE = { dardos: 0, patio: 0, a: 0, cima: 0, rosca: 0, z: 0, /** el lomo del duelo y la huida del final */ d0: 0, d1: 0, huida: 0 };
+export const SIERPE = { dardos: 0, patio: 0, a: 0, cima: 0, rosca: 0, z: 0, /** el lomo del duelo y la huida del final */ d0: 0, d1: 0, huida: 0, /** el nudo: donde te alcanza, donde acaba el rollo y donde se cierra la boca */ nudo: 0, boca: 0, sale: 0 };
 const mapa: (() => Level) | null = () => {
   const b = new Kit({ id: 'w12l3', world: 11, index: 2, name: 'La serpiente', hint: 'Cuando el suelo se levante, no frenes: está viva.', g: 38, bpm: 116, m2: true, canta: 11 }), H = b.H;
   // piel: suelo que dibuja el decorado, porque se mueve. `x`, centro en metros; `w`, ancho
@@ -66,7 +67,9 @@ const mapa: (() => Level) | null = () => {
   piel(170, 0, 18); pua(-32, -5.5, 7); b.s += 22; b.curve({ pitch: 0, yaw: 10, roll: 15 }, 180); piel(70, -4.5, 12); b.s += 22; piel(130, 3, 16); b.cell(-90, 0, 1); pua(-22, 8, 6); SIERPE.d1 = b.s; b.s = D0 + 440; b.m('.0000 ...00').curve({ yaw: 0, roll: 0 }, 160).m('.00.. .xx.0*3 .00.0*6 00000*2 ..... 000..*2 0#0.. 00.00 ..... 00000*5');
   b.section('Remate').fase().m('00000*2 ccccc 00000').remate({ normal: (k) => k.m('.000.*4 ..... 00...*4 ..... ...00*4 ..... .000.*6') });
   // la huida: la serpiente se lleva a Machete y hunde la pista por detrás; dos saltos a la vista
-  SIERPE.huida = b.s; b.section('La huida').m('00000*7').control(-40).m('00000*6 ccccc ..... xxxx.*4 ..... .xxxx*4', { delay: 0.9 }).gap(20).section('Meta', true).m('00000*4');
+  SIERPE.huida = b.s; b.section('La huida').m('00000*7').control(-40).m('00000*6 ccccc ..... xxxx.*4 ..... .xxxx*4', { delay: 0.9 }).gap(20).m('00000*5');
+  // el nudo: sus anillos se cierran alrededor de la pista y la cabeza llega por dentro. Recto y llano, con dos saltos a la vista; el segundo, ya en la boca
+  b.section('El nudo'); SIERPE.nudo = b.s; SIERPE.boca = b.s + 230; SIERPE.sale = b.s + 320; b.m('00000*4 ..... 00000*3 000..*4 ..... 00000*4').section('Meta', true).m('00000*13');
   const lv = b.build(); lv.sinGesta = true; lv.sinCarguero = true; return lv;
 };
 export default mapa;

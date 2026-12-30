@@ -43,7 +43,7 @@ export class Atacantes {
       const pega = q[2] >= 0 && st.t >= q[2] ? q[2] - q[1] : -1, tg = pega >= 0 ? t - pega : -1, pasado = s > a.s1 + 25;
       if (!pasado) { const cae = a.k === 'taladro' ? O.aviso.taladro - O.perfora : O.aviso[a.k] - 0.4; av.pon(a.id, a.k === 'taladro' && tg >= 0 ? clamp(1 - tg * 3, 0, 1) : suave(t, 0, 0.12), suave(t, cae, cae + 0.25), t, suave(t, 0, 0.35)); }
       if (tg > fin || (tg < 0 && pasado)) { this.fuera(a.id); continue; }
-      let S = this.L.get(a.id); if (!S) this.L.set(a.id, (S = this.saca(a, st, s))); if (a.k === 'barrera') this.muro(a, S[0]!, t, tg, q[3], this.muros[im++ % 2]!, pasado);
+      let S = this.L.get(a.id); if (!S) this.L.set(a.id, (S = this.saca(a, st, s))); if (a.k === 'barrera' && S[0]) this.muro(a, S[0], t, tg, q[3], this.muros[im++ % 2]!, pasado);
       S.forEach((z, i) => { const r = z.r; if (!r) return; if (!r.on || r.or !== a.id || !R['vivo'](r)) { z.r = null; return; } this.lleva(a, z, r, i, t, tg, st, s, dt); });
     }
     this.jefe?.update(st, s, dt, guns, live, av); av.acaba();

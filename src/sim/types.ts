@@ -13,7 +13,7 @@ export interface Block {
   role: 'floor' | 'wall' | 'roof' | 'rock' | 'press' | 'crane' | 'gate' | 'pillar';
   motion?: Motion; trigger?: Trigger;
   /** piso de la rejilla: solo cambia el color y el metal de la cubierta */ lvl?: number;
-  /** número del atajo al que pertenece: no es ruta normal */ atajo?: number; /** vehículo del convoy al que pertenece */ vagon?: number; /** rama que se dobla a la que pertenece */ rama?: number; /** hoja que rebota: a cuántos m/s lanza */ hoja?: number; /** cráter del que es suelo */ crater?: number; /** de qué parece la losa, sin cambiar cómo se conduce */ firme?: 'hielo'; /** lo dibuja el decorado de su mapa (src/decorado), no la pista */ propio?: boolean; /** cinta que lleva de lado, en m/s: a la derecha, positivo */ cinta?: number;
+  /** número del atajo al que pertenece: no es ruta normal */ atajo?: number; /** vehículo del convoy al que pertenece */ vagon?: number; /** rama que se dobla a la que pertenece */ rama?: number; /** hoja que rebota: a cuántos m/s lanza */ hoja?: number; /** cráter del que es suelo */ crater?: number; /** la marea no se lo traga: carril firme */ seco?: boolean; /** de qué parece la losa, sin cambiar cómo se conduce */ firme?: 'hielo'; /** lo dibuja el decorado de su mapa (src/decorado), no la pista */ propio?: boolean; /** cinta que lleva de lado, en m/s: a la derecha, positivo */ cinta?: number;
   /** Va flotando (Riada): al caer encima se hunde y vuelve justo cuando toca rebotar, y el bote a compás devuelve más. */ flota?: boolean;
 }
 export interface Blade { id: number; s: number; x: number; y: number; r0: number; r1: number; n: number; w: number; beats: number; phase: number; dir: 1 | -1; /** la dibuja el decorado de su mapa */ propio?: boolean }
@@ -40,7 +40,7 @@ export type Ataque = AtaqueOleada | AtaqueDuelo;
 /** Con lo que se le pega: núcleo (dispara al cogerlo), placa (le tira encima la trampa, que cuelga en `cae` = [metro, x]) y corazón. `quita`, trozos de vida; `tras`, ataque que, si nos da, lo apaga. */
 export interface Arma { id: number; k: 'nucleo' | 'placa' | 'corazon'; s: number; x: number; y: number; quita: number; tras?: number; cae?: [number, number] }
 /** De qué mundo es el caudillo y la trampa, entre qué metros va, cuántos gestos hace, dónde empieza cada fase, dónde se decide si cae, entre qué metros va el remate y las armas. */
-export interface Duelo { jefe: number; trampa: number; /** dónde espera sentado antes de saltar: metro y altura sobre la pista */ trono?: { s: number; y: number }; /** entre qué metros se acerca a la nave, solo para la vista */ acerca?: [number, number]; s0: number; s1: number; n: number; fases: number[]; decide: number; /** metros en que empieza y acaba, y altura a la que se cae después */ remate: [number, number, number]; armas: Arma[] }
+export interface Duelo { jefe: number; trampa: number; /** dónde espera sentado antes de saltar: metro y altura sobre la pista */ trono?: { s: number; y: number }; /** a cuántos metros del duelo entra en escena (420), solo para la vista */ entra?: number; /** entre qué metros se acerca a la nave, solo para la vista */ acerca?: [number, number]; s0: number; s1: number; n: number; fases: number[]; decide: number; /** metros en que empieza y acaba, y altura a la que se cae después */ remate: [number, number, number]; armas: Arma[] }
 export interface Level {
   /** Si está, los enemigos atacan la pista. Por orden de metro. */ oleadas?: Ataque[];
   /** Duelo contra el caudillo: ver sim/duelo.ts. Sus golpes van en `oleadas`. */ duelo?: Duelo;
@@ -52,7 +52,7 @@ export interface Level {
   sprints: Sprint[]; atajos: Atajo[]; /** tramo en que la pista son las placas del lomo del leviatán */ lomo?: [number, number];
   /** Metros de los puntos de control puestos a mano; sin ellos los reparte `gates()`. */ controles?: number[]; /** Consejos de manejo y el metro en que salen: los textos, en i18n. */ avisos?: { s: number; k: string }[]; /** sin la gesta de su mundo ni el carguero: el mapa tiene su propia imagen */ sinGesta?: boolean; /** Mapas por dentro de algo: el carguero de `fx/spectacle.ts` no pasa. */ sinCarguero?: boolean;
   /** Metros de las puertas de La Huida puestas a mano; sin ellos, se busca un sitio. */ puertas?: number[];
-  /** Tramos en que nada cruza por delante de la pista: ni pórticos, ni colosos, ni piezas cercanas, ni bandas. */ claros?: [number, number][];
+  /** Tramos en que nada cruza por delante de la pista: ni pórticos, ni colosos, ni piezas cercanas, ni bandas. */ /** de aquí a allí no crece ningún tronco del mundo: se abre un valle */ vacio?: [number, number]; claros?: [number, number][];
   id: string; world: number; index: number; name: string; hint: string; /** canción, si no es la de su mundo */ canta?: number;
   g: number; bpm: number; length: number; drain: number;
   blocks: Block[]; blades: Blade[]; cells: Cell[]; winds: Wind[];

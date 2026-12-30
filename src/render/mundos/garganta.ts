@@ -8,7 +8,7 @@ import type { Curve } from '../../track/curve.ts';
 import { RADIO, cerrado } from '../../sim/tubo.ts';
 import { mulberry } from '../geo.ts';
 import { uBeat } from '../materials.ts';
-import { shared } from '../shared.ts';
+import { shared } from '../shared.ts'; import { pelado, vano } from '../apagon.ts';
 const { abs, attribute, dot, exp, float, fract, max, mix, mx_noise_float, normalGeometry, normalize, positionGeometry, positionView, smoothstep, vec3 } = TSL as any;
 export const PIEZAS_GARGANTA: string[] = [];
 export const garganta: Mundo = () => {};
@@ -111,7 +111,7 @@ export class Entranas {
     this.lv = lv; this.cu = cu; const a = lv.tubos![0]!, z = lv.tubos![lv.tubos!.length - 1]!; this.s0 = a.s0 + a.ent * 0.8; this.s1 = z.s1 - z.ent * 0.8; enciende(lv); const A = piel(), B = pielFuera();
     const hace = (g: THREE.BufferGeometry, mat: THREE.Material, n: number, name: string) => { const m = new THREE.InstancedMesh(g, mat, n); m.name = name; m.frustumCulled = false; m.castShadow = m.receiveShadow = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); for (let i = 0; i < n; i++) m.setMatrixAt(i, NADA); this.root.add(m); return m; };
     const fija = (m: THREE.InstancedMesh, paso: number, pone: (k: number, i: number, m: THREE.InstancedMesh) => void) => { this.fijas.push({ m, paso, n: m.count, pone, ult: new Int32Array(m.count).fill(-1e6) }); };
-    fija(hace(costillas(), A, 26, 'costillar'), TRAMO, (k, i, m) => { m.setMatrixAt(i, this.marco(k * TRAMO, G)); });
+    fija(hace(costillas(), A, 26, 'costillar'), TRAMO, (k, i, m) => { m.setMatrixAt(i, pelado(this.lv, k * TRAMO) ? NADA : this.marco(k * TRAMO, G)); });
     // tres émbolos por corona, cada corona girada respecto a la anterior
     fija(hace(bancada(), B, 24, 'bancadas'), 72 / 3, (k, i, m) => { m.setMatrixAt(i, this.radial(k, 0)); }); this.emb = hace(embolo(), B, 24, 'émbolos'); this.rue = hace(rueda(), B, 8, 'ruedas');
     RESTOS.forEach((f, t) => fija(hace(f(), B, 3, 'restos'), 270, (k, i, m) => { const s = k * 270 + t * 90 + 40, h = ((k * 0.618 + t * 0.37) % 1) * TAU; if (s < this.s0 + 40 || s > this.s1 - 40) { m.setMatrixAt(i, NADA); return; } this.marco(s, G); m.setMatrixAt(i, G.multiply(H.makeRotationZ(h).setPosition(Math.sin(h) * 58, -Math.cos(h) * 58, 0)).multiply(H.makeRotationY(k * 1.7))); }));
@@ -120,7 +120,7 @@ export class Entranas {
     this.luz = new THREE.Mesh(new THREE.CircleGeometry(13, 32), l); this.luz.frustumCulled = false; this.luz.name = 'fondo'; this.root.add(this.luz); this.pon(this.s0, 0);
   }
   /** Marco del eje del tubo en ese metro: +X derecha, +Y arriba, -Z adelante. */
-  private marco(s: number, q: THREE.Matrix4) { if (s < this.s0 || s > this.s1) return q.copy(NADA); const o = this.o; this.cu.at(s, 0, RADIO, o, true); return q.makeBasis(X.set(o[3]!, o[4]!, o[5]!), Y.set(o[6]!, o[7]!, o[8]!), Z.set(-o[9]!, -o[10]!, -o[11]!)).setPosition(o[0]!, o[1]!, o[2]!); }
+  private marco(s: number, q: THREE.Matrix4) { if (s < this.s0 || s > this.s1 || vano(this.lv, s) > 5) return q.copy(NADA); const o = this.o; this.cu.at(s, 0, RADIO, o, true); return q.makeBasis(X.set(o[3]!, o[4]!, o[5]!), Y.set(o[6]!, o[7]!, o[8]!), Z.set(-o[9]!, -o[10]!, -o[11]!)).setPosition(o[0]!, o[1]!, o[2]!); }
   private radial(k: number, sale: number) { const c = Math.floor(k / 3), a = ((k % 3) / 3) * TAU + c * 0.7, s = c * 72 + 20; if (s < this.s0 + 20 || s > this.s1 - 20) return G.copy(NADA); return this.marco(s, G).multiply(H.makeRotationZ(a + Math.PI).setPosition(Math.sin(a) * (24 + sale), -Math.cos(a) * (24 + sale), 0)); }
   /** `s`, metro de la nave; `t`, segundos de carrera. */
   pon(s: number, t: number) {

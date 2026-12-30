@@ -9,12 +9,12 @@ const FIJA = 1 << 7, P = [0, 1, 2, 3].map(() => new Float64Array(16)), M = new T
 function planos(c: THREE.Camera, o: Float64Array) { const e = M.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse).elements; for (let k = 0; k < 4; k++) { const f = k >> 1, s = k & 1 ? -1 : 1, a = e[3]! + s * e[f]!, b = e[7]! + s * e[4 + f]!, d = e[11]! + s * e[8 + f]!, w = e[15]! + s * e[12 + f]!, n = 1 / Math.hypot(a, b, d); o[k * 4] = a * n; o[k * 4 + 1] = b * n; o[k * 4 + 2] = d * n; o[k * 4 + 3] = w * n; } }
 const toca = (o: Float64Array, x: number, y: number, z: number, r: number) => { for (let k = 0; k < 16; k += 4) if (o[k]! * x + o[k + 1]! * y + o[k + 2]! * z + o[k + 3]! < r) return false; return true; };
 
-/** Copias de una pieza en un tramo. `a` completas, `b` ligeras, `s` solo sombra (ligera, para las cascadas media y lejana). */
-export interface Lote { g: THREE.Object3D; C: Float64Array; on: Uint8Array | null; a: THREE.Object3D[]; b: THREE.Object3D[]; s: THREE.Object3D[] }
+/** Copias de una pieza en un tramo. `a` completas, `b` ligeras, `c` las de lejos, `s` solo sombra (la más ligera que haya, para las cascadas media y lejana). `on` dice cuál lleva cada copia: 1 completa, 0 ligera, 3 lejos, 2 ninguna. */
+export interface Lote { g: THREE.Object3D; C: Float64Array; on: Uint8Array | null; a: THREE.Object3D[]; b: THREE.Object3D[]; c?: THREE.Object3D[]; s: THREE.Object3D[] }
 /** Esferas que envuelven cada copia: centro y radio. */
 export function esferas(pc: Piece, L: THREE.Matrix4[], extra = 0) { const C = new Float64Array(L.length * 4), c = new THREE.Vector3(), r = pc.size.length() / 2; L.forEach((m, i) => { c.addVectors(pc.min, pc.max).multiplyScalar(0.5).applyMatrix4(m); C.set([c.x, c.y, c.z, r * m.getMaxScaleOnAxis() + extra], i * 4); }); return C; }
 /** La copia que solo hace sombra, encogida un poco hacia su centro para no manchar a la completa. */
-export const encoge = (pc: Piece, L: THREE.Matrix4[]) => { const c = new THREE.Vector3().addVectors(pc.min, pc.max).multiplyScalar(0.5), k = 0.985, E = new THREE.Matrix4().makeScale(k, k, k).setPosition(c.x * (1 - k), c.y * (1 - k), c.z * (1 - k)); return L.map((m) => m.clone().multiply(E)); };
+export const encoge = (pc: Piece, L: THREE.Matrix4[], k = 0.985) => { const c = new THREE.Vector3().addVectors(pc.min, pc.max).multiplyScalar(0.5), E = new THREE.Matrix4().makeScale(k, k, k).setPosition(c.x * (1 - k), c.y * (1 - k), c.z * (1 - k)); return L.map((m) => m.clone().multiply(E)); };
 const pon = (o: THREE.Object3D, m: number) => { o.layers.mask = (o.layers.mask & FIJA) | m; };
 /** Marca una malla como repartida por capas. `game.ts` las enciende todas en el ensayo de carga (`showAll`). */
 export const reparte = (o: THREE.Object3D, m: number) => { pon(o, m); o.userData.capas = o.layers.mask; };
@@ -22,11 +22,11 @@ export const reparte = (o: THREE.Object3D, m: number) => { pon(o, m); o.userData
 /** Una vez por fotograma, con la cámara ya en su sitio. */
 export function capas(L: Lote[], cam: THREE.Camera, luces: { shadow: { camera: THREE.Camera } }[] | undefined) {
   cam.layers.mask = 1 | VE; cam.updateMatrixWorld(); planos(cam, P[0]!); const n = Math.min(3, luces?.length ?? 0); for (let i = 0; i < n; i++) { const c = luces![i]!.shadow.camera; c.layers.mask = 1 | SOMBRAS[i]!; planos(c, P[i + 1]!); }
-  for (const l of L) { if (!l.g.visible) continue; const { C, on } = l; let a = 0, b = 0;
-    for (let i = 0, j = 0; j < C.length; i++, j += 4) { if (on !== null && on[i] === 2) continue; const x = C[j]!, y = C[j + 1]!, z = C[j + 2]!, r = -C[j + 3]!, A = on !== null && on[i] === 1; let m = A ? a : b; // cada malla mira solo sus copias
-      if (!(m & VE) && toca(P[0]!, x, y, z, r - 7)) m |= VE; if (n ? !(m & S0) && toca(P[1]!, x, y, z, r - 7) : true) m |= S0; if (A) a = m; else b = m;
-      for (let k = 1; k < n; k++) if (!(b & SOMBRAS[k]!) && toca(P[k + 1]!, x, y, z, r - 14)) b |= SOMBRAS[k]!; }
-    const far = b & (S1 | S2); for (const o of l.a) pon(o, a & o.userData.capas); for (const o of l.b) pon(o, b & o.userData.capas); for (const o of l.s) pon(o, far & o.userData.capas); }
+  for (const l of L) { if (!l.g.visible) continue; const { C, on } = l; let a = 0, b = 0, c = 0, far = 0;
+    for (let i = 0, j = 0; j < C.length; i++, j += 4) { const q = on === null ? 0 : on[i]; if (q === 2) continue; const x = C[j]!, y = C[j + 1]!, z = C[j + 2]!, r = -C[j + 3]!; let m = q === 1 ? a : q ? c : b; // cada malla mira solo sus copias
+      if (!(m & VE) && toca(P[0]!, x, y, z, r - 7)) m |= VE; if (n ? !(m & S0) && toca(P[1]!, x, y, z, r - 7) : true) m |= S0; if (q === 1) a = m; else if (q) c = m; else b = m;
+      for (let k = 1; k < n; k++) if (!(far & SOMBRAS[k]!) && toca(P[k + 1]!, x, y, z, r - 14)) far |= SOMBRAS[k]!; }
+    for (const o of l.a) pon(o, a & o.userData.capas); for (const o of l.b) pon(o, (b | far) & o.userData.capas); if (l.c) for (const o of l.c) pon(o, c & o.userData.capas); for (const o of l.s) pon(o, far & o.userData.capas); }
 }
 
 /** Torre de la ciudad de abajo, vista siempre desde más de ochenta metros por encima: la malla ligera sin caras que miran al suelo, cristales apagados ni piezas menudas. Las ventanas encendidas se quedan. */

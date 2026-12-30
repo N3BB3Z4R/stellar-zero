@@ -27,29 +27,29 @@ const mapa: (() => Level) | null = () => {
   b.curve({ pitch: 5 }, 200).anillo(110).muela(-60, 0, { beats: 8, ancho: 36 }).celda(-85, 0).gap(34).anillo(60);
   // 2: muela y salto, cuatro veces; cada muela, más ancha y del lado contrario
   b.section('Molares').control(-50).curve({ yaw: -12, pitch: 8 }, 200);
-  for (const [i, w] of [42, 48, 48, 54].entries()) { b.anillo(i === 3 ? 180 : 150).muela(i === 3 ? -90 : -60, (i % 2) * 90, { beats: 8, ancho: w, phase: (i >> 1) * 0.5 }); b.celda(i === 1 ? -100 : i === 3 ? -200 : -50, i === 1 ? 40 : i === 2 ? -90 : 90, 1, i === 0 || i === 2); if (i < 3) b.gap(46 + i * 6); }
+  for (const [i, w] of [42, 48, 48, 54].entries()) { b.anillo(i === 3 ? 180 : 150).muela(i === 3 ? -90 : -60, (i % 2) * 90, { beats: i === 2 ? 4 : 8, ancho: i === 2 ? 30 : w, amp: i === 2 ? 60 : 90, phase: (i >> 1) * 0.5 }); b.celda(i === 1 ? -100 : i === 3 ? -200 : -50, i === 1 ? 40 : i === 2 ? -90 : 90, 1, i === 0 || i === 2); if (i < 3) b.gap(46 + i * 6); }
   // 3: dos muros enfrentados y quietos en cada paso; el suelo tira hacia ellos
   b.section('El piñón').control(40).curve({ yaw: 18, pitch: 3 }, 200).gira(120, 200, 7).gira(330, 250, -7).anillo(590);
   for (const [m, g] of [[155, 66], [270, 48], [380, 80], [490, 45]] as const) for (const z of [0, 180]) tapia(b, m - 590, g + z, m < 200 ? 24 : 30);
   b.celda(-270, 140);
   // 4: anillos en gajos que se hunden; donde falta uno, la flecha dice hacia dónde
-  b.section('La tolva').control(40).curve({ yaw: 0, pitch: -6 }, 150).anillo(100).curve({ pitch: -19, yaw: 20 }, 180);
+  b.section('La tolva').control(40).curve({ yaw: 0, pitch: -6 }, 150).anillo(100).curve({ pitch: -11, yaw: 12 }, 260);
   for (const [k, [n, f, g]] of ([[3, 0, 0], [3, 0, 60], [4, 0, 0], [4, 2, 45], [3, 2, 0], [4, 1, 0], [4, 3, 45], [3, 2, 60]] as const).entries()) {
-    if (k === 4) b.curve({ pitch: -14, yaw: -20 }, 200);
-    b.flecha(-8, g + (f * 360) / n, g + (f * 360) / n + 60, 150).derrumbe(72, n, f, g, 1.2); if (k % 3 === 2) b.gap(50);
+    if (k === 4) b.curve({ pitch: -9, yaw: -12 }, 260);
+    b.flecha(-8, g + (f * 360) / n, g + (f * 360) / n + 60, 150).derrumbe(72, n, f, g, 1.9); if (k % 3 === 2) b.gap(50);
   }
   // 5
   b.section('Se funde un plomo', true).curve({ yaw: 0, pitch: 0 }, 180).anillo(270); b.controles.push(b.s - 225);
   // 6: las placas suben por un lado, saltan a oscuras, vuelven por el otro y acaban en el techo
   b.section('El apagón').curve({ pitch: 7 }, 260); b.claro(1420);
   b.placa(0, 215, 0, 26).placa(0, 330, 185, 26).placa(40, 335, 58, 26).placa(230, 240, 125, 23).placa(370, 200, 65, 23);
-  b.placa(624, 254, 80, 25); b.controles.push(b.s + 650);
+  b.placa(624, 254, 80, 25); b.controles.push(b.s + 404); // el último antes de que se cierren: 250 m antes del primer aviso
   // aquí se elige: por la izquierda, ancho; por la derecha, estrecho, con impulso
   b.placa(730, 260, 5, 22).placa(880, 260, -58, 24).placa(1030, 200, -120, 23);
   b.placa(740, 200, 125, 19).placa(860, 370, 180, 19, { surf: 'impulso' }).celda(1000, 180, 1, true).celda(300, 125);
   b.s += 600; b.curve({ pitch: -8 }, 260); b.s += 630 + 38;
   // 7: vuelve la luz al caer; la rueda gira a favor
-  b.section('La gran rueda').anillo(200).curve({ yaw: -18, pitch: 6 }, 200).gira(40, 620, 9); b.controles.push(b.s - 160);
+  b.section('La gran rueda').placa(0, 262, -150, 50); b.s += 200; b.curve({ yaw: -18, pitch: 6 }, 200).gira(40, 620, 9); b.controles.push(b.s - 160);
   for (let i = 0; i < 4; i++) { const a = i ? 70 : 0; b.placa(i * 140 - a, 262 + a, i * 62, 24).placa(i * 140 - a, 262 + a, i * 62 + 180, 24); };
   b.celda(350, 130); b.s += 640;
   // 8: tres muros que se cruzan por el centro o se rodean, y los dientes: saltos de lado cada vez más cerrados
@@ -58,7 +58,7 @@ const mapa: (() => Level) | null = () => {
   for (let i = 0; i < 3; i++) { const B = i * P, a = i * 180, d = i % 2 ? -1 : 1, w = 22 - i * 2;
     b.placa(i ? B - 300 : 0, i ? 830 : 530, a, i ? 20 : 30).muro(B + 450, a, a + d * 60).placa(B + 170, i < 2 ? 430 : 400, a + d * 80, w + 2).placa(B + 380, i < 2 ? 340 : 220, a + d * 135, w); if (i !== 1) b.celda(B + 565, a + 180, 1, true); }
   b.placa(3 * P - 300, 390, 180, 26); b.s += 3 * P; b.controles.push(b.s - 70); b.s += 90;
-  b.section('Los dientes').placa(58, 84, 100, 20).flecha(140, 100, 165, 66); for (const [g, l, w] of [[225, 88, 22], [165, 74, 21], [225, 68, 20], [160, 68, 20], [225, 68, 20], [165, 74, 20]] as const) { b.gap(48).placa(0, l, g, w); b.s += l; } { const q = [225, 165, 225, 160, 225, 165], l = [88, 74, 68, 68, 68, 74]; let s = 0; for (let i = 5; i >= 0; i--) { if (i < 5) b.flecha(s - 2, q[i]!, q[i + 1]!, l[i]! - 8); s -= l[i]! + 48; } } b.gap(50);
+  b.section('Los dientes').placa(58, 84, 100, 20).flecha(140, 100, 165, 66); for (const [g, l, w] of [[225, 88, 22], [165, 74, 21], [225, 68, 20], [285, 68, 20], [225, 68, 20], [165, 74, 20]] as const) { b.gap(48).placa(0, l, g, w); b.s += l; } { const q = [225, 165, 225, 285, 225, 165], l = [88, 74, 68, 68, 68, 74]; let s = 0; for (let i = 5; i >= 0; i--) { if (i < 5) b.flecha(s - 2, q[i]!, q[i + 1]!, l[i]! - 8); s -= l[i]! + 48; } } b.gap(50);
   // 9
   b.curve({ pitch: 6 }, 200).anillo(180); b.tubos[0]!.s1 = b.s + 200;
   b.section('Escupido', true).curve({ pitch: 0 }, 200).anillo(110).anillo(40, 68).anillo(40, 50).anillo(40, 36).wide(170);

@@ -32,7 +32,7 @@ export class TrackView {
     const { lv, cu, look, mats, assets } = this, sub = subidas(lv), arq = ARQ[look.arq ?? '']; if (arq) this.obra = new Obra(arq, lv, cu, assets);
     const de = new Map<number, Map<Geo, [number, number]>>(), malla = new Map<Geo, THREE.Mesh>();
     for (const b of lv.blocks) { cu.de(b);
-      if (b.propio || b.hoja) continue; yield; const dyn = !!(b.motion || b.trigger || b.rama !== undefined), suyos = b.role === 'wall' && !dyn ? new Map<Geo, [number, number]>() : null, sink = (key: string) => { const g = b.vagon !== undefined ? this.bucket('v|' + key) : this.cubo(key, (b.s0 + b.s1) / 2, dyn ? b.id : -1); if (suyos && !suyos.has(g)) suyos.set(g, [g.count, 0]); return g; };
+      if (b.propio || b.hoja) continue; yield; const dyn = !!(b.motion || b.trigger || b.rama !== undefined), suyos = b.role === 'wall' && !dyn ? new Map<Geo, [number, number]>() : null, sink = (key: string) => { const g = b.vagon !== undefined ? this.bucket('v|' + key) : this.cubo(key, (b.s0 + b.s1) / 2, dyn ? b.id : -1); if (suyos && !suyos.has(g)) suyos.set(g, [g.count, 0]); g.marca = b.seco ? 2 : 1; return g; };
       if (b.role === 'press' || b.role === 'crane' || b.role === 'rock' || b.role === 'pillar' || (b.role === 'gate' && dyn)) { if (this.piece(b)) continue; }
       if (b.role === 'floor') yield* this.floor(b, sink, sub.has(b.id)); else yield* this.box(b, sink); if (b.vagon !== undefined) for (const [k, g] of this.buckets) if (k[0] === 'v') { g.vg ??= []; while (g.vg.length < g.count) g.vg.push(b.vagon); } /* de qué vehículo es cada vértice: src/render/convoy.ts */ const u = sub.get(b.id); if (u) this.sube(b, u.dh, u.desde, sink); if (suyos) { for (const [g, r] of suyos) r[1] = g.count - r[0]; de.set(b.id, suyos); }
     }
@@ -66,9 +66,9 @@ export class TrackView {
   private slices(b: Block, step = 3) { const n = Math.max(2, Math.ceil((b.s1 - b.s0) / step)), a: number[] = []; for (let i = 0; i <= n; i++) a.push(b.s0 + ((b.s1 - b.s0) * i) / n); return a; }
   /** Suelo corriente a la vista. El que tira un taladro lo parece hasta que cae: sin bordillo que lo delate. */ private quieto(q: Block) { return !q.motion && (!q.trigger || q.trigger.ataque !== undefined); }
   private open(b: Block, s: number, side: number) { // ¿hay otro suelo contiguo a este lado?
-    const x = side < 0 ? b.x0 : b.x1, y = topAt(b, s); for (const id of this.lv.bIndex[Math.floor(Math.max(0, s) / 16)] ?? []) { const q = this.lv.blocks[id]; if (q === b || q.role !== 'floor' || !this.quieto(q)) continue; if (s < q.s0 - 0.1 || s > q.s1 + 0.1 || Math.abs(topAt(q, s) - y) > 0.25) continue; if (side < 0 ? q.x1 > x - 0.3 && q.x0 < x - 0.3 : q.x0 < x + 0.3 && q.x1 > x + 0.3) return false; } return true;
+    const x = side < 0 ? b.x0 : b.x1, y = topAt(b, s); for (const id of this.lv.bIndex[Math.floor(Math.max(0, s) / 16)] ?? []) { const q = this.lv.blocks[id]; if (q === b || q.role !== 'floor' || !this.quieto(q) || !q.seco !== !b.seco) continue; if (s < q.s0 - 0.1 || s > q.s1 + 0.1 || Math.abs(topAt(q, s) - y) > 0.25) continue; if (side < 0 ? q.x1 > x - 0.3 && q.x0 < x - 0.3 : q.x0 < x + 0.3 && q.x1 > x + 0.3) return false; } return true;
   }
-  private joined(b: Block, end: number) { const s = end ? b.s1 : b.s0, y = end ? b.y1 : b.y0; return this.lv.blocks.some((q) => q !== b && q.role === 'floor' && this.quieto(q) && Math.abs((end ? q.s0 : q.s1) - s) < 0.3 && Math.abs((end ? q.y0 : q.y1) - y) < 0.25 && q.x0 <= b.x0 + 0.1 && q.x1 >= b.x1 - 0.1); }
+  private joined(b: Block, end: number) { const s = end ? b.s1 : b.s0, y = end ? b.y1 : b.y0; return this.lv.blocks.some((q) => q !== b && q.role === 'floor' && this.quieto(q) && !q.seco === !b.seco && Math.abs((end ? q.s0 : q.s1) - s) < 0.3 && Math.abs((end ? q.y0 : q.y1) - y) < 0.25 && q.x0 <= b.x0 + 0.1 && q.x1 >= b.x1 - 0.1); }
   private P(s: number, x: number, y: number) { return this.cu.at(s, x, y, this.o); }
 
   private *floor(b: Block, sink: (k: string) => Geo, 

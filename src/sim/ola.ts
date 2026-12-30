@@ -54,7 +54,7 @@ export function compas(lv: Level, st: State): number { const o = olaEn(lv, st.s)
 /** ¿Hay mar bajo la nave? Entonces la caída no rebota: el bote lo pone la ola. */
 export const enMar = (lv: Level, s: number) => { const o = olaEn(lv, s); return !!o && ampDe(o, s) >= 1; };
 
-export const tragado = (h: ReadonlyArray<Hueco>, s: number, b: Block): boolean => { for (const q of h) if (s > q.a + 0.3 && s < q.b - 1 && (q.piso === undefined || b.y0 >= q.piso)) return true; return false; };
+export const tragado = (h: ReadonlyArray<Hueco>, s: number, b: Block): boolean => { for (const q of h) if (!b.seco && s > q.a + 0.3 && s < q.b - 1 && (q.piso === undefined || b.y0 >= q.piso)) return true; return false; };
 /**
  * Abre los huecos de las próximas olas donde la nave va a estar. Un hueco quieto en un metro fijo no vale: a según qué velocidad se llega en mal momento y no hay salto que lo pase.
  * Hasta `olaFija` segundos antes del golpe el borde se va ajustando a la velocidad; luego se queda donde está.

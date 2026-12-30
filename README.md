@@ -64,7 +64,7 @@ Finishing a map opens the next one. In a hurry? *Settings → Assists → Unlock
 
 **Beat yourself, then your friends.** Your best run races next to you as a ghost. Each track has bronze, silver and gold times, worked out from what that track demands, and platinum for a gold run with raiders on and not a single fall. When a run makes you proud, *Challenge* puts it in a link: whoever opens it races your ghost, with no account and no server involved.
 
-<p align="center"><img src="docs/forge.jpg" alt="Star Forge: a running firefight between two fields of lava" width="49%"> <img src="docs/city.jpg" alt="Storm City: the road swings past a giant neon clock" width="49%"></p>
+<p align="center"><img src="docs/forge.jpg" alt="Star Forge: a running firefight between two fields of lava" width="49%"> <img src="docs/city.jpg" alt="Storm City: a wall of water folds over the road" width="49%"></p>
 
 ## The warlords
 

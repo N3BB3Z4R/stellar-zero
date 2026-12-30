@@ -90,21 +90,21 @@ export class Kit extends Builder {
    * Trazado por rejilla de cinco carriles: una cadena por fila de `row` metros, en el orden en que se recorren.
    * `.` vacío · `0 1 2 3` piso · `c d k` pisos 0, 1 y 2 con celda · `i f e r b m` impulso, freno, escarcha, resonante, brasa e imán (piso 0) · `I F R` impulso, freno y resonante en el 1 · `J` impulso en el 2 · `s S` franja azul que rellena el escudo (0 y 1)
    * `n N` nieve honda y `h H` hielo (pisos 0 y 1) · `q` placa de hielo que cruje y cae
-   * `x y` tramo que se cae al pisarlo (pisos 0 y 1) · `g` cristal que se rompe · `a A` tramo que aparece al acercarse (0 y 1) · `#` muro sobre el piso 0
+   * `x y` tramo que se cae al pisarlo (pisos 0 y 1) · `g` cristal que se rompe · `a A` tramo que aparece al acercarse (0 y 1) · `w W` carril firme, que la marea no se traga (0 y 1), y `p` con celda · `#` muro sobre el piso 0
    */
   map(rows: string[], o: { row?: number; flip?: boolean; y?: number; delay?: number; dist?: number } = {}) {
     const R = o.row ?? 20, n = rows.length, g = rows.map((r) => (o.flip ? [...r].reverse() : [...r])), base = this.y, H = this.H;
-    const S: Record<string, Surf> = { i: 'impulso', I: 'impulso', J: 'impulso', e: 'escarcha', n: 'nieve', N: 'nieve', h: 'hielo', H: 'hielo', q: 'hielo', r: 'resonante', R: 'resonante', b: 'brasa', m: 'iman', g: 'cristal', f: 'freno', F: 'freno', s: 'escudo', S: 'escudo' }, lvl = (c: string) => (/[0-3]/.test(c) ? +c : /[kJ]/.test(c) ? 2 : /[dIRyAFSNH]/.test(c) ? 1 : 0);
-    const key = (c: string) => (c === '.' ? '' : lvl(c) + (S[c] ?? '') + (/[xygq]/.test(c) ? 'x' : /[aA]/.test(c) ? 'a' : '')), at = (i: number, k: number) => key(g[i]?.[k] ?? '.');
+    const S: Record<string, Surf> = { i: 'impulso', I: 'impulso', J: 'impulso', e: 'escarcha', n: 'nieve', N: 'nieve', h: 'hielo', H: 'hielo', q: 'hielo', r: 'resonante', R: 'resonante', b: 'brasa', m: 'iman', g: 'cristal', f: 'freno', F: 'freno', s: 'escudo', S: 'escudo' }, lvl = (c: string) => (/[0-3]/.test(c) ? +c : /[kJ]/.test(c) ? 2 : /[dIRyAFSNHW]/.test(c) ? 1 : 0);
+    const key = (c: string) => (c === '.' ? '' : lvl(c) + (S[c] ?? '') + (/[xygq]/.test(c) ? 'x' : /[aA]/.test(c) ? '+' : /[wWp]/.test(c) ? 'w' : '')), at = (i: number, k: number) => key(g[i]?.[k] ?? '.');
     const run = (i: number, k: number) => { const q = at(i, k); if (!q || at(i, k - 1) === q) return 0; let w = 1; while (at(i, k + w) === q) w++; return w; };
     for (let i = 0; i < n; i++) for (let k = 0; k < 5; k++) {
       const w = run(i, k), q = at(i, k); if (!w || (i && at(i - 1, k) === q && run(i - 1, k) === w)) continue;
       let L = 1; while (i + L < n && at(i + L, k) === q && run(i + L, k) === w) L++;
       const c = g[i][k], h = lvl(c), free = (j: number) => { for (let z = i; z < i + L; z++) if (at(z, j)) return 0; return 1; }, y = base + h * H;
-      const bl = this.put(i * R, L * R, k - 2, k + w - 3, { y, th: 1.2 + h * H, surf: S[c] ?? 'normal', trigger: q.endsWith('x') ? caida(o.delay ?? 0.9) : q.endsWith('a') ? { type: 'arrive', dist: o.dist ?? 170, dur: 0.9, from: [(k + w / 2 - 2.5) * 9, h ? 14 : -16] } : undefined });
-      bl.lvl = h; bl.x0 -= free(k - 1); bl.x1 += free(k + w); // un carril suelto es algo más ancho: perdona
+      const bl = this.put(i * R, L * R, k - 2, k + w - 3, { y, th: 1.2 + h * H, surf: S[c] ?? 'normal', trigger: q.endsWith('x') ? caida(o.delay ?? 0.9) : q.endsWith('+') ? { type: 'arrive', dist: o.dist ?? 170, dur: 0.9, from: [(k + w / 2 - 2.5) * 9, h ? 14 : -16] } : undefined });
+      bl.lvl = h; if (q.endsWith('w')) bl.seco = true; bl.x0 -= free(k - 1); bl.x1 += free(k + w); // un carril suelto es algo más ancho: perdona
     }
-    g.forEach((r, i) => r.forEach((c, k) => { if ('cdk'.includes(c)) this.cells.push({ id: this.cells.length, s: this.s + (i + 0.5) * R, x: (k - 2) * 6, y: base + lvl(c) * H + 1, risky: c === 'k' }); if (c === '#') this.put((i + 0.5) * R - 2, 5, k - 2, k - 2, { y: base + 4.5, th: 4.5, role: 'wall' }); }));
+    g.forEach((r, i) => r.forEach((c, k) => { if ('cdkp'.includes(c)) this.cells.push({ id: this.cells.length, s: this.s + (i + 0.5) * R, x: (k - 2) * 6, y: base + lvl(c) * H + 1, risky: c === 'k' }); if (c === '#') this.put((i + 0.5) * R - 2, 5, k - 2, k - 2, { y: base + 4.5, th: 4.5, role: 'wall' }); }));
     this.s += n * R; return this;
   }
   /** Pieza lejana de decorado a un lado: dist es la separación del eje. */

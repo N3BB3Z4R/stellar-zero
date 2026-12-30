@@ -95,13 +95,13 @@ export class Graph {
     this.master = gain(PRE, comp);
     // Oído tapado: transparente salvo justo después de una explosión pegada.
     this.deaf = ctx.createBiquadFilter(); this.deaf.type = 'lowpass'; this.deaf.Q.value = 0.5; this.deaf.frequency.value = OPEN; const lp = (to: AudioNode): BiquadFilterNode => { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = 0.5; f.frequency.value = OPEN; f.connect(to); return f; }; this.aguaG = gain(1, this.master); this.mojado = lp(this.aguaG); this.deaf.connect(this.mojado); // el agua tapa la cama y también sus ecos
-    this.aside = gain(1, this.deaf); this.bed = gain(1, this.aside);
+    this.aside = gain(1, this.deaf); this.vacioG = gain(1, this.aside); this.bed = gain(1, this.vacioG);
     this.golpeG = gain(1, top); this.golpeLp = lp(this.golpeG); this.boomVol = gain(TRIM.hit * PRE, this.golpeLp); this.avisoVol = gain(TRIM.hit * PRE, top); this.dentroVol = gain(TRIM.hit * PRE, top);
 
     this.engineVol = gain(TRIM.engine, this.bed);
     this.fxVol = gain(TRIM.fx, this.bed);
     this.musicOut = gain(1, this.bed);
-    this.tunLp = ctx.createBiquadFilter(); this.tunLp.type = 'lowpass'; this.tunLp.Q.value = 0.6; this.tunLp.frequency.value = OPEN; this.lenLp = ctx.createBiquadFilter(); this.lenLp.type = 'lowpass'; this.lenLp.Q.value = 0.9; this.lenLp.frequency.value = OPEN; this.nieveLp = lp(this.musicOut); this.lenLp.connect(this.nieveLp); this.tunLp.connect(this.lenLp);
+    this.tunLp = ctx.createBiquadFilter(); this.tunLp.type = 'lowpass'; this.tunLp.Q.value = 0.6; this.tunLp.frequency.value = OPEN; this.lenLp = ctx.createBiquadFilter(); this.lenLp.type = 'lowpass'; this.lenLp.Q.value = 0.9; this.lenLp.frequency.value = OPEN; this.ahogoLp = lp(this.musicOut); this.nieveLp = lp(this.ahogoLp); this.lenLp.connect(this.nieveLp); this.tunLp.connect(this.lenLp);
     this.tunGain = gain(1, this.tunLp);
     this.musicDuck = gain(1, this.tunGain);
     this.musicVol = gain(TRIM.music, this.musicDuck);
@@ -152,6 +152,9 @@ export class Graph {
     if (t - this.deafAt < 1.1 || k <= 0) return; this.deafAt = t; const f = this.deaf.frequency, low = 5200 * Math.pow(0.12, Math.min(1, k)), back = 0.3 + 0.3 * k;
     f.cancelScheduledValues(t); f.setValueAtTime(OPEN, t); f.exponentialRampToValueAtTime(low, t + 0.025); f.setValueAtTime(low, t + 0.08 + 0.1 * k); f.exponentialRampToValueAtTime(OPEN, t + 0.08 + 0.1 * k + back);
   }
+  private vacioG: GainNode; private ahogoLp: BiquadFilterNode;
+  /** Los grandes momentos: `k`, cuánto se ahoga la música (0 a 1); `calla`, el instante de silencio antes del golpe, en que solo se oye lo que viene. */
+  ahoga(k: number, calla: number): void { const t = this.ctx.currentTime; this.ahogoLp.frequency.setTargetAtTime(k <= 0 ? OPEN : OPEN * Math.pow(380 / OPEN, Math.min(1, k)), t, k <= 0 ? 0.09 : 0.05); this.vacioG.gain.setTargetAtTime(calla ? 0.05 : 1, t, calla ? 0.03 : 0.02); }
   /** Visión túnel, de 0 a 1: la música se estrecha y se aleja un poco. */
   squeeze(k: number, tau: number): void { const t = this.ctx.currentTime; this.tunLp.frequency.setTargetAtTime(k <= 0 ? OPEN : OPEN * Math.pow(3300 / OPEN, Math.pow(k, 1.3)), t, tau); this.tunGain.gain.setTargetAtTime(1 - 0.24 * k, t, tau); }
 

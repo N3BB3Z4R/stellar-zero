@@ -2,6 +2,7 @@
 import * as THREE from 'three/webgpu';
 import * as TSL from 'three/tsl';
 import { shared } from './shared.ts';
+import { pasa } from '../fx/remate.ts';
 import type { Curve } from '../track/curve.ts';
 import type { Level } from '../sim/types.ts';
 const { Fn, dot, float, fract, interleavedGradientNoise, ivec2, max, positionWorld, screenCoordinate, smoothstep, step, textureLoad, uniform, vec2, vec4, cos, sin, clamp, select } = TSL as any;
@@ -15,10 +16,10 @@ export const farShadow = (): V => Fn(() => {
   const p = vec4(positionWorld, 1), q = vec2(dot(p, uX), dot(p, uY)).toVar(), z = dot(p, uZ).add(float(4).add(uTexel.mul(2))), a: V = interleavedGradientNoise(screenCoordinate.xy).mul(6.2832), acc: V = float(0).toVar();
   for (let i = 0; i < 5; i++) { const r = Math.sqrt((i + 0.5) / 5) * 2.6, t = a.add(i * 2.4), c = q.add(vec2(cos(t), sin(t)).mul(r)); acc.addAssign(step(T.load ? T.load(ivec2(clamp(c, vec2(0), vec2(W - 1, H - 1)))).r : textureLoad(rt.texture, ivec2(clamp(c, vec2(0), vec2(W - 1, H - 1)))).r, z)); }
   const e = smoothstep(0, 24, q.x).mul(smoothstep(W, W - 24, q.x)).mul(smoothstep(0, 24, q.y)).mul(smoothstep(H, H - 24, q.y)).mul(uOn);
-  return acc.div(5).oneMinus().mul(e).oneMinus();
+  return acc.div(5).oneMinus().mul(e).oneMinus().mul(pasa(positionWorld)); // y la del gran momento que te adelanta
 })();
 /** Lo mismo en un punto del mundo y sin grano, para calcularlo por vértice. */
-export const farShadowAt = (w: V): V => { const p = vec4(w, 1), q = vec2(dot(p, uX), dot(p, uY)), z = dot(p, uZ).add(float(4).add(uTexel.mul(2))); let a: V = float(0); for (const [x, y] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) a = a.add(step(textureLoad(rt.texture, ivec2(clamp(q.add(vec2(x, y)), vec2(0), vec2(W - 1, H - 1)))).r, z)); return a.div(4).oneMinus().mul(uOn).oneMinus(); };
+export const farShadowAt = (w: V): V => { const p = vec4(w, 1), q = vec2(dot(p, uX), dot(p, uY)), z = dot(p, uZ).add(float(4).add(uTexel.mul(2))); let a: V = float(0); for (const [x, y] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) a = a.add(step(textureLoad(rt.texture, ivec2(clamp(q.add(vec2(x, y)), vec2(0), vec2(W - 1, H - 1)))).r, z)); return a.div(4).oneMinus().mul(uOn).oneMinus().mul(pasa(w)); };
 
 const mat = new THREE.MeshBasicNodeMaterial(); mat.fog = false; mat.blending = THREE.NoBlending; mat.side = THREE.DoubleSide; mat.colorNode = vec4(dot(vec4(positionWorld, 1), uZ), 0, 0, 1);
 /** Marca lo que proyecta sombra lejana. */

@@ -48,9 +48,10 @@ test('un mapa rehecho retira su tiempo y su fantasma, y conserva la medalla', as
   m.set(clave, JSON.stringify({ v, unlocked: 5, best: { w1l1: { time: 50, fuel: 40, chain: 3, shield: 2, medal: 3, assisted: false, date: 'x', ghost: [1, 0, 0] } } })); const r = loadStore().best.w1l1!; assert.equal(vigente(r), undefined); assert.equal(r.medal, 3); assert.equal(r.ghost, undefined);
 });
 test('un guardado anterior a La Huida conserva récords y teclas, y recibe la del warp', async () => {
+  const { REV } = await import('../../src/levels/rev.ts'); // el trazado de hoy: uno rehecho retira tiempo y fantasma
   const m = new Map<string, string>(); Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) } });
   const { loadStore, saveStore } = await import('../../src/ui/store.ts'); saveStore(loadStore()); const [clave, vacio] = [...m][0]!, v = JSON.parse(vacio).v;
-  const best = { w1l2: { time: 61.2, fuel: 40, chain: 3, shield: 2, medal: 2, assisted: false, date: '2026-12-01', ghost: [1, 0, 0, 9, 1, 0], mapa: 2 } }; m.set(clave, JSON.stringify({ v, unlocked: 5, best, settings: { keys: { left: ['KeyQ'], right: ['KeyW'], jump: ['Space'], turbo: ['ShiftLeft'] } } }));
+  const best = { w1l2: { time: 61.2, fuel: 40, chain: 3, shield: 2, medal: 2, assisted: false, date: '2026-12-01', ghost: [1, 0, 0, 9, 1, 0], mapa: REV.w1l2! } }; m.set(clave, JSON.stringify({ v, unlocked: 5, best, settings: { keys: { left: ['KeyQ'], right: ['KeyW'], jump: ['Space'], turbo: ['ShiftLeft'] } } }));
   const s = loadStore(); assert.deepEqual(s.best, best); assert.equal(s.unlocked, 5); assert.deepEqual(s.settings.keys.left, ['KeyQ']); assert.deepEqual(s.settings.keys.warp, ['KeyE', 'KeyF']); assert.equal(s.huida, undefined); assert.equal(s.huidaLarga, undefined);
   s.huida = { mapas: 3, derribos: 40, tiempo: 200, mejoras: 2, completa: false, fecha: 'x' }; saveStore(s); const d = JSON.parse(m.get(clave)!); assert.deepEqual(d.best, best); assert.equal(d.unlocked, 5); assert.deepEqual(loadStore().huida, s.huida); assert.equal(loadStore().huidaLarga, undefined);
   s.huidaLarga = { ...s.huida, mapas: 15 }; saveStore(s); assert.equal(loadStore().huida!.mapas, 3); assert.equal(loadStore().huidaLarga!.mapas, 15); // cada ruta, su récord

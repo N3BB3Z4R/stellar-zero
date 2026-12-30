@@ -3,13 +3,17 @@
 import * as THREE from 'three/webgpu';
 import * as TSL from 'three/tsl';
 import { CORRE, alto, ampDe, desfase, frente, golpeDe, ladeo, olaEn, periodo } from '../sim/ola.ts';
+import { asoma } from './asoma.ts';
 import type { Level, State } from '../sim/types.ts';
 import type { Curve } from '../track/curve.ts';
 import { shared } from './shared.ts';
 import { uBeat } from './materials.ts';
+import { uFogCol, uFogSun } from './environment.ts';
 import { agua9, pielOla } from './mundos/agua.ts';
+import { hundido } from './hundido.ts';
+import { nd } from './mundos/temporal.ts';
 type V = any;
-const { Fn, abs, attribute, cameraPosition, cos, dot, exp, float, floor, fract, max, min, mix, modelWorldMatrix, mx_noise_float, normalLocal, normalize, positionGeometry, positionLocal, positionPrevious, sin, smoothstep, step, transformNormalToView, varying, vec2, vec3, vec4 } = TSL as any;
+const { Fn, abs, attribute, cameraPosition, cos, dot, exp, float, floor, fract, max, min, mix, modelWorldMatrix, mx_noise_float, normalLocal, normalize, positionGeometry, positionLocal, positionPrevious, positionWorld, sin, smoothstep, step, transformNormalToView, varying, vec2, vec3, vec4 } = TSL as any;
 
 // nave: metro, sitio en el mundo sin la ola y hacia dónde mira la pista. Tramos: el de ahora y los dos siguientes (s0, s1, amp, ent) y su fase, número de onda, fase del fotograma de antes (para los vectores de movimiento) y lo que tardan en morir
 const uS = shared(new THREE.Vector3()), uP = shared(new THREE.Vector3()), uF = shared(new THREE.Vector3(0, 0, -1)), uT = [0, 1, 2].map(() => shared(new THREE.Vector4(-9, -9, 0, 1))), uW = [0, 1, 2].map(() => shared(new THREE.Vector4(0, 0, 0, 1))), uH = [0, 1, 2].map(() => shared(new THREE.Vector4(-9, -9, 0, -99)));
@@ -28,26 +32,34 @@ const inclina = (p: V, s: V): V => dot(p.sub(uP), vec3(uF.z.negate(), 0, uF.x)).
 const hunde = (s: V, y: V): V => { let h: V = float(0); for (const u of uH) { const m = u.x.add(u.y).mul(0.5), k = u.y.sub(u.x).mul(0.5).mul(u.z), d = k.sub(abs(s.sub(m))).max(0); h = h.max(min(d.mul(d).mul(0.4), 17).mul(step(u.w, y))); } return h; };
 
 /** Lo que necesita el mar de Marejada (mundos/agua.ts) y lo que salta de sus crestas. `cresta(k, i)`: metro de la cresta número `k` del tramo `i`. */
-export const ondas = { uS, uP, uF, uN, uH, fase: uW[0]!.x, ola, sube: (s: V): V => uT.reduce((q: V, _, i) => q.add(amplitud(s, i)), float(0)), amp: amplitud, cresta: (k: V, i: number): V => uS.x.add(k.mul(Math.PI * 2).add(Math.PI / 2).sub(uW[i].x).div(max(uW[i].y, 0.001))) };
+export const ondas = { uS, uP, uF, uN, uH, metro, hunde, fase: uW[0]!.x, ola, sube: (s: V): V => uT.reduce((q: V, _, i) => q.add(amplitud(s, i)), float(0)), amp: amplitud, cresta: (k: V, i: number): V => uS.x.add(k.mul(Math.PI * 2).add(Math.PI / 2).sub(uW[i].x).div(max(uW[i].y, 0.001))) };
+
+/** Al pasar la cresta queda en la calzada una lámina que escurre hacia los lados, con un hilo de espuma en el borde. Sin texturas y poco opaca: se sigue viendo dónde se pisa. */
+function moja(c: any, s: V) {
+  let k: V = float(0), ed: V = float(1); for (const i of [0, 1, 2]) { const A = smoothstep(3, 9, amplitud(s, i)), e = fract(fase(s, i).div(Math.PI * 2).sub(0.25)); ed = mix(ed, e, step(0.01, A)); k = max(k, A); }
+  const x: V = dot(positionWorld.sub(uP), vec3(uF.z.negate(), 0, uF.x)), n: V = nd(vec2(x.sub(TSL.sign(x).mul(ed.mul(34))).mul(0.16), s.mul(0.09))).x.mul(0.62).add(nd(vec2(x.sub(TSL.sign(x).mul(ed.mul(40))).mul(0.7), s.mul(0.34))).x.mul(0.38)), h: V = n.sub(ed.mul(2.1)).sub(0.12).toVar(), agua: V = smoothstep(0, 0.05, h).mul(k), hilo: V = smoothstep(-0.015, 0.02, h).mul(smoothstep(0.11, 0.03, h)).mul(k);
+  c.roughnessNode = mix(float(c.roughnessNode), float(0.07), agua.mul(0.85)); c.emissiveNode = vec3(c.emissiveNode).add(uFogCol.mul(0.7).add(uFogSun.mul(0.25)).mul(hilo.mul(0.55).add(agua.mul(0.05))));
+}
 
 export class Mar {
-  root = new THREE.Group(); private lv: Level; private cu: Curve; private copias = new Map<THREE.Material, THREE.Material>(); private nace = new Map<number, number>(); private t = 0; private s = 0; private o = new Float64Array(12); private listo = false; private agua: THREE.Mesh; private boyas: THREE.InstancedMesh; private pared: THREE.Mesh; private aros: THREE.InstancedMesh | null = null; private mat = new THREE.Matrix4(); private col = new THREE.Color();
+  root = new THREE.Group(); private lv: Level; private cu: Curve; private copias = new Map<THREE.Material, THREE.Material>(); private nace = new Map<number, number>(); private t = 0; private vel = 0; private s = 0; private o = new Float64Array(12); private listo = false; private agua: THREE.Mesh; private boyas: THREE.InstancedMesh; private pared: THREE.Mesh; private aros: THREE.InstancedMesh | null = null; private hundido: THREE.Mesh | null = null; private mat = new THREE.Matrix4(); private col = new THREE.Color();
   constructor(lv: Level, cu: Curve, suelo: THREE.Object3D[], fuera: (THREE.Object3D | null | undefined)[]) {
-    this.lv = lv; this.cu = cu; for (const g of suelo) g.traverse((o: any) => { if (o.isMesh) o.material = Array.isArray(o.material) ? o.material.map((m: any) => this.copia(m)) : this.copia(o.material); });
+    this.lv = lv; this.cu = cu; for (const g of suelo) g.traverse((o: any) => { if (o.isMesh) { const f = o.geometry.attributes.color?.itemSize === 4; o.material = Array.isArray(o.material) ? o.material.map((m: any) => this.copia(m, f)) : this.copia(o.material, f); } });
     // por capas y sin tocar las luces: si una se oculta con su grupo cambia el número de luces y el motor recompila en carrera
     for (const g of fuera) g?.traverse((o: any) => { if (o.isLight || o.userData.mar) return; o.layers.mask = 0; if (o.userData.capas) o.userData.capas = 0; });
-    this.agua = this.mar(); this.root.add(this.agua, this.boyas = this.boya(), this.pared = this.lado()); if (lv.aros) this.root.add(this.aros = this.burbujas()); cu.ola = { alto: (s) => alto(lv, this.s, this.t, s), ...(lv.cubiertas ? { ladeo: (s: number) => ladeo(lv, s, this.t) } : null) };
+    this.agua = this.mar(); this.root.add(this.agua, this.boyas = this.boya(), this.pared = this.lado()); if (lv.aros) this.root.add(this.aros = this.burbujas()); if (lv.mareas && (this.hundido = hundido(lv, cu, ondas))) this.root.add(this.hundido); cu.ola = { alto: (s) => alto(lv, this.s, this.t, s), ...(lv.cubiertas ? { ladeo: (s: number) => ladeo(lv, s, this.t) } : null) };
   }
-  private copia(m: any): THREE.Material {
+  private copia(m: any, firme = false): THREE.Material {
     let c: any = this.copias.get(m); if (c) return c; c = m.clone(); for (const k of Object.keys(m)) if (k.endsWith('Node')) c[k] = m[k]; this.copias.set(m, c);
     const antes = m.positionNode; c.positionNode = Fn((_: any, b: any) => {
-      const p = (antes ? vec3(antes) : positionLocal).toVar(), W = modelWorldMatrix.mul(vec4(p, 1)).xyz.toVar(), s = metro(W).toVar(), y = ola(s).toVar(), l = inclina(W, s).toVar(), h = hunde(s, p.y).toVar(); if (b.needsPreviousData?.()) positionPrevious.addAssign(vec3(0, y.z.add(l.y).sub(h), 0)); // lo que se mueve suelto trae su sitio en la matriz
+      const p = (antes ? vec3(antes) : positionLocal).toVar(), W = modelWorldMatrix.mul(vec4(p, 1)).xyz.toVar(), s = metro(W).toVar(), y = ola(s).toVar(), l = inclina(W, s).toVar(), h = (firme ? hunde(s, p.y).mul(step(attribute('color', 'vec4').w, 1.5)) : hunde(s, p.y)).toVar(); if (b.needsPreviousData?.()) positionPrevious.addAssign(vec3(0, y.z.add(l.y).sub(h), 0)); // lo que se mueve suelto trae su sitio en la matriz
       normalLocal.assign(normalize(normalLocal.add(vec3(0, 0, normalLocal.y.mul(y.y))))); return p.add(vec3(0, y.x.add(l.x).sub(h), 0));
     })();
     const s: V = varying(metro(modelWorldMatrix.mul(vec4(positionGeometry, 1)).xyz)), brillo = this.pulso(s), nombre = String(m.name), tira = nombre.startsWith('glow');
     if (/deck|aviso/.test(nombre) || m.userData.cubierta) c.emissiveNode = (m.emissiveNode ? vec3(m.emissiveNode) : vec3(0)).add(brillo);
     else if (tira && m.emissiveNode) c.emissiveNode = vec3(m.emissiveNode).mul(exp(fract(uBeat).mul(-5)).mul(1.5).add(0.5)).add(brillo.mul(2));
     else c.emissiveNode = (m.emissiveNode ? vec3(m.emissiveNode) : vec3(0)).add(brillo);
+    if (this.lv.world === 8 && nombre.includes('deck') && m.roughnessNode) moja(c, s);
     return c;
   }
   /** La raya del pulso: una barra blanca por ola que pasa bajo la nave justo cuando hay que saltar, vaya a lo que vaya. */
@@ -112,7 +124,7 @@ export class Mar {
   private bases = new Map<object, number>(); private base(s: number) { const L = this.lv.olas!, q = L.find((o) => s < o.s1 + 60) ?? L[L.length - 1]!; let y = this.bases.get(q); if (y === undefined) { /* el suelo más bajo de alrededor: si la ola nacía bajo una pasarela, el mar subía hasta ella y tapaba la pista */ y = 1e9; for (const b of this.lv.blocks) if (b.role === 'floor' && b.s0 < q.s0 + 150 && b.s1 > q.s0 - 150) y = Math.min(y, b.y0); this.bases.set(q, (y = y > 1e8 ? 0 : y)); } return y; }
   /** Al principio de cada fotograma, antes de colocar nada. `s` y `t`, los de la nave ya interpolados. */
   pon(s: number, t: number, st: State, dt: number) {
-    const lv = this.lv, L = lv.olas!, i = L.findIndex((q) => s < q.s1 + 60) < 0 ? L.length : L.findIndex((q) => s < q.s1 + 60), antes = this.listo && Math.abs(s - this.s) < 20 ? [this.s, this.t] : [s, t]; this.s = s; this.t = t; this.listo = true;
+    const lv = this.lv, L = lv.olas!, i = L.findIndex((q) => s < q.s1 + 60) < 0 ? L.length : L.findIndex((q) => s < q.s1 + 60), antes = this.listo && Math.abs(s - this.s) < 20 ? [this.s, this.t] : [s, t]; this.s = s; this.t = t; this.vel = st.v; this.listo = true;
     const Y = this.base(s); this.cu.at(s, 0, Y, this.o, true, false); uS.value.set(s, antes[0]!, 0); uP.value.set(this.o[0]!, this.o[1]! - (olaEn(lv, s) ? Math.min(5, Math.abs(this.o[4]!) * 17) : 0) /* en peralte el mar baja lo que baja el borde: la calzada nunca se moja */, this.o[2]!); uF.value.set(this.o[9]!, 0, this.o[11]!).normalize();
     { const A = lv.aguas?.find((q) => s > q.a && s < q.z), n = A ? this.cu.at(A.a, 0, Y, this.o, false, false)[1]! : uP.value.y; uN.value.set(n, n); }
     { const C = lv.cubiertas?.find((q) => s < q.s1 + 60); if (C) { const m = (C.s0 + C.s1) / 2; uC.value.set(C.s0, C.s1, Math.tan(ladeo(lv, m, t)), Math.tan(ladeo(lv, m, antes[1]!))); } else uC.value.set(-9, -9, 0, 0); }
@@ -127,11 +139,12 @@ export class Mar {
     const lv = this.lv, t = this.t; for (const o of lv.olas!) {
       const w = (2 * Math.PI) / periodo(lv, o), k = Math.min(1, Math.max(0, (o.pulsos - 4) / 8)), sigue = 0.7 + 0.27 * k, mira = 0.62 * k, y = (s: number) => ampDe(o, s) * Math.sin(w * t + (w / CORRE) * (s - this.s)), n = y(this.s); for (const [v, s] of [[want, sw], [look, sl]] as const) { const a = y(s); v.y += -a + sigue * n + mira * (a - n); }
     }
+    { const k = lv.mareas?.length ? asoma(lv, this.s, t, this.vel, want.y - uP.value.y - 0.4) : 0; want.y += k; want.addScaledVector(uF.value, -k * 0.8); look.y -= k * 0.45; } // se asoma por encima de la ola que tapa lo que viene
     if (olaEn(lv, sw)) want.y = Math.max(want.y, uP.value.y + alto(lv, this.s, t, sw) + (lv.mareas?.some((m) => sw > m.s0 - 20 && sw < m.s1 + 20) ? 2.4 : 0.6)); // nunca a menos de 3 m del agua, que va 2,6 por debajo; con la marea subida, algo más
     const l = ladeo(lv, this.s, t); if (l) up.applyAxisAngle(uF.value, -l * 0.5);
   }
   /** De 0 a 1, lo cerca que está el pulso de saltar. */
   cerca() { const o = olaEn(this.lv, this.s); return o ? Math.max(0, 1 - Math.abs(desfase(this.lv, o, this.t)) * 5) : 0; }
-  dispose() { this.cu.ola = undefined; this.root.removeFromParent(); this.agua.geometry.dispose(); this.boyas.geometry.dispose(); (this.boyas.material as THREE.Material).dispose(); this.boyas.dispose(); this.pared.geometry.dispose(); (this.pared.material as THREE.Material).dispose(); if (this.aros) { this.aros.geometry.dispose(); (this.aros.material as THREE.Material).dispose(); this.aros.dispose(); } (this.agua.material as THREE.Material).dispose(); for (const c of this.copias.values()) c.dispose(); }
+  dispose() { this.cu.ola = undefined; this.root.removeFromParent(); this.agua.geometry.dispose(); this.boyas.geometry.dispose(); (this.boyas.material as THREE.Material).dispose(); this.boyas.dispose(); this.pared.geometry.dispose(); (this.pared.material as THREE.Material).dispose(); if (this.aros) { this.aros.geometry.dispose(); (this.aros.material as THREE.Material).dispose(); this.aros.dispose(); } if (this.hundido) { this.hundido.geometry.dispose(); (this.hundido.material as THREE.Material).dispose(); } (this.agua.material as THREE.Material).dispose(); for (const c of this.copias.values()) c.dispose(); }
 }
 void attribute; void floor; void max; void vec4;

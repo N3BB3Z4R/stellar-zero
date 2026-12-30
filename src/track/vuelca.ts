@@ -3,9 +3,9 @@ import type { Curve } from './curve.ts';
 /** De qué metro a qué metro va. Al cargar está ya caída, que es como la ven quienes montan algo. */
 export interface Vuelca { s0: number; s1: number }
 /** Cabeceo de la torre ya caída, en grados. */
-export const FIN = -13;
+export const FIN = -22;
 // metros desde su principio y ángulo: en pie hasta el rayo, vencida al salir de la escalera, a 34° al pisarla y tumbada 140 m antes de la punta
-const K: [number, number][] = [[-420, 88], [-280, 80], [-130, 57], [0, 36], [200, 21], [420, 8], [620, -4], [780, FIN]];
+const K: [number, number][] = [[-420, 88], [-280, 80], [-130, 57], [0, 36], [200, 21], [420, 6], [620, -10], [780, FIN]];
 /** Ángulo de la torre, en grados, con la nave en el metro `s`: curva suave por los puntos de arriba. */
 export function caeA(v: Vuelca, s: number) {
   const u = s - v.s0; if (u <= K[0]![0]) return K[0]![1]; if (u >= K.at(-1)![0]) return FIN; let i = 0; while (K[i + 1]![0] < u) i++;

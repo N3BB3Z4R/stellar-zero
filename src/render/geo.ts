@@ -11,9 +11,9 @@ export const hileras = (w: number) => w / Math.max(1, Math.round(w / 6.6));
 
 /** Acumulador de geometría con los atributos que usan los materiales. */
 export class Geo {
-  p: number[] = []; n: number[] = []; uv: number[] = []; c: number[] = []; e: number[] = []; r: number[] = []; i: number[] = []; /** vehículo de cada vértice, solo en el convoy */ vg?: number[];
+  p: number[] = []; n: number[] = []; uv: number[] = []; c: number[] = []; e: number[] = []; r: number[] = []; i: number[] = []; /** color.w de los próximos vértices: 2, carril firme que la marea no hunde (src/render/ola.ts) */ marca = 1; /** vehículo de cada vértice, solo en el convoy */ vg?: number[];
   get count() { return this.p.length / 3; }
-  v(px: number, py: number, pz: number, u = 0, w = 0, ao = 1, edge = 0, end = 99, rnd = 0.5, wear = 0) { this.p.push(px, py, pz); this.uv.push(u, w); this.c.push(ao, wear, rnd, 1); this.e.push(edge, end); this.r.push(rnd); return this.count - 1; }
+  v(px: number, py: number, pz: number, u = 0, w = 0, ao = 1, edge = 0, end = 99, rnd = 0.5, wear = 0) { this.p.push(px, py, pz); this.uv.push(u, w); this.c.push(ao, wear, rnd, this.marca); this.e.push(edge, end); this.r.push(rnd); return this.count - 1; }
   quad(a: number, b: number, c: number, d: number) { this.i.push(a, b, c, a, c, d); }
   build(): THREE.BufferGeometry {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 4)); g.setAttribute('aEdge', new THREE.Float32BufferAttribute(this.e, 2)); g.setAttribute('aRnd', new THREE.Float32BufferAttribute(this.r, 1)); g.setIndex(this.i); g.computeVertexNormals(); g.computeBoundingSphere(); return g;

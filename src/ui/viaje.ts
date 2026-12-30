@@ -5,6 +5,7 @@ import { merecida } from './cuenta.ts';
 import type { falta } from './cuenta.ts';
 import { L, levelHint, levelName } from './i18n.ts';
 import { enObras, MUNDOS } from '../levels/viaje.ts';
+import { DIFICULTAD } from '../levels/dificultad.ts';
 import { estampa } from './estampas.ts';
 import { SIGNALS } from './senales.ts';
 import { trofeo } from './trofeos.ts';
@@ -27,6 +28,8 @@ export interface Mando { filas: HTMLElement[][]; mueve(a: Dir, r: number): void;
 const N = MUNDOS.length;
 const dato = (t: string, v: string, cls = '') => `<div class="${cls}"><dt>${t}</dt><dd>${v}</dd></div>`;
 
+/** De uno a cinco galones, encendidos con el color del mundo. */
+const galones = (id: string) => { const n = DIFICULTAD[id]; return n ? `<span class="dif" role="img" aria-label="${L.levels.dificultad(n)}" title="${L.levels.dificultad(n)}">${[1, 2, 3, 4, 5].map(q => `<u class="${q <= n ? 'si' : ''}"></u>`).join('')}</span>` : ''; };
 const largo = (lv: LevelInfo) => dato(L.levels.largo, `${Math.round(lv.length).toLocaleString(L.locale)} m`);
 
 export function viaje(p: Prestado): Mando {
@@ -59,7 +62,7 @@ export function viaje(p: Prestado): Mando {
   function ficha(j: number): void {
     const i = w * 3 + j, lv = levels[i], e = fichas[j]!, abre = abierto(i), it = items[j]!; it.sound = abre ? 'ok' : 'back';
     e.classList.toggle('locked', !abre); if (!lv) return; const cinta = enObras(lv.id) ? `<span class="cinta"><b>${T.obras}</b></span>` : ''; e.classList.toggle('obras', !!cinta);
-    const cab = (d: string) => `<span class="cab"><i>${w + 1}·${j + 1}</i><span class="n">${nombre(lv)}</span>${d}</span>`;
+    const cab = (d: string) => `<span class="cab"><i>${w + 1}·${j + 1}</i><span class="n${levelName(lv.id, lv.name).length > 18 ? ' largo' : levelName(lv.id, lv.name).length > 14 ? ' medio' : ''}">${nombre(lv)}</span>${d}</span>${galones(lv.id)}`;
     if (!abre) { const antes = llave(i); e.innerHTML = `${cab(LOCK)}<span class="cue"><span class="cierre">${antes ? T.termina(nombre(antes)) : T.locked}</span><span class="mas"><span class="con">${esc(levelHint(lv.id, lv.hint))}</span><dl>${largo(lv)}</dl></span></span>${cinta}`; return; }
     const todo = store.best[lv.id], rec = vigente(todo), f = p.queda(lv), na = lv.atajos ?? 0, va = p.vistos(lv);
     const meta = f ? [medal(f.m, 'mini') + T.para[f.m]!, objetivo(f)] : rec?.assisted ? [T.assisted, ''] : rec?.medal === 3 ? [medal(4, 'mini') + T.paraPlatino, T.limpia] : rec || !lv.medals ? ['', ''] : [medal(1, 'mini') + T.para[1]!, clock(lv.medals[2])];

@@ -2,10 +2,13 @@
 import * as THREE from 'three/webgpu';
 import * as TSL from 'three/tsl';
 import { shared } from '../shared.ts';
+import { capa, nubeEn } from '../nubes.ts';
 const { Fn, abs, cameraPosition, dot, exp, float, floor, fract, length, max, min, mix, normalize, pow, sin, smoothstep, time, vec2, vec3 } = TSL as any;
 type V = any;
 /** Temporal: 0 en calma, 1 en lo peor. Hondo: 0 en el aire, 1 bajo el agua. Ojo: 1 dentro del ojo del huracán. Noche: 1 sin sol. */
 export const uTemp = shared(0), uHondo = shared(0), uOjo = shared(0), uNoche = shared(0);
+/** Color que enciende la ola a contraluz y color de lo hondo: cada mapa, su agua. */
+export const uAgua = shared(new THREE.Color(0x1fa08a)), uAbismo = shared(new THREE.Color(0x021218));
 /** Dónde está el último rayo (dirección) y nivel del mar cuando la pista se hunde. */
 export const uRayo = shared(new THREE.Vector3(0, 0.1, -1)), uNivel = shared(0);
 
@@ -33,21 +36,24 @@ export const cieloAgua = (d: V, L: Luz): V => {
 };
 /** El cielo entero, para el fondo. */
 export const cieloMarejada = (d: V, L: Luz): V => {
-  const y = d.y.toVar(), q = hueco(d, L).toVar(), t = time.mul(0.012), T = uTemp, p = vec2(d.x, d.z).div(max(y.add(0.16), 0.05)).toVar();
-  const w1 = nube(p.mul(0.7).add(vec2(t, t.mul(1.7)))).toVar(), w2 = nube(p.mul(1.7).add(w1.mul(2.4)).sub(vec2(t.mul(2), 0))).toVar(); // el segundo ruido, torcido por el primero: nubes con bulto y no manchas
-  const luz = smoothstep(0.32, 0.68, w2), tapa = smoothstep(mix(float(0.58), float(0.14), T), mix(float(0.82), float(0.42), T), w1.mul(0.6).add(w2.mul(0.5)).add(y.mul(0.1)));
-  const claro = mix(L.fog.mul(1.1), L.zen.mul(1.15), smoothstep(0, 0.6, y)), panza = mix(L.fog.mul(mix(float(0.5), float(0.1), T)), L.fog.mul(mix(float(1.1), float(0.85), T)), luz).add(L.zen.mul(0.08));
-  // el hueco: borde roto por las nubes, más ancho que alto, con la luz comiéndose los bordes
-  const r = length(vec2(q.x.mul(1.9), q.y.mul(mix(float(2.6), float(4.2), T)))).add(w2.sub(0.45).mul(0.42)), abre = smoothstep(mix(float(0.6), float(0.44), T), mix(float(0.2), float(0.12), T), r).mul(q.z).toVar(), orla = exp(r.mul(-3.2)).mul(q.z);
-  let c: V = mix(claro, panza, tapa); c = c.add(L.sol.mul(orla).mul(luz.mul(1.6).add(0.4)).mul(0.62)); c = mix(c, L.sol.mul(mix(float(1.2), float(2.1), T)).add(L.fog.mul(0.4)), abre.mul(0.9)); c = c.add(L.sol.mul(pow(max(dot(d, L.dir), 0), 700).mul(9)).mul(uNoche.mul(0.6).oneMinus()));
+  const y = d.y.toVar(), q = hueco(d, L).toVar(), t = time.mul(0.0032), T = uTemp, p = vec2(d.x, d.z).div(max(y.add(0.16), 0.05)).toVar(), ps = vec2(L.dir.x, L.dir.z).div(L.dir.y.add(0.16));
+  // techo de nubes con sombra propia: la luz le entra por el lado del hueco
+  const k = capa(p.mul(0.17).add(vec2(t, t.mul(1.7))), ps.sub(p), mix(float(0.5), float(0.93), T).sub(y.mul(0.14)).sub(uOjo.mul(0.2))).toVar(), tapa = k.x, luz = k.y.toVar();
+  const r = length(vec2(q.x.mul(1.9), q.y.mul(mix(float(2.6), float(4.2), T)))).add(k.z.sub(0.3).mul(0.62)).toVar(), abre = smoothstep(mix(float(0.62), float(0.46), T), mix(float(0.12), float(0.06), T), r).mul(q.z).toVar(), orla = exp(max(r, 0).mul(-2.9)).mul(q.z).toVar();
+  const claro = mix(L.fog.mul(1.1), L.zen.mul(1.15), smoothstep(0, 0.6, y)), panza = mix(L.fog.mul(mix(float(0.42), float(0.16), T)), L.fog.mul(mix(float(1.35), float(1.02), T)), luz).add(L.zen.mul(0.1));
+  let c: V = mix(claro, panza, tapa); c = c.add(L.sol.mul(orla).mul(mix(float(0.5), luz.mul(luz).mul(1.9).add(k.w.mul(0.12)), tapa)).mul(0.72)); c = mix(c, L.sol.mul(mix(float(1.2), float(2.1), T)).add(L.fog.mul(0.4)), abre.mul(0.88)); c = c.add(L.sol.mul(pow(max(dot(d, L.dir), 0), 700).mul(9)).mul(uNoche.mul(0.6).oneMinus()));
+  // jirones bajos y negros que corren por delante: dan el fondo
+  const p2 = vec2(d.x, d.z).div(max(y.add(0.1), 0.045)), g1 = nubeEn(p2.mul(0.11).add(vec2(t.mul(3.4), t.mul(5)))), g2 = nubeEn(p2.mul(0.31).add(g1.zw.mul(0.3)).add(vec2(t.mul(5), 0))).y, bajas = smoothstep(0.62, 0.98, g1.x.mul(0.74).add(g2.mul(0.34))).mul(smoothstep(0.02, 0.1, y)).mul(smoothstep(0.6, 0.25, y)).mul(T).mul(uOjo.oneMinus());
+  c = mix(c, L.fog.mul(0.17).add(L.sol.mul(orla.mul(0.24))), bajas.mul(0.8));
   // rayos de luz que bajan del hueco al agua
-  const bajo = L.dir.y.sub(y), ang = q.x.div(max(bajo.add(0.24), 0.08)), hebra = n1(vec2(ang.mul(7).add(t.mul(4)), 3)).mul(n1(vec2(ang.mul(17).sub(t.mul(6)), 9))).mul(1.7), rayos = hebra.mul(smoothstep(-0.02, 0.1, bajo)).mul(exp(q.x.mul(q.x).mul(-7))).mul(q.z); c = c.add(L.sol.mul(rayos).mul(mix(float(0.22), float(0.5), T)));
-  // cortinas de lluvia colgando del muro y horizonte
-  const cort = smoothstep(0.5, 0.85, n1(vec2(d.x.div(max(abs(d.z), 0.2)).mul(5).add(y.mul(2.2)).add(t), 21))).mul(smoothstep(0.34, 0.05, y)).mul(T); c = mix(c, L.fog.mul(0.42), cort.mul(0.55).mul(abre.oneMinus()));
-  const hor = smoothstep(0.13, -0.01, y); c = mix(c, mix(L.fog.mul(mix(float(1), float(0.8), T)), L.sol, exp(q.x.mul(q.x).mul(-6)).mul(q.z).mul(0.72)), hor.mul(0.85));
+  const bajo = L.dir.y.sub(y), ang = q.x.div(max(bajo.add(0.24), 0.08)), hebra = nubeEn(vec2(ang.mul(0.8).add(t.mul(2)), 0.3)).z.mul(nubeEn(vec2(ang.mul(1.9).sub(t.mul(3)), 0.7)).w).mul(1.9), rayos = hebra.mul(smoothstep(-0.02, 0.1, bajo)).mul(exp(q.x.mul(q.x).mul(-7))).mul(q.z); c = c.add(L.sol.mul(rayos).mul(mix(float(0.22), float(0.5), T)));
+  // cortinas de lluvia: cuelgan de las nubes, torcidas por el viento, y a contraluz se encienden
+  const u = q.x.add(y.mul(0.35)), masa = smoothstep(0.42, 0.72, nubeEn(vec2(u.mul(0.55).add(t.mul(1.2)), 0.13)).z), hilo = nubeEn(vec2(u.mul(3.4).add(t.mul(5)), y.mul(0.16).add(t.mul(9)))).y, cort = masa.mul(hilo.mul(0.7).add(0.45)).mul(smoothstep(0.36, 0.08, y.add(nubeEn(vec2(u.mul(1.3), 0.6)).w.mul(0.2)))).mul(T).mul(uOjo.oneMinus());
+  c = mix(c, L.fog.mul(0.5).add(L.sol.mul(orla.mul(0.85))), cort.mul(0.72));
+  const hor = smoothstep(0.13, -0.01, y); c = mix(c, mix(L.fog.mul(mix(float(1), float(0.8), T)), L.sol, exp(q.x.mul(q.x).mul(-6)).mul(q.z).mul(0.72)), hor.mul(0.8));
   // ojo del huracán: una pared redonda de nube que gira, y arriba el cielo abierto
-  const az = TSL.atan(d.z, d.x), vueltas = nube(vec2(az.mul(3.2).add(y.mul(2.6)).add(time.mul(0.03)), y.mul(5))).mul(0.75).add(nube(vec2(az.mul(9.55).add(y.mul(5)).add(time.mul(0.05)), y.mul(16))).mul(0.4)), pared = mix(L.fog.mul(0.3), L.fog.mul(1.7).add(L.sol.mul(0.3).mul(q.z)), smoothstep(0.3, 0.85, vueltas)), borde = smoothstep(0.5, 0.72, y.add(vueltas.mul(0.24))); // az·3,2 no cierra la vuelta: la costura cae detrás de la salida
-  const est = pow(h2(floor(vec2(p.x, p.y).mul(130))), 90).mul(2.5); c = mix(c, mix(pared, L.zen.mul(1.4).add(est), borde).add(L.sol.mul(orla.mul(0.6).add(abre))), uOjo.mul(smoothstep(0.02, 0.16, y)));
+  const az = TSL.atan(d.z, d.x).mul(1 / (Math.PI * 2)), v1 = nubeEn(vec2(az.mul(2).add(time.mul(0.003)), y.mul(0.8).add(az))), v2 = nubeEn(vec2(az.mul(6).add(time.mul(0.005)), y.mul(2.1)).add(v1.zw.mul(0.3))), vueltas = v1.x.mul(0.62).add(v2.y.mul(0.38)), pared = mix(L.fog.mul(0.3), L.fog.mul(1.7).add(L.sol.mul(0.3).mul(q.z)), smoothstep(0.15, 0.95, vueltas)), borde = smoothstep(0.5, 0.72, y.add(vueltas.mul(0.24))); // la costura cae detrás de la salida
+  const est = pow(h2(floor(vec2(p.x, p.y).mul(130))), 90).mul(2.5); c = mix(c, mix(pared, L.zen.mul(1.4).add(est).add(panza.mul(tapa).mul(0.6)), borde).add(L.sol.mul(orla.mul(0.6).add(abre))), uOjo.mul(smoothstep(0.02, 0.16, y)));
   // rayo: enciende por dentro el trozo de nube donde cae
   const cerca = pow(max(dot(d, normalize(uRayo)), 0), 6); c = c.add(vec3(0.5, 0.62, 1).mul(L.bolt).mul(cerca.mul(luz.mul(2.6).add(0.5)).add(0.12)));
   return mix(c, aguaDe(y, L.fog), uHondo);

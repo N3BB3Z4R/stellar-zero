@@ -2,8 +2,8 @@
 import type { Block, Level } from '../../sim/types.ts';
 import { Kit } from '../kit.ts';
 
-/** Metros en que empieza cada cosa que el decorado tiene que saber: `src/decorado/w8l3.ts`. */
-export const RIADA = { torre: 0, largo: 180, sube: 24, remolino: 0, duelo: 0, cierra: 0, tajos: [] as number[], puentes: [] as number[] };
+/** Metros en que empieza cada cosa que el decorado tiene que saber: `src/decorado/w8l3.ts`. `golpe`, donde la riada se cierra encima; `presa`, la compuerta. */
+export const RIADA = { torre: 0, largo: 180, sube: 6, /** a cuántos metros empieza a caer */ cae: 500, remolino: 0, duelo: 0, golpe: 0, presa: 0, cierra: 0, tajos: [] as number[], puentes: [] as number[] };
 
 /** Lo que se toca flota junto: cada isla suelta es un trasto con su propio vaivén. Las grandes, lentas y poco; las pequeñas, más. */
 function flota(T: Block[], amp = 0.55) {
@@ -16,31 +16,34 @@ function flota(T: Block[], amp = 0.55) {
 
 export default function w8l3(): Level {
   const b = new Kit({ id: 'w8l3', world: 7, index: 2, name: 'Riada', hint: 'Todo flota: se hunde al caer y, si rebotas a compás, te devuelve el golpe.', g: 38, bpm: 120, m2: true });
-  /** Rejilla de cosas que flotan. */ const F = (r: string, amp?: number) => { const n = b.blocks.length; b.m(r); flota(b.blocks.slice(n), amp); return b; };
 
-  // a salvo: barcazas anchas como plazas que cabecean, cada una un poco más corta
-  b.section('Barcazas').curve({ yaw: 3, pitch: -13 }, 80).curve({ pitch: -1 }, 300).m('00000*4').aviso('rebote', 40);
-  F('00000*3 .....*2', 0.4); b.y -= 0.8; F('000..*4 .....*2', 0.4); b.y -= 0.8; F('..000*4', 0.4);
-  // tejados: islas de dos carriles, peralte y, al fondo, el viaducto del tren
-  RIADA.puentes = [b.s + 250]; b.section('Tejados').curve({ yaw: -8, pitch: -17, roll: 20 }, 110).curve({ yaw: 0, pitch: -3, roll: 0 }, 260);
-  F('.....*2 000..*4 .....*2 .00..*3 .....*2 ..000*3', 0.7);
-  // el campanario tumbado: una viga de un carril, y de ella a los tejados altos
-  RIADA.puentes.push(b.s + 330); b.section('El campanario').curve({ yaw: 6, pitch: -13, roll: -14 }, 90).curve({ yaw: 0, pitch: -2, roll: 0 }, 380);
-  F('.....*2 ..0..*6 .....*2 ..000*3 .....*2 .00.2*3 .00.k .....*2', 0.7); b.m('00000*5').control(-95);
+  /** Una isla que flota: hueco, largo y de qué carril a qué carril. El hueco normal, 28 m, se salta hasta a 45 m/s. */
+  const isla = (hueco: number, len: number, a0: number, a1: number, o: { w?: number; dy?: number; amp?: number; /** la casa sigue en pie: no flota */ firme?: boolean } = {}) => { const n = b.blocks.length; b.s += hueco; b.y += o.dy ?? 0; b.floor(len, a0, a1, o.w ? { w: o.w } : {}); if (!o.firme) flota(b.blocks.slice(n), o.amp ?? 0.3); return b; };
+
+  // a salvo: barcazas anchas como plazas que cabecean; cada valle enseña lo que viene en la cara de enfrente
+  b.section('Barcazas').curve({ yaw: 3, pitch: -7 }, 90).curve({ pitch: 0 }, 400).m('00000*5').aviso('rebote', 40);
+  isla(28, 110, -2, 0); isla(28, 120, 1, 2);
+  // tejados: islas de dos carriles, con peralte; la última está un piso más arriba y hay que subirse a ella
+  RIADA.puentes = [b.s + 250]; b.section('Tejados').curve({ yaw: -8, pitch: 0.3, roll: 14 }, 150).curve({ yaw: 0, pitch: 0.3, roll: 0 }, 120);
+  isla(28, 120, -1, 0, { firme: true }); isla(28, 110, 1, 2, { dy: 1.5 });
+  // el campanario tumbado: una viga de un carril, y de ella a la plaza
+  RIADA.puentes.push(b.s + 330); b.section('El campanario').curve({ yaw: 6, pitch: 0.4, roll: -9 }, 160).curve({ yaw: 0, pitch: 0.4, roll: 0 }, 240);
+  isla(28, 120, 0, 0, { w: 9, dy: -0.6 }); isla(28, 100, 1, 2, { dy: 0.6 }); b.s += 28; b.m('000..*5').control(-85);
   // el remolino: la curva y la corriente empujan a la izquierda, hacia el ojo; las islas dan la vuelta con él
-  b.section('El remolino').curve({ yaw: 9, pitch: -15 }, 110).curve({ pitch: -5, roll: 22 }, 180).curve({ pitch: -4, roll: 22 }, 260).curve({ yaw: 4, roll: 0 }, 150); RIADA.remolino = b.s + 400; b.wind(60, 560, -3.5);
-  b.m('..000*3'); F('.....*2 00000*4'); b.gap(30);
-  for (const [k, x, fase] of [[0, 1, 0], [1, 0, 0.5], [2, 1, 0.12]] as const) { const q = b.put(0, 95, x - 1, x + 0, { w: 16 }); q.motion = { axis: 'x', amp: 3.5, beats: 8, phase: fase, shape: 'sine' }; if (k) b.cell(40, x - 0.5); b.s += 120; b.y -= 1; }
-  F('.0000*4'); b.m('00000*6').control(-85);
-  // el puente del tren, con la primera oleada: los vagones flotan, el tablero se hunde detrás de la nave. Del vagón que se cruza por dentro se sale con la torre empezando a caer
-  RIADA.puentes.push(b.s + 330); b.section('El puente').curve({ yaw: -7, pitch: -17, roll: 16 }, 130).curve({ yaw: -3, pitch: -3, roll: 0 }, 330).oleada(-30, [{ k: 'taladro', s: 0, carril: 0 }, { k: 'embestida', s: 130, lado: 1 }]).m('00000*8');
-  F('.....*2 00...*4 .....*2 00.00*3', 0.6); b.m('.000.*4 ..0..').control(-20); b.tunnel(80, 0); b.m('..x..*2 .xxx.*3 .xxxx*3 00000*4');
-  // la torre: cae atravesada, la riada la dobla y se sube por su celosía
-  b.section('La torre').curve({ yaw: 0, pitch: -14 }, 110).curve({ pitch: -3 }, 420); b.m('00000*7 .000.*3'); RIADA.torre = b.s;
-  // cuatro tramos de celosía que caen a la vez que la torre; les falta media anchura por turnos: hay que ir cambiando de lado
-  for (let i = 0; i < 4; i++) { const q = b.put(i * 45, 45, -1, 1, { y: b.y + (i * RIADA.sube) / 4, up: RIADA.sube / 4, trigger: { type: 'arrive', dist: 340 + i * 45, dur: 1.5, from: [-(24 + i * 30), -14 - i * 2] } }); q.x0 = i === 1 || i === 3 ? 0 : -9; q.x1 = i === 2 ? 2 : 9; }
-  b.cell(150, 0, RIADA.sube * 0.83 + 1); b.s += RIADA.largo; b.gap(100, -6);
-  F('00...*8 .....*2', 0.6); b.m('...xx*3'); F('.....*2 0.00.*3', 0.6); b.oleada(35, [{ k: 'taladro', s: 0, carril: 0 }]).m('00000*6');
+  b.section('El remolino').curve({ yaw: 9, pitch: -1, roll: 8 }, 150).curve({ pitch: -1, roll: 18 }, 160).curve({ pitch: 1, roll: 18 }, 240).curve({ yaw: 4, roll: 0 }, 130); RIADA.remolino = b.s + 330; b.wind(40, 500, -3.5);
+  for (const [k, x, fase] of [[0, 2, 0], [1, 0, 0.5], [2, 2, 0.12]] as const) { b.s += 27; const q = b.put(0, 118, x - 1, x, { w: 15 }); q.motion = { axis: 'x', amp: 2.6, beats: 10, phase: fase, shape: 'sine' }; if (k) b.cell(50, x - 0.5); b.s += 118; }
+  b.s += 28; b.m('.0000*3 00000*2').control(-85);
+  // el puente del tren: los vagones flotan y el tablero se hunde detrás de la nave
+  RIADA.puentes.push(b.s + 330); b.section('El puente').curve({ yaw: -4, pitch: -0.4, roll: 7 }, 170).curve({ yaw: -3, pitch: 0, roll: 0 }, 280).m('00000*5');
+  isla(28, 120, -2, -1); isla(28, 120, 0, 1, { dy: 0.7 }); b.s += 28; b.m('.xx..*3 ...00*3').control(-60);
+  // la torre: cae atravesada delante de ti, la riada la dobla y se sube por su celosía
+  b.section('La torre').curve({ yaw: 0, pitch: 0 }, 170).curve({ pitch: 1 }, 170).curve({ pitch: 8 }, 200).curve({ pitch: 0 }, 220); b.oleada(10, [{ k: 'taladro', s: 0, carril: 0 }]).m('00000*4 000..'); b.s += 28; RIADA.torre = b.s;
+  // dos trozos de celosía que caen a la vez que la torre: el primero por la izquierda, el segundo por la derecha, y hay que cruzar
+  for (let i = 0; i < 2; i++) { const L = RIADA.largo / 2, q = b.put(i * L, L, -1, 1, { y: b.y + 1.8 + (i * RIADA.sube) / 2, up: RIADA.sube / 2, trigger: { type: 'arrive', dist: RIADA.cae + i * L, dur: 1.5, from: [-(24 + i * 60), -14 - i * 4] } }); q.x0 = i ? -3 : -9; q.x1 = i ? 9 : 3; q.th = 6; }
+  b.cell(150, 0, RIADA.sube * 0.83 + 1); b.s += RIADA.largo;
+  // desde lo alto se ve entera la barcaza en la que se cae: larga, y toda a la izquierda
+  { const n = b.blocks.length; b.s += 44; b.y += 1.8; const q = b.put(0, 170, -2, -1); q.x1 = 0; flota(b.blocks.slice(n), 0.25); b.s += 170; }
+  isla(28, 110, 1, 2); b.s += 28; b.oleada(20, [{ k: 'embestida', s: 0, lado: -1 }]).m('00000*5');
 
   // el duelo con La Viuda, en su pueblo. Fase 1: el regalo y tres esquivas que acaban en núcleo; la guillotina parte la calzada en dos
   const tajo = (r: string) => { RIADA.tajos.push(b.s); b.m(r); }; RIADA.tajos = []; RIADA.duelo = b.s;
@@ -49,14 +52,19 @@ export default function w8l3(): Level {
     .gesto(760, { k: 'lluvia', carriles: [0, 1, 2], paso: 32 }).nucleo(690, 0)
     .gesto(1150, { k: 'pisoton' }).nucleo(1170, 0, { tras: true });
   // baja por un barranco: cada curva, hacia un lado y con su peralte, y cada cuesta se allana antes de lo que hay que saltar, que así se ve venir
-  b.curve({ pitch: -14, yaw: -10, roll: 12 }, 160).m('00000*8').curve({ pitch: -7 }, 160).m('.000.*5 0000.*4').curve({ pitch: -3, yaw: 0, roll: 0 }, 160).m('00000*7 ccccc'); tajo('00.00*4'); b.m('00000 .....*2 .0000*2').curve({ pitch: -12, yaw: 12, roll: -13 }, 180).m('00000*8 0000.*4').curve({ pitch: -3, yaw: 0, roll: 0 }, 180).m('.0000*3 0xxx0*4 00000*5 xx000*3 00000*3');
+  b.curve({ pitch: 0.1, yaw: -8, roll: 6 }, 140).m('00000*8').curve({ pitch: 0.2 }, 200).m('.000.*5 0000.*4').curve({ pitch: 0.4, yaw: 0, roll: 0 }, 200).m('00000*7 ccccc'); tajo('00.00*4'); b.m('00000 .....*2 .0000*2').curve({ pitch: 0.5, yaw: 8, roll: -6 }, 200).m('00000*8 0000.*4').curve({ pitch: 0.6, yaw: 0, roll: 0 }, 260).m('.0000*3 0...0*4 00000*5 ..000*3 00000*3');
   // fase 2: dos compuertas que se le echan encima, la primera desde los tejados altos de la izquierda y la segunda desde el borde derecho; la corriente se lleva las losas de un lado
   b.section('La compuerta').fase().tira(400, -1.5, { piso: 2 }).gesto(500, { k: 'lluvia', carriles: [0, 1], paso: 50 }).nucleo(600, 2)
     .gesto(830, { k: 'zarpazo', alta: true }).tira(1060, 2).nucleo(1120, -1);
-  b.curve({ pitch: -15, yaw: 13, roll: -12 }, 160).m('00000*7 ccccc').curve({ pitch: -4 }, 180).m('11.00*6 .....*2 22.00*5').curve({ pitch: -12, yaw: -13, roll: 13 }, 180).m('22000*2 00000*8'); tajo('00.00*4'); b.curve({ pitch: -3 }, 180).m('00000*8 ccccc .....*2').curve({ pitch: -9, yaw: 0, roll: 0 }, 180).m('00000*2 .00.0 .xx.0*3 .00.0*6').m('00000*2 .....*2').curve({ pitch: 0 }, 120).m('000xx*3 00000*6');
+  b.curve({ pitch: 0.7, yaw: 8, roll: -6 }, 140).m('00000*7 ccccc').curve({ pitch: 0.8 }, 260).m('11.00*6 .....*2 22.00*5 22000*2 00000*8').curve({ pitch: 0.8, yaw: -12, roll: 12 }, 160); tajo('00.00*4'); b.curve({ pitch: 0.9 }, 200).m('00000*8 ccccc .....*2').curve({ pitch: 1, yaw: 0, roll: 0 }, 200).m('00000*2 .00.0 .xx.0*3 .00.0*6').m('00000*2 .....*2').m('000..*3 00000*2 .....*2 0000.*2');
   // fase 3: se corre por encima de ella
   b.section('Por su lomo').fase().m('00000*2 ccccc 00000').remate();
-  // la compuerta cierra y el agua se queda atrás
-  b.section('Meta', true).curve({ pitch: -5 }, 200); RIADA.cierra = b.s + 150; b.m('00000*12 ccccc 00000*10');
+  // la riada alcanza: lo último y lo más duro, entre lo que arrastra; y la compuerta, delante, ya se está cerrando
+  b.section('La rendija', true).curve({ pitch: -1 }, 100).curve({ pitch: 2.5 }, 390).curve({ pitch: 1 }, 100); const M = b.s; b.m('00000*3');
+  // tres tejados que siguen en pie, algo más bajos y de unos treinta y cinco metros de largo: a fondo, el salto entero se pasa de largo si se da tarde; detrás de cada uno, una casa más alta y a un lado
+  for (const [t0, t1, c0, c1, l] of [[-1, 0, 0, 1, 34], [0, 1, -1, 0, 36], [-1, 0, 0, 1, 36]] as const) { isla(28, l, t0, t1, { dy: -0.4, firme: true }); isla(29, 97 - l, c0, c1, { dy: 0.9, amp: 0.2 }); } b.s += 28; RIADA.golpe = M + 640; RIADA.presa = RIADA.golpe + 270;
+  // dentro del arco: calzada firme de tres carriles y un solo salto; la rendija; y, detrás, lo más duro: lo que queda en pie del aliviadero, de un carril en un carril, hasta el valle seco
+  b.floor(RIADA.golpe + 120 - b.s, -1, 1); b.s += 28; b.floor(RIADA.presa + 40 - b.s, -1, 1).curve({ pitch: -3 }, 110).curve({ pitch: -1 }, 220); RIADA.cierra = RIADA.presa - 150;
+  b.floor(60, -1, 1); b.s += 33; b.floor(87, 1, 2); b.s += 30; b.floor(84, 0, 0); b.s += 34; b.floor(50, 1, 1, { w: 9 }); b.s += 28; b.floor(56, -1, 0).m('00000*4');
   return b.build();
 }

@@ -3,7 +3,7 @@ import type { Agua, Aro, Barrido, Cubierta, Marea, Ola } from '../sim/ola.ts'; i
 import type { Ataque, Atajo, Blade, Block, Cell, CurveKey, Level, Motion, Perfil, Scene, Sprint, Section, Surf, Trigger, Wind } from '../sim/types.ts';
 
 export const LANE = 6;
-export interface Opts { y?: number; up?: number; th?: number; surf?: Surf; motion?: Motion; trigger?: Trigger; role?: Block['role']; w?: number }
+export interface Opts { y?: number; up?: number; th?: number; surf?: Surf; motion?: Motion; trigger?: Trigger; role?: Block['role']; w?: number; seco?: boolean }
 
 /** Cuestas, crestas y curvas tal como las dibuja `Curve`, para que la física las note. Un bucle no frena ni acelera: solo aprieta. */
 export function perfil(keys: CurveKey[], length: number): Perfil {
@@ -37,6 +37,7 @@ export class Builder {
     const bl: Block = { id: this.blocks.length, s0, s1: s0 + len, x0: a * LANE - LANE / 2, x1: b * LANE + LANE / 2, y0: y, y1: y + (o.up ?? 0), th: o.th ?? 1.2, surf: o.surf ?? 'normal', role: o.role ?? 'floor' };
     if (o.w) { const c = (bl.x0 + bl.x1) / 2; bl.x0 = c - o.w / 2; bl.x1 = c + o.w / 2; }
     if (this.firme && bl.role === 'floor' && bl.surf === 'normal') bl.firme = this.firme;
+    if (o.seco) bl.seco = true;
     if (o.motion) bl.motion = o.motion; if (o.trigger) bl.trigger = o.trigger;
     this.blocks.push(bl); return bl;
   }

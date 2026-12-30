@@ -21,41 +21,41 @@ function mapa(): Level {
 
   // sin bandas donde el surco dice a qué lado se salta: solo entre un corte y otro
   b.claro(350).claro(300, 760).section('Tras la quitanieves').curve({ yaw: 5, pitch: -3 }, 140); va([20, 0], [100, 0], [150, 1], [190, 1], [230, 0], [420, 0], [500, 1], [560, 1], [650, 0]);
-  b.m('00000*2 nnnnn*6 ...nn*2 nnnnn'); trampolin(2.4, 60, -3).m('nnnnn*5 ..nnn*5 .....*2 ..nnn*2 nnnnn*3');
+  b.m('00000*2 nnnnn*6 ...nn*2 nnnnn'); tronco(b, -76, -2, 2, 1.7); trampolin(2.4, 60, -3).m('nnnnn*5 ..nnn*5 .....*2 ..nnn*2 nnnnn*3');
 
   b.section('El carril de la isla').control(-30).curve({ yaw: -5, pitch: -8 }, 180); va([90, -0.5], [170, -0.5], [240, 1.3], [310, 1.3], [380, -0.5], [440, -0.5], [530, 1.4], [600, 1.4]);
-  b.m('nnnnn*3 ..... .....').curve({ yaw: 5, pitch: 7 }, 320).m('.nn..*4 .....*2 ...nn*2 ...nd ...nn .....*2 .nn..*5 .....*2 nnnnn*2 n..nn*4 nnnnn*2');
+  b.m('nnnnn*3 ..... .....').curve({ yaw: 5, pitch: 7 }, 320).m('.nn..*4 .....*2 ...nn*2 ...nd ...nn').gap(32).nieve(28, -2, 1).m('nnn..*4 .....*2 nnnnn*2 n..nn*4 nnnnn*2');
 
   b.section('El arroyo').control(-20).curve({ yaw: 0, pitch: 4 }, 160); va([40, 0], [180, 1], [250, 1], [320, 0], [470, 0]);
-  b.m('nnnnn*4 hhhhh*2 ..... hhhh.*2 .hh..*3 nnnnn*4'); trampolin(3, 64, -6).curve({ yaw: 7, pitch: -6 }, 200).m('nnnnn nnn..*2 .....*2 ..nnn*2');
+  b.m('nnnnn*4 hhhhh*2 ..... hhh..*5 nnnnn*4').curve({ yaw: 7, pitch: -6 }, 130); tronco(b, -268, -2, 0, 5); tronco(b, -46, 1, 2, 5); b.nieve(44, -2, 2, { up: 5 }).gap(60, -8).m('nnn..*4 ..... ..nnn*2');
 
   b.section('Uno miente').control(-20).claro(420).surco([[-60, 0], [40, -1.5], [138, -1.5]], { roto: true, w: 4.5 }).surco([[232, 0.9], [285, 1.5], [338, 1.5]], { roto: true, w: 4.5 }); va([-40, 0], [40, 1.5], [215, 1.5], [285, -1.5], [405, -1.5], [440, 0]);
-  b.m('nnnnn*2 nn.nn*5 ...nn*2 .....*2 ..nnn nnnnn*2 nn.nn*3 nn... .....*2 nnnnn*2');
+  b.m('nnnnn*2 nn.nn*5 ...nn*2').gap(30).nieve(30, 0, 2).m('nnnnn*2 nn.nn*3 nn... .....*2 nnnnn*2');
 
   b.section('Por el borde').curve({ yaw: -9, pitch: 5, roll: -8 }, 200).surco([[-20, 0], [120, -2], [300, -2], [400, 0]], { w: 4.5 }); va([40, 0.6], [90, 1.5], [280, 1.5], [390, 0], [450, 0]);
-  b.m('nnnnn*2 nn.nn*4 n..nn*2 c..nn n..nn .....*2 nn.nn*4 nnnnn*4');
+  b.m('nnnnn n.nnn*5 n..nn*2 c..nn n..nn .....*2 nn.nn*4').curve({ yaw: 5, pitch: 0, roll: 0 }, 140).m('nnnnn*4');
 
-  b.section('El río').control(-30).claro(700).curve({ yaw: 5, pitch: 0, roll: 0 }, 180);
-  b.m('hhhhh*4 hh.hh*3 ..... qqq..*4 ..... ..qqq*4 ..... .qq..*3 .....*2 ...qq*3 ..... hhhhh*3');
+  b.section('El río').control(-30).claro(700);
+  b.m('hhhhh*3 hh.hh*4 ..... qqq..*4 ..... ..qqq*4 ..... .qq..*3 .....*2 ...qq*3 .....*2 hhhhh*2');
   Q.push([b.s - 560, 0], [b.s - 520, 0]);
 
-  b.section('La ladera').control(-10).curve({ yaw: 14, pitch: 9, roll: 16 }, 200).surco([[0, 0], [110, -1.5], [290, -1.5], [380, 1.2], [420, 1.2], [480, 0], [620, 0]], { quien: 'trineo', va: 180, w: 6 });
-  b.m('nnnnn*4 nn..n*4 .....*2').nieve(100, -2, 0, { trigger: caida(1) }).gap(20).nieve(100, 0, 2, { trigger: caida(1) }).m('nnnnn*3');
+  b.section('La ladera').control(-10).curve({ yaw: 14, pitch: 9, roll: 16 }, 200).surco([[0, 0], [110, -1.5], [255, -1.5], [285, 1.2], [336, 1.2], [364, -1.5], [420, -1.5], [480, 0], [620, 0]], { quien: 'trineo', va: 180, w: 6 });
+  b.m('nnnnn*4 nn..n*4 .....*2').nieve(60, -2, 0, { trigger: caida(1) }).m('.....').nieve(60, 0, 2, { trigger: caida(1) }).m('.....').nieve(60, -2, -1, { trigger: caida(1) }).m('nnnnn*3');
 
   b.section('Arriba', true).control(-20).claro(900, -100).curve({ yaw: 0, pitch: 0, roll: 0 }, 130).m('nnnnn*2 nncnn nnnnn*5');
 
-  b.section('La cascada').surco([[-160, 0], [40, 0]], { w: 6 }); trampolin(3, 0, 0).curve({ pitch: -22 }, 160).gap(60, -3);
+  b.section('La cascada').surco([[-160, 0], [40, 0]], { w: 6 }); b.nieve(40, -2, 2, { up: 3 }).curve({ pitch: -22 }, 160).gap(60, -3);
   for (const [a, z] of [[-2, 2], [-2, 1], [-1, 2], [-2, 0], [0, 2]] as const) b.hielo(60, a, z, { cruje: true });
   b.curve({ yaw: 0, pitch: -1 }, 170).m('..... qqq..*4 ..... ..qqq*4 ..... hhhhh*3');
 
   b.section('El paso de los renos').control(-10).claro(420).curve({ yaw: 6, pitch: -4 }, 160).surco([[0, 0], [90, 0], [190, -1], [240, -1], [320, 1], [400, 1]], { w: 4.5 });
-  b.m('nnnnn*6 ..... ..... nnn..*5 ..... ..... ..nnn*5');
+  b.m('nnnnn*6 ..... ..... nnn..*2 .nn..*3 ..... ..... ..nnn*2 ...nn*3');
 
   b.section('Troncos').control(-20).curve({ yaw: -8, pitch: 4 }, 180).surco([[-20, 1], [80, 0], [160, 0]], { w: 4.5 });
-  b.m('nnnnn*3 nncnn nnnnn*4 hhhhh*7 nnnnn*4'); tronco(b, -310, -2, 2, 1.7); tronco(b, -140, -2, 0, 5);
+  b.m('nnnnn*3 nncnn nnnnn*4 hhhhh*7 nnnnn*4'); tronco(b, -340, -2, 2, 2.2); tronco(b, -226, 1, 2, 5); tronco(b, -140, -2, 0, 5);
 
-  b.section('El último surco').control(-30).claro(480, -60).curve({ yaw: 5, pitch: -6 }, 160).surco([[-60, 1], [15, -1.5], [48, -1.5], [112, 0.5], [148, 0.5], [212, -1.5], [248, -1.5], [312, 0.5], [348, 0.5], [420, 0], [560, 0]], { w: 4.5, quien: 'moto', va: 170 });
-  b.m('nn...*3 .....*2 ..nn.*3 .....*2').curve({ yaw: 0, pitch: 5 }, 220).m('nn... nd... nn... .....*2 .nnn.*2 ..nn. .....*2');
+  b.section('El último surco').control(-30).claro(480, -60).curve({ yaw: 5, pitch: 3 }, 160).surco([[-60, 1], [15, -1.5], [48, -1.5], [112, 0.5], [148, 0.5], [212, -1.5], [248, -1.5], [312, 0.5], [348, 0.5], [420, 0], [560, 0]], { w: 4.5, quien: 'moto', va: 170 });
+  b.m('nn...*3 .....*2 ..nn.*3 .....*2').curve({ yaw: 0, pitch: 5 }, 220).m('nn... ndn.. nnn.. .....*2 .nnn. .nn.. ..nn. .....*2');
   b.section('Meta', true).m('nnnnn*7 00000*4');
 
   const L = b.s; b.surco(Q.sort((p, q) => p[0] - q[0]).map(([s, k]) => [s - L, k]), { roto: true, quien: 'quitanieves', va: 85 });
