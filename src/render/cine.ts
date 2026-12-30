@@ -1,7 +1,7 @@
 // Cámaras de cine: la repetición que corre detrás del resultado y el modo foto.
 import * as THREE from 'three/webgpu';
 import type { State } from '../sim/types.ts';
-import { limpio } from '../run/vidas.ts';
+import { limpio } from '../run/caidas.ts';
 const clamp = THREE.MathUtils.clamp, v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), rr = (a: number, b: number) => a + Math.random() * (b - a);
 export interface Pose { p: THREE.Vector3; F: THREE.Vector3; R: THREE.Vector3; U: THREE.Vector3 }
 type Shot = 'borde' | 'morro' | 'giro' | 'dron' | 'ala' | 'cola' | 'piloto';

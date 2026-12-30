@@ -107,14 +107,13 @@ export class Graph {
     this.musicVol = gain(TRIM.music, this.musicDuck);
 
     this.motorG = gain(1, this.engineVol); this.motorLp = lp(this.motorG); this.fxG = gain(1, this.fxVol); this.fxLp = lp(this.fxG);
-    this.motorOla = gain(1, this.motorLp); const engineGate = gain(1, this.motorOla);
+    this.motorOla = gain(1, this.motorLp); this.engineIn = gain(0, this.motorOla);
     const sfxGate = gain(1, this.fxLp);
     const ambGate = gain(1, this.fxLp);
     const musicGate = gain(1, this.musicVol);
     const hitGate = gain(1, this.boomVol), windGate = gain(1, this.fxLp); this.avisoIn = gain(1, this.avisoVol); this.dentroIn = gain(1, this.dentroVol);
     this.hitIn = hitGate; this.windIn = windGate;
-    this.gates = [engineGate, sfxGate, ambGate, musicGate, hitGate, windGate, this.avisoIn, this.dentroIn];
-    this.engineIn = engineGate;
+    this.gates = [sfxGate, ambGate, musicGate, hitGate, windGate, this.avisoIn, this.dentroIn];
     this.sfxIn = sfxGate;
     this.uiIn = gain(1, this.fxVol);
     this.ambienceIn = gain(TRIM.ambience, ambGate);
@@ -199,6 +198,10 @@ export class Graph {
     for (const g of [this.boomVol, this.avisoVol, this.dentroVol]) g.gain.setTargetAtTime(TRIM.hit * PRE * c(v.fx), t, 0.03);
     this.musicVol.gain.setTargetAtTime(TRIM.music * c(v.music), t, 0.03);
   }
+
+  private encendido = false;
+  /** El motor tiene puerta propia, cerrada de serie: solo la abre la nave en carrera. Ni al quitar la pausa ni al volver al menú se abre sola. */
+  motor(abre: boolean, tau = 0.04): void { if (abre === this.encendido) return; this.encendido = abre; this.engineIn.gain.setTargetAtTime(abre ? 1 : 0, this.ctx.currentTime, tau); }
 
   setPaused(p: boolean): void {
     for (const g of this.gates) g.gain.setTargetAtTime(p ? 0 : 1, this.ctx.currentTime, 0.04);

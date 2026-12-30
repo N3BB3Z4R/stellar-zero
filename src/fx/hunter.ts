@@ -11,7 +11,7 @@ import type { WorldLook } from '../render/worlds.ts';
 import { uFogCol, uFogSun, uSun } from '../render/environment.ts';
 import { rearView } from '../render/rearview.ts';
 import { type Blasts, type Ctx, detonate } from './blast.ts';
-import { sitio } from '../run/caza.ts'; import { acerca, DESDE } from '../run/vidas.ts';
+import { sitio } from '../run/caza.ts'; import { acerca, DESDE } from '../run/caidas.ts';
 const { attribute, abs, cameraPosition, dot, exp, float, length, max, mix, mx_noise_float, normalLocal, normalView, normalWorld, normalize, positionGeometry, positionViewDirection, positionWorld, pow, sin, smoothstep, time, uniform, uv, vec3, vec4 } = TSL as any;
 type V = any; type P3 = THREE.Vector3; const clamp = THREE.MathUtils.clamp, damp = THREE.MathUtils.damp, rnd = (a: number, b: number) => a + Math.random() * (b - a);
 export interface Fear { sound(e: { t: 'bocina' | 'boom' | 'ram' | 'pasa'; pan: number; dist: number }): void; collapse(dist: number): void; shake(k: number): void; roar(k: number): void }
@@ -65,8 +65,8 @@ export class Hunter extends Colossal {
   }
   override dispose() { super.dispose(); this.links.removeFromParent(); this.links.dispose(); for (const h of this.harp) h.o.removeFromParent(); uHunt.value.set(-9999, 0, 0, 0); }
   add2(scene: THREE.Scene) { scene.add(this.root, this.links, ...this.harp.map((h) => h.o)); }
-  /** Caídas de la vuelta: cuantas más, más cerca (run/vidas.ts). */ caidas = 0;
-  reset(s: number) { this.d = s < 150 ? 210 /* en la salida no cabe detrás */ : DESDE[Math.min(3, this.caidas)]!; this.caza = 0; this.traga = false; this.avg = 62; this.lunge = 0; this.next = rnd(11, 16); this.nh = rnd(6, 9); this.on = false; this.t = 0; this.k = this.arcs.findIndex((a) => a > s - 60); if (this.k < 0) this.k = 1e9; for (const h of this.harp) { h.on = false; h.o.position.y = -9000; } M.makeScale(0, 0, 0); for (let i = 0; i < LINKS * 4; i++) this.links.setMatrixAt(i, M); this.links.instanceMatrix.needsUpdate = true; }
+  /** Caídas seguidas sin cruzar un control: cuantas más, más cerca (run/caidas.ts). */ seguidas = 0;
+  reset(s: number) { this.d = s < 150 ? 210 /* en la salida no cabe detrás */ : DESDE[Math.min(DESDE.length - 1, this.seguidas)]!; this.caza = 0; this.traga = false; this.avg = 62; this.lunge = 0; this.next = rnd(11, 16); this.nh = rnd(6, 9); this.on = false; this.t = 0; this.k = this.arcs.findIndex((a) => a > s - 60); if (this.k < 0) this.k = 1e9; for (const h of this.harp) { h.on = false; h.o.position.y = -9000; } M.makeScale(0, 0, 0); for (let i = 0; i < LINKS * 4; i++) this.links.setMatrixAt(i, M); this.links.instanceMatrix.needsUpdate = true; }
   private at(s: number, x: number, y: number, o: P3) { this.cu.at(Math.max(0, s), x, y, this.o as any, true); return o.set(this.o[0]!, this.o[1]!, this.o[2]!); }
 
   /** En Coronación, los dos primeros segundos: trepa por el lado del embalse mordiendo el borde, la adelantas y ya va siempre detrás. */
@@ -80,7 +80,7 @@ export class Hunter extends Colossal {
     dt = Math.min(dt, 0.033); this.t += dt; const wild = this.wild.some(([a, b]) => s > a && s - this.d < b); this.on = live && ((s > 150 && !wild) || this.traga); this.avg = damp(this.avg, v, 0.6, dt);
     // distancia: por la velocidad de los últimos segundos, y de vez en cuando una acometida
     this.next -= dt; if (this.lunge > 0) this.lunge -= dt; else if (this.next < 0 && this.on && tunnel < 0.05) { this.next = rnd(17, 27); if (this.avg < 88) { this.lunge = 3.6; this.f.sound({ t: 'bocina', pan: 0, dist: 4 }); this.f.sound({ t: 'bocina', pan: 0.3, dist: 14 }); } }
-    const lejos = acerca(sitio(this.avg), this.caidas); let want = lejos - this.caza; if (this.lunge > 0) want = Math.min(want, Math.max(14.5, lejos * 0.27)); if (tunnel > 0.05) want = Math.max(want, 85); if (!this.on) want = 210; else if (this.mando !== null) want = tunnel > 0.05 ? Math.max(this.mando, 60) : this.mando; this.d = damp(this.d, want, this.mando !== null ? (Math.abs(this.d - want) > 40 ? 1.4 : 6) : this.lunge > 0 || this.caza > 12 ? 1.7 : 0.75, dt); if (this.traga) this.d -= Math.max(13, (this.d - 13) * 3) * dt; else if (this.mando === null) this.d = Math.max(this.d, 13.2); // pegada a la popa, nunca a través de la nave
+    const lejos = acerca(sitio(this.avg), this.seguidas); let want = lejos - this.caza; if (this.lunge > 0) want = Math.min(want, Math.max(14.5, lejos * 0.27)); if (tunnel > 0.05) want = Math.max(want, 85); if (!this.on) want = 210; else if (this.mando !== null) want = tunnel > 0.05 ? Math.max(this.mando, 60) : this.mando; this.d = damp(this.d, want, this.mando !== null ? (Math.abs(this.d - want) > 40 ? 1.4 : 6) : this.lunge > 0 || this.caza > 12 ? 1.7 : 0.75, dt); if (this.traga) this.d -= Math.max(13, (this.d - 13) * 3) * dt; else if (this.mando === null) this.d = Math.max(this.d, 13.2); // pegada a la popa, nunca a través de la nave
     const near = this.on ? clamp((105 - this.d) / 88, 0, 1) : 0, hs = s - this.d; this.Y = damp(this.Y, y, 1.6, dt); if (Math.abs(this.Y - y) > 60) this.Y = y;
     const bob = Math.sin(this.t * 5.3) * 0.22 + Math.sin(this.t * 13.1) * 0.12; this.at(hs, 0, this.Y + bob - 0.4, this.root.position); const o = this.o; M.makeBasis(V1.set(o[3]!, o[4]!, o[5]!), V2.set(o[6]!, o[7]!, o[8]!), V3.set(-o[9]!, -o[10]!, -o[11]!)); this.root.quaternion.setFromRotationMatrix(M).multiply(Q.setFromEuler(EU.set(Math.sin(this.t * 4.1) * 0.006 - (this.lunge > 0 ? 0.03 : 0), 0, Math.sin(this.t * 2.7) * 0.008))); if (!this.on && this.d > 180 && !this.salida(s, live, dt)) this.root.position.y -= 4000;
     for (const g of this.drums) g.rotation.x -= g.userData.w * dt * 1.6; this.root.updateMatrixWorld();

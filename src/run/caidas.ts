@@ -1,17 +1,15 @@
-// Las tres vidas de un mapa suelto y lo que decide el platino. Solo cuentas: la vista y el juego preguntan aquí. En La Huida las vidas las lleva huida.ts.
-export const VIDAS = 3;
+// Las caídas de un mapa suelto: qué pasa tras cada una y qué quita el platino. No tienen límite: se vuelve al último control con el reloj en marcha, y ese es todo el castigo. Solo cuentas: la vista y el juego preguntan aquí. En La Huida sí hay vidas, y las lleva huida.ts.
 /** Lo que se necesita saber de los ajustes. */
 export interface Reglas { checkpoints: boolean; raiders: boolean; slow: boolean; wideWindow: boolean }
-/** La vuelta en curso, desde la salida: caídas, si ha tenido alguna ayuda y si los enemigos no se han apagado en ningún momento. */
-export interface Vuelta { caidas: number; ayudas: boolean; enemigos: boolean }
-export const nueva = (): Vuelta => ({ caidas: 0, ayudas: false, enemigos: true });
+/** La vuelta en curso, desde la salida: caídas, cuántas van seguidas sin cruzar un control, si ha tenido alguna ayuda y si los enemigos no se han apagado en ningún momento. */
+export interface Vuelta { caidas: number; seguidas: number; ayudas: boolean; enemigos: boolean }
+export const nueva = (): Vuelta => ({ caidas: 0, seguidas: 0, ayudas: false, enemigos: true });
 /** Se mira durante toda la vuelta: quitar una ayuda o encender los enemigos a mitad no borra lo que ya se ha corrido. */
 export function vigila(c: Vuelta, S: Reglas): void { if (S.slow || S.wideWindow) c.ayudas = true; if (!S.raiders) c.enemigos = false; }
-/** ¿Se juega con vidas? Hace falta la máquina que las cobra y un sitio al que volver. */
-export const conVidas = (S: Reglas) => S.raiders && S.checkpoints;
-export const quedan = (c: Vuelta) => Math.max(0, VIDAS - c.caidas);
-/** Tras una caída ya contada: se vuelve con el reloj en marcha, la máquina te alcanza o se empieza el mapa otra vez. */
-export const decide = (c: Vuelta, S: Reglas): 'vuelve' | 'cazado' | 'empieza' => (!S.checkpoints ? 'empieza' : S.raiders && c.caidas > VIDAS ? 'cazado' : 'vuelve');
+/** ¿Gana terreno la máquina con cada caída? Hace falta que la haya y un sitio al que volver. */
+export const apremia = (S: Reglas) => S.raiders && S.checkpoints;
+/** Tras una caída: al último control cruzado, las veces que haga falta y con el reloj en marcha. Si no hay ninguno al que volver, el mapa empieza otra vez, con el reloj a cero. */
+export const decide = (S: Reglas, hayControl: boolean): 'vuelve' | 'empieza' => (S.checkpoints && hayControl ? 'vuelve' : 'empieza');
 /** Segundos que se ve cada final antes de volver. El reloj de la carrera los cuenta. */
 export const espera = (cazado: boolean, dead: number) => (cazado ? 1.15 : dead === 2 ? 0.45 : 0.75);
 
@@ -19,10 +17,10 @@ export const PLATINO = 4;
 /** Medalla de una vuelta: 4 platino, 3 oro, 2 plata, 1 bronce. El platino es el oro sin caerse ni una vez y con los enemigos encendidos. */
 export const medallaDe = (t: number, m: readonly [number, number, number], c: Vuelta): 0 | 1 | 2 | 3 | 4 => (c.ayudas ? 0 : t <= m[0] ? (c.caidas === 0 && c.enemigos ? PLATINO : 3) : t <= m[1] ? 2 : t <= m[2] ? 1 : 0);
 
-/** Lo cerca que se pone la máquina según lo que te ha visto caer: parte de la distancia de siempre, sin bajar del sitio que ya tenía quien va despacio. Es solo vista: la regla de los 250 (caza.ts) no lo mira. */
+/** Lo cerca que se pone la máquina según las caídas seguidas en el mismo tramo; al cruzar un control vuelve a su sitio. Parte de la distancia de siempre, sin bajar del sitio que ya tenía quien va despacio. Es solo vista: la regla de los 250 (caza.ts) no lo mira. */
 export const CERCA = [1, 0.78, 0.58, 0.42] as const;
-export const acerca = (sitio: number, caidas: number) => (caidas <= 0 ? sitio : Math.max(Math.min(sitio, 26), sitio * CERCA[Math.min(VIDAS, caidas)]!));
-/** A qué distancia está al reaparecer. */
+export const acerca = (sitio: number, seguidas: number) => (seguidas <= 0 ? sitio : Math.max(Math.min(sitio, 26), sitio * CERCA[Math.min(CERCA.length - 1, seguidas)]!));
+/** A qué distancia está al reaparecer, según las seguidas. */
 export const DESDE = [120, 92, 66, 44] as const;
 
 /** Grabación de la vuelta: s, x, y diez veces por segundo, sin rebobinar. Al reaparecer, la s da un salto atrás entre dos puntos: ahí no se interpola. */

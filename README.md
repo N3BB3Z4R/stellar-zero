@@ -1,4 +1,4 @@
-<p align="center"><a href="https://n3bb3z4r.github.io/stellar-zero/"><img src="docs/hero.jpg" alt="The ship races along a track hung over a sea of clouds while raiders open fire" width="100%"></a></p>
+<p align="center"><a href="https://n3bb3z4r.github.io/stellar-zero/"><img src="docs/hero.jpg" alt="The ship races down the back of a leviathan, between its giant ribs, high above the clouds" width="100%"></a></p>
 
 <h1 align="center">Stellar Zero</h1>
 
@@ -58,13 +58,13 @@ Finishing a map opens the next one. In a hurry? *Settings → Assists → Unlock
 
 **Watch the floor.** Raiders warn before they hit: the road ahead turns orange, then red. Stripes along it, change lane; bars across it, jump. A hit rips one of the four shield plates off your hull, and you can see which.
 
-**Three lives.** Fall and you come back at the last gate, with the clock still running. Fall a fourth time and the Harvester has you.
+**Fall, retry, repeat.** There is no limit on falls: you are back at the last gate in under a second, with the clock still running. Lost time is the whole penalty.
 
 **Take the shortcuts.** A drone with a green panel marks a ramp to a faster, higher route. Miss it and you drop back onto the road. Three stripes on the panel mean you must bring your own speed.
 
 **Beat yourself, then your friends.** Your best run races next to you as a ghost. Each track has bronze, silver and gold times, worked out from what that track demands, and platinum for a gold run with raiders on and not a single fall. When a run makes you proud, *Challenge* puts it in a link: whoever opens it races your ghost, with no account and no server involved.
 
-<p align="center"><img src="docs/forge.jpg" alt="Star Forge: molten metal pours on both sides of the track" width="49%"> <img src="docs/city.jpg" alt="Storm City: explosions between neon towers" width="49%"></p>
+<p align="center"><img src="docs/forge.jpg" alt="Star Forge: a running firefight between two fields of lava" width="49%"> <img src="docs/city.jpg" alt="Storm City: the road swings past a giant neon clock" width="49%"></p>
 
 ## The warlords
 
@@ -76,7 +76,7 @@ Win and you tear off a piece of their machine. It hangs from a chain behind your
 
 ## The Escape
 
-Three lives, one more for every safe exit (up to five), and a Harvester in a hurry: a bite costs you a quarter of your shield and, with no shield left, a life. Take the **quick route**, seven maps from seven worlds, different every time, or the **whole journey**, all 42 back to back, which you can leave at any workshop and pick up another day. Each keeps its own best run.
+Three lives, one more for every safe exit (up to five), and a Harvester in a hurry: a bite costs you a quarter of your shield and, with no shield left, a life. Take the **quick route**, seven maps from seven worlds, different every time, or the **whole journey**, every map back to back, which you can leave at any workshop and pick up another day. Each keeps its own best run.
 
 The ship grows as you go. Wrecks spill **scrap** that flies to you, and when the bar fills, one of your parts is welded a size bigger in the middle of the race. **Gates** hang two parts over the road, and you keep the one you fly through. In the **workshop** between maps you pick one of three. There are twenty parts, among them a heat lance, a rotary cannon, arc lightning, escort drones, a battering ram and a warp that takes you through walls. Twelve of them grow in three sizes, you can see every one of them bolted onto the ship, and the heavy ones shorten your jumps. Two maxed parts can fuse into something worse.
 
@@ -114,7 +114,7 @@ The strip along the bottom is the whole journey, in order, with the medals you h
 | 14 | **The Gullet** | Inside the machine, where floor, walls and ceiling are all track |
 
 <p align="center"><img src="docs/shipyard.jpg" alt="Frozen Shipyard: a hull turned into a tunnel" width="49%"> <img src="docs/jungle.jpg" alt="Colossal Jungle: the road runs along the back of a giant feathered serpent" width="49%">
-<img src="docs/forest.jpg" alt="White Forest: an ambush on the ice, with the frozen castle ahead" width="49%"> <img src="docs/moon.jpg" alt="Lunar Surface: a long, slow jump with the Earth ahead" width="49%">
+<img src="docs/forest.jpg" alt="White Forest: an ambush on the ice, with the frozen castle ahead" width="49%"> <img src="docs/moon.jpg" alt="Lunar Surface: raiders blow up in silence with the Earth ahead" width="49%">
 <img src="docs/swell.jpg" alt="Groundswell: racing through the barrel of a giant wave" width="49%"> <img src="docs/convoy.jpg" alt="The Convoy: raiders blow up beside the road trains at sunset" width="49%"></p>
 
 ## Under the hood

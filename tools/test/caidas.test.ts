@@ -1,15 +1,12 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict';
 import { LEVELS } from '../../src/levels/index.ts'; import { gates } from '../../src/render/street.ts'; import { aguanta, vuelta } from '../../src/run/vuelta.ts'; import { newState, step } from '../../src/sim/sim.ts';
-import { guardado } from '../bot/salidas.ts'; import { acerca, cayendo, decide, limpio, medallaDe, nueva, quedan, salta, vigila } from '../../src/run/vidas.ts';
+import { guardado } from '../bot/salidas.ts'; import { acerca, apremia, cayendo, decide, limpio, medallaDe, nueva, salta, vigila } from '../../src/run/caidas.ts';
 import { conserva } from '../../src/levels/medallas.ts'; import { sitio } from '../../src/run/caza.ts'; import { puntosDe } from '../../src/run/mods.ts'; import { falta, merecida } from '../../src/ui/cuenta.ts';
 const S = { checkpoints: true, raiders: true, slow: false, wideWindow: false };
 
-test('tres vidas: a la cuarta caída te alcanza', () => {
-  const c = nueva(), v: string[] = [], q = [quedan(c)]; for (let i = 0; i < 4; i++) { c.caidas++; v.push(decide(c, S)); q.push(quedan(c)); }
-  assert.deepEqual(v, ['vuelve', 'vuelve', 'vuelve', 'cazado']); assert.deepEqual(q, [3, 2, 1, 0, 0]);
-});
-test('sin enemigos se reaparece sin límite; sin puntos de control, cada caída empieza el mapa', () => {
-  const c = nueva(); c.caidas = 40; assert.equal(decide(c, { ...S, raiders: false }), 'vuelve'); assert.equal(decide(c, { ...S, checkpoints: false }), 'empieza'); assert.equal(decide(c, { ...S, checkpoints: false, raiders: false }), 'empieza');
+test('las caídas no tienen límite: al último control siempre; el mapa solo empieza otra vez si no hay ninguno al que volver', () => {
+  for (const raiders of [true, false]) { assert.equal(decide({ ...S, raiders }, true), 'vuelve'); assert.equal(decide({ ...S, raiders }, false), 'empieza'); for (const hay of [true, false]) assert.equal(decide({ ...S, raiders, checkpoints: false }, hay), 'empieza'); }
+  assert.deepEqual([apremia(S), apremia({ ...S, raiders: false }), apremia({ ...S, checkpoints: false })], [true, false, false]);
 });
 test('medallas: con caídas cuentan igual, el platino pide oro limpio y con enemigos, y las ayudas lo quitan todo', () => {
   const M = [60, 70, 80] as [number, number, number], con = (o: Partial<typeof S>, caidas = 0) => { const c = nueva(); vigila(c, { ...S, ...o }); vigila(c, S); c.caidas = caidas; return c; };
@@ -24,8 +21,8 @@ test('lo ganado no se pierde: el platino se conserva, vale los mismos puntos que
   s.best[id] = { time: 50, fuel: 9, chain: 1, shield: 25, medal: 4, assisted: false, date: '' }; s.best[otro] = { time: 70, fuel: 9, chain: 1, shield: 25, medal: 2, assisted: true, date: '' }; saveStore(s); const r = loadStore();
   assert.equal(r.best[id]!.medal, 4); assert.equal(r.best[otro]!.medal, 2); assert.equal(r.best[otro]!.assisted, true);
 });
-test('la máquina se acerca con cada caída y nunca más que a quien va despacio', () => {
-  for (const v of [30, 45, 60, 75, 90]) { const d = [0, 1, 2, 3].map((n) => acerca(sitio(v), n)); assert.equal(d[0], sitio(v)); for (let i = 1; i < 4; i++) assert.ok(d[i]! <= d[i - 1]! && d[i]! >= 26, `${v}: ${d}`); } assert.ok(acerca(sitio(75), 3) < 60);
+test('la máquina se acerca con cada caída seguida, nunca más que a quien va despacio, y a partir de la tercera ya no', () => {
+  for (const v of [30, 45, 60, 75, 90]) { const d = [0, 1, 2, 3].map((n) => acerca(sitio(v), n)); assert.equal(d[0], sitio(v)); for (let i = 1; i < 4; i++) assert.ok(d[i]! <= d[i - 1]! && d[i]! >= 26, `${v}: ${d}`); for (const n of [4, 40]) assert.equal(acerca(sitio(v), n), d[3]); } assert.ok(acerca(sitio(75), 3) < 60);
 });
 test('el reloj sigue al volver y la grabación no se rebobina', () => {
   const lv = LEVELS[4]!(), g = gates(lv).filter((a) => a.n)[1]!, cp = guardado(lv, g, 0, 60, 20), n = vuelta(lv, cp, 31.5); assert.equal(n.t, 31.5); assert.equal(vuelta(lv, cp).t, 20); assert.equal(vuelta(lv, newState(lv), 7).t, 7); step(lv, n, { dir: 0, jump: false, thr: 0 }); assert.ok(n.t > 31.5);

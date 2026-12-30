@@ -1,26 +1,17 @@
-/** Las vidas de un mapa suelto en el tablero: tres naves y la fauce, que avanza sobre ellas. En La Huida lo lleva pantallas.ts. */
+/** Las caídas de un mapa suelto, en el borde del monitor trasero. No quitan nada: es la cuenta de quien busca el platino. En La Huida, las vidas las lleva pantallas.ts. */
 import './tablero.css';
 import { L } from '../ui/i18n.ts';
-import { FAUCE, VIDA } from './dibujos.ts';
-import { VIDAS } from './vidas.ts';
 
-const fila = `<i class="roja"></i>${VIDA.repeat(VIDAS)}${FAUCE}`;
 /** Lo que el ensayo de `intro` pinta una vez antes de correr. */
-export const ENSAYO_VIDAS = `<div class="vd fin"><div class="vd-t" style="opacity:1">A</div><div class="vd-l muerde">${fila}</div></div>`;
+export const ENSAYO_CAIDAS = '<div class="caidas pop">1 A</div>';
 
 export class Tablero {
-  private e = document.createElement('div'); private l: HTMLElement; private t: HTMLElement; private naves: Element[]; private sitio = ''; private van = -1;
-  constructor(marco: HTMLElement) {
-    this.e.className = 'vd'; this.e.hidden = true; this.e.innerHTML = `<div class="vd-t" role="status"></div><div class="vd-l" role="img">${fila}</div>`; marco.appendChild(this.e);
-    this.t = this.e.firstElementChild as HTMLElement; this.l = this.e.lastElementChild as HTMLElement; this.naves = [...this.l.querySelectorAll('.hu-v')];
-  }
-  /** Quedan `n` vidas; nada si este mapa se juega sin ellas. Con `golpe`, se acaba de perder una. */
-  pon(n: number | null, golpe = false): void {
-    this.e.hidden = n === null; if (n === null) return; const van = VIDAS - n, otra = van !== this.van;
-    if (otra) { this.van = van; this.l.style.setProperty('--n', String(van)); this.naves.forEach((q, i) => q.classList.toggle('no', i < van)); this.e.classList.toggle('fin', n === 0); this.l.setAttribute('aria-label', L.hud.vidas(n)); }
-    if (!golpe) { this.t.classList.remove('va'); this.l.classList.remove('muerde'); return; }
-    if (otra) this.t.textContent = n ? L.hud.acerca : L.hud.ultima; else this.t.classList.remove('va'); // la cuarta: ya no avisa, te alcanza
-    for (const [q, c] of [[this.t, 'va'], [this.l, 'muerde']] as const) { if (!otra && c === 'va') continue; q.classList.remove(c); void q.offsetWidth; q.classList.add(c); }
+  private e = document.createElement('div'); private sitio = '';
+  constructor(marco: HTMLElement) { this.e.className = 'caidas'; this.e.hidden = true; this.e.setAttribute('role', 'status'); marco.appendChild(this.e); }
+  /** Van `n` caídas en esta vuelta; sin ninguna no se ve. Con `golpe`, la última acaba de ser ahora. */
+  pon(n: number, golpe = false): void {
+    this.e.hidden = !n; if (!n) return; const t = L.hud.caidas(n); if (this.e.textContent !== t) this.e.textContent = t;
+    this.e.classList.remove('pop'); if (golpe) { void this.e.offsetWidth; this.e.classList.add('pop'); }
   }
   /** Se queda pegado al borde de arriba del monitor trasero. */
   coloca(m: { x: number; y: number; w: number } | null): void {

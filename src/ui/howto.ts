@@ -336,14 +336,12 @@ export function shieldDiagram(host: HTMLElement): Diagram {
   };
 }
 
-/** 9. La Cosechadora en los mapas sueltos: por debajo de 250 km/h te caza; tres vidas. */
+/** 9. La Cosechadora en los mapas sueltos: por debajo de 250 km/h te caza. */
 export function harvesterDiagram(host: HTMLElement): Diagram {
   const s = svg(host), road = 186;
   const E = 0.66, pista = el(s, 'path', { class: 'ln' }), marcas = el(s, 'path', { class: 'faint' });
   const maq = cruda(s, COSECHADORA, { class: 'coz' }), tambor = maq.querySelector('.tam')!, mia = el(s, 'g'); cruda(mia, NAVE_LADO, { class: 'coz' });
   const vel = texto(s, 346, 52, 'big', 'end'), rot = texto(s, 346, 24, '', 'end');
-  const vidas = [0, 1, 2].map(i => cruda(s, NAVE_LADO, { class: 'coz', transform: `translate(${236 + i * 38} 86)` }));
-  texto(s, 346, 108, 'small', 'end', L.diagram.lives);
   const dura = 8;
   return {
     still: 4.3,
@@ -353,7 +351,6 @@ export function harvesterDiagram(host: HTMLElement): Diagram {
       ver(mia, !(muerde && Math.round(time * 14) % 2));
       pista.setAttribute('d', `M${(X + 12).toFixed(1)} ${road}H352`); let d = ''; for (let x = 352 - (corre % 16); x > X + 14; x -= 16) d += `M${x.toFixed(1)} ${road}l-5 7`; marcas.setAttribute('d', d);
       const v = Math.round(420 - 210 * cerca); vel.textContent = `${v} km/h`; vel.setAttribute('class', v < 250 ? 'big sigf' : 'big');
-      vidas.forEach((n, i) => ver(n, true, t > 4 && i === 2 ? 0.18 : 1));
       rot.textContent = t < 3.9 ? (v < 250 ? L.diagram.slowNear : L.diagram.safe) : muerde ? L.diagram.bite : L.diagram.fastFar;
     },
   };

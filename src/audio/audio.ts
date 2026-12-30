@@ -19,7 +19,7 @@ import { clamp, noiseBuffer } from './util.ts';
 import type { ShipParams } from './worklet.ts';
 
 export type { Volumes };
-export interface ShipAudio { speed: number /* m/s 0..100 */; load: number /* 0..1 */; airborne: boolean; airTime: number; fuel: number /*0..1*/; boost: number /*0..1*/; tunnel: number /*0..1 enclosed*/; alive: boolean; vx: number; /** Velocidad real en m/s, sin comprimir, y vertical. */ v?: number; vy?: number }
+export interface ShipAudio { speed: number /* m/s 0..100 */; load: number /* 0..1 */; airborne: boolean; airTime: number; fuel: number /*0..1*/; boost: number /*0..1*/; tunnel: number /*0..1 enclosed*/; alive: boolean; vx: number; /** Velocidad real en m/s, sin comprimir, y vertical. */ v?: number; vy?: number; /** `false` con la carrera ya acabada: el motor se apaga detrás de los resultados. */ corre?: boolean }
 export type AudioEvent =
   | { t: 'jump'; q: number /*0..1 rebound quality*/; chain: number } | { t: 'land'; v: number /*fall speed m/s*/; surf: string } | { t: 'graze' } | { t: 'near' } | { t: 'trozo'; n: number } | { t: 'suelda' } | { t: 'cell' } | { t: 'crash' } | { t: 'fall' } | { t: 'boost' } | { t: 'cruza' | 'cruce' /* en el tubo: sale hacia el otro lado, y pasa por el centro */ } | { t: 'shatter' } | { t: 'rama' /* una hoja te lanza */ } | { t: 'collapse'; pan: number; dist: number } | { t: 'machine'; kind: 'press' | 'blade' | 'crane'; pan: number; dist: number } | { t: 'launch'; v: number /* m/s hacia arriba */ } | { t: 'barrier' /* se rompe la barrera: onda a 86 y 104 m/s */ } | { t: 'shot' | 'boom' | 'ram' | 'zap' | 'pasa' | 'bocina' | 'bramido' | 'crujido' | /* el duelo */ 'arpon' | 'mazazo' | 'risa' | 'muerte'; pan: number; dist: number; mine?: boolean; /** Tamaño de la explosión (1, un coche; 4, el Caudillo). Si viene, `dist` es metros partido por su raíz. */ k?: number } | { t: 'ataque'; k: Ataque['k']; /** De dónde viene, de -1 a 1. */ pan: number } | { t: 'escudo'; k: 'salta' | 'vuelve'; /** Al saltar, puntos que quedan; al volver, placas que van. */ n: number; side: number } | { t: 'thunder'; dist: number } | { t: 'finish' } | { t: 'lowfuel' } | { t: 'empty' } | { t: 'tilt' } | { t: 'ui'; k: 'move' | 'ok' | 'back' };
 
@@ -137,6 +137,7 @@ export class GameAudio {
     // en el aire sin haber saltado y subiendo: lo ha lanzado una rampa
     if (s.airborne && !this.flying && s.alive && (s.vy ?? 0) > 5 && this.ctx!.currentTime - this.jumpAt > 0.25) this.event({ t: 'launch', v: s.vy! }); this.flying = s.airborne;
     if (this.music) this.music.vuelo = s.airborne && s.alive && (this.music.vuelo || s.airTime > 0.8 || (s.airTime > 0.12 && (s.vy ?? 0) > 9));
+    this.graph.motor(!this.paused && s.corre !== false, s.corre === false ? 0.35 : 0.05);
     this.graph.ship?.port.postMessage(this.params);
     this.graph.setTunnel(clamp(s.tunnel, 0, 1));
     this.tickBeat();
@@ -264,7 +265,7 @@ export class GameAudio {
   }
 
   /** Fuera de la carrera no quedan motores, viento ni máquina. */
-  private hush(): void { this.passers?.silence(); this.rush?.silence(); this.mar?.calla(); this.avisos?.silencio(); this.descenso?.calla(); this.medio?.calla(); this.roar(0); }
+  private hush(): void { this.graph?.motor(false); this.passers?.silence(); this.rush?.silence(); this.mar?.calla(); this.avisos?.silencio(); this.descenso?.calla(); this.medio?.calla(); this.roar(0); }
 
   menuMusic(): void {
     if (this.mode === 'menu' && this.music) return;
@@ -287,7 +288,7 @@ export class GameAudio {
     if (p === this.paused) return;
     this.paused = p;
     if (!this.ctx || !this.graph) return;
-    this.graph.setPaused(p);
+    this.graph.setPaused(p); if (p) this.graph.motor(false);
     // The song holds its place while the game is paused.
     if (p) this.pausedAt = this.ctx.currentTime;
     else if (this.pausedAt) {

@@ -21,7 +21,7 @@ export interface HudState { speed: number; thr: number; fuel: number; shield: nu
 import { Cockpit } from './cabina.ts';
 import type { WorldLook } from '../render/worlds.ts';
 import { avisoPiezas, bandaHuida } from '../run/pantallas.ts';
-import { ENSAYO_VIDAS, Tablero } from '../run/tablero.ts';
+import { ENSAYO_CAIDAS, Tablero } from '../run/tablero.ts';
 import type { ModId } from '../run/mods.ts';
 import { type FichaReto, firma } from '../run/pantallasReto.ts'; import { TR } from '../run/textosReto.ts';
 
@@ -351,7 +351,7 @@ export class Ui {
     this.relabel(); this.tablero = new Tablero(root);
   }
   private tablero!: Tablero;
-  /** Vidas del mapa suelto; nada si se juega sin ellas. */ vidas(n: number | null, golpe = false): void { this.tablero.pon(n, golpe); }
+  /** Caídas de la vuelta en un mapa suelto. Con `golpe`, acaba de haber una. */ caidas(n: number, golpe = false): void { this.tablero.pon(n, golpe); }
 
   /** Tramos que exigen velocidad: el aviso sale bajo la brújula y se pone verde al alcanzarla. */
   private sprints: { s0: number; e: number; s1: number; v: number }[] = [];
@@ -422,7 +422,7 @@ export class Ui {
     this.introEl.innerHTML = `<div class="meta"><span>${L.levels.world(numeroDe(info.world))}</span><span>${L.worlds[info.world] ?? ''}</span>${tramo ? `<span>${tramo}</span>` : ''}</div><h2>${esc(levelName(info.id, info.name))}</h2>${info.aviso ? `<p class="gran">${esc(L.avisos[info.aviso] ?? '')}</p>` : `<p>${esc(levelHint(info.id, info.hint))}</p>`}`;
     this.flash(this.introEl, 5000);
     // con la pantalla aún en negro se pintan una vez las capas que luego aparecen de golpe: si no, el navegador compila sus degradados en plena carrera (330 ms parado)
-    const e = div('ec-hud ensayo', `<div class="caidos pop">1</div><div class="jefe trozos" style="--n:6"><small>A</small><strong>A</strong><i><b></b></i></div><div class="duelo dado" data-f="3"><strong>A</strong><div><i></i><i class="salta"></i><i class="roto"></i></div><em>¡A!</em></div><div class="duelo" data-f="1" style="top:30%"><strong>A</strong><div><i></i></div><em>A</em></div><div class="prisa si">0</div><i class="golpe izq"></i><i class="golpe der"></i><i class="golpe der seco"></i><div class="sinesc si">${L.hud.noShield}</div><div class="control show"><em></em><div><small>A</small><strong>1<sub>/2</sub></strong></div><p>A <b>0</b><u class="bien">−0</u></p></div><div class="ec-death" style="opacity:1"><b>A</b><div class="line"><i></i></div><span>0</span></div><div class="ec-toasts"><div class="ec-toast good">A</div><div class="ec-toast warn">A</div></div>${ENSAYO_VIDAS}${this.ensayo}`, this.el);
+    const e = div('ec-hud ensayo', `<div class="caidos pop">1</div><div class="jefe trozos" style="--n:6"><small>A</small><strong>A</strong><i><b></b></i></div><div class="duelo dado" data-f="3"><strong>A</strong><div><i></i><i class="salta"></i><i class="roto"></i></div><em>¡A!</em></div><div class="duelo" data-f="1" style="top:30%"><strong>A</strong><div><i></i></div><em>A</em></div><div class="prisa si">0</div><i class="golpe izq"></i><i class="golpe der"></i><i class="golpe der seco"></i><div class="sinesc si">${L.hud.noShield}</div><div class="control show"><em></em><div><small>A</small><strong>1<sub>/2</sub></strong></div><p>A <b>0</b><u class="bien">−0</u></p></div><div class="ec-death" style="opacity:1"><b>A</b><div class="line"><i></i></div><span>0</span></div><div class="ec-toasts"><div class="ec-toast good">A</div><div class="ec-toast warn">A</div></div>${ENSAYO_CAIDAS}${this.ensayo}`, this.el);
     e.setAttribute('aria-hidden', 'true'); u.root.classList.add('previa'); setTimeout(() => { u.root.classList.remove('previa'); e.remove(); }, 800);
   }
 
