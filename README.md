@@ -18,6 +18,8 @@
   <a href="https://github.com/N3BB3Z4R/stellar-zero/actions/workflows/pages.yml"><img src="https://github.com/N3BB3Z4R/stellar-zero/actions/workflows/pages.yml/badge.svg" alt="Deploy status"></a>
 </p>
 
+<p align="center"><a href="https://n3bb3z4r.github.io/stellar-zero/"><img src="docs/gameplay.webp" alt="Eleven seconds of play: a dogfight while the flood breaks on both sides of the road, a vault of lava, a tunnel inside an avalanche and a wave that folds over the city" width="80%"></a></p>
+
 You fly a ship welded together from scrap, on roads hung over nothing. Behind you comes the **Harvester**, a rolling fortress that chews up the track as it goes. Drop below 250 km/h and it starts closing in; stay there and it swallows you. Around you, gangs of raiders dive, shoot, crash and burn. Ahead, there is always a gap that looks too wide.
 
 <p align="center"><img src="docs/harvester.jpg" alt="Too slow: the Harvester's teeth close over the ship" width="80%"></p>
