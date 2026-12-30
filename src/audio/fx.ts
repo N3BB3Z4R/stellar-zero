@@ -267,6 +267,12 @@ export function playEvent(ctx: BaseAudioContext, out: AudioNode, e: AudioEvent, 
     case 'lowfuel':
       for (let i = 0; i < 2; i++) tone(ctx, out, t + i * 0.16, { type: 'square', f: 988, gain: 0.09, hold: 0.05, decay: 0.05, lp: 3000 });
       break;
+    case 'tos':
+      for (const [d, g] of [[0, 1], [0.11, 0.7], [0.27, 0.45]] as const) {
+        noise(ctx, out, t + d, { type: 'lowpass', f: 1500 * g + 300, to: 140, gain: 0.34 * g, attack: 0.004, decay: 0.09 });
+        tone(ctx, out, t + d, { type: 'sawtooth', f: 92 * g + 30, to: 38, glide: 0.08, gain: 0.2 * g, decay: 0.1, lp: 700 });
+      }
+      break;
     case 'empty':
       for (let i = 0; i < 4; i++) tone(ctx, out, t + i * (0.14 + i * 0.03), { type: 'square', f: 520 * Math.pow(0.8, i), to: 430 * Math.pow(0.8, i), gain: 0.1, decay: 0.12, lp: 1800 });
       break;

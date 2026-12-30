@@ -98,7 +98,7 @@ const events: [string, () => AudioEvent][] = [
   ['Rotura', () => ({ t: 'shatter' })], ['Derrumbe', () => ({ t: 'collapse', pan: -0.4, dist: 20 })],
   ['Prensa', () => ({ t: 'machine', kind: 'press', pan: 0.3, dist: 10 })], ['Cuchilla', () => ({ t: 'machine', kind: 'blade', pan: -0.3, dist: 10 })],
   ['Grúa', () => ({ t: 'machine', kind: 'crane', pan: 0, dist: 10 })], ['Trueno', () => ({ t: 'thunder', dist: 200 })],
-  ['Meta', () => ({ t: 'finish' })], ['Poco combustible', () => ({ t: 'lowfuel' })], ['Depósito vacío', () => ({ t: 'empty' })],
+  ['Meta', () => ({ t: 'finish' })], ['Poco combustible', () => ({ t: 'lowfuel' })], ['Depósito vacío', () => ({ t: 'empty' })], ['Turbo sin salir', () => ({ t: 'tos' })],
   ['Inclinación', () => ({ t: 'tilt' })], ['Menú: mover', () => ({ t: 'ui', k: 'move' })], ['Menú: aceptar', () => ({ t: 'ui', k: 'ok' })], ['Menú: volver', () => ({ t: 'ui', k: 'back' })],
 ];
 for (const [name, go] of [['Avispa de frente', () => foe('wasp', 4, 2.6, -180, 0, 107, 3)], ['Tres avispas', () => { for (let i = 0; i < 3; i++) foe('wasp', (i - 1) * 7 + 2, 3, -190 - i * 17, 0, 107, 3.5); }], ['Mastín te adelanta', () => foe('hound', -4.2, 0.3, 70, 0, -28, 6)], ['Camión te adelanta', () => foe('truck', 4.6, 0.4, 60, 0, -18, 7)], ['Buitre cruza', () => foe('vulture', -80, 8, -14, 34, 0, 5)]] as const) button('events', name, go);

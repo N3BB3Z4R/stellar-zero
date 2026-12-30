@@ -27,6 +27,7 @@ const es = {
     toque: { left: 'Pulgar izquierdo ←', right: 'Pulgar izquierdo →', up: 'Pulgar izquierdo ↑', down: 'Pulgar izquierdo ↓', jump: 'Mitad derecha', turbo: 'Botón TURBO', warp: 'Botón WARP', restart: 'En la pausa', pause: 'Arriba a la derecha' },
     gas: 'ACELERA', freno: 'FRENA', salta: 'SALTA', girar: 'Girar', acelerar: 'Acelerar y frenar',
   },
+  salida: { gas: 'ACELERA', gasta: (n: number): string => `gasta ${n} veces más combustible`, primero: 'Primero, acelera', depo: 'Combustible' },
   menu: { resume: 'Continuar', start: 'Empezar', levels: 'Niveles', settings: 'Ajustes', howto: 'Cómo se juega', back: 'Volver' },
   run: {
     title: 'La Huida', lema: 'Siete mundos seguidos con la Cosechadora detrás.', reglas: [['3', 'vidas', 'Cada mapa te da una más, hasta cinco. Vuelves en el último control.'], ['1 de 3', 'mejoras', 'Una en cada taller y otra en cada puerta. La chatarra de los derribos las hace crecer.'], ['0 m', 'no te dejes alcanzar', 'Si te muerde, pierdes un cuarto del escudo. Sin escudo, una vida.']] as [string, string, string][],
@@ -176,6 +177,7 @@ const en: Dict = {
     toque: { left: 'Left thumb ←', right: 'Left thumb →', up: 'Left thumb ↑', down: 'Left thumb ↓', jump: 'Right half', turbo: 'TURBO button', warp: 'WARP button', restart: 'In the pause menu', pause: 'Top right' },
     gas: 'FASTER', freno: 'BRAKE', salta: 'JUMP', girar: 'Steer', acelerar: 'Speed up and brake',
   },
+  salida: { gas: 'ACCELERATE', gasta: (n) => `burns fuel ${n} times faster`, primero: 'Get moving first', depo: 'Fuel' },
   menu: { resume: 'Continue', start: 'Start', levels: 'Levels', settings: 'Settings', howto: 'How to play', back: 'Back' },
   run: {
     title: 'The Escape', lema: 'Seven worlds in a row with the Harvester behind you.', reglas: [['3', 'lives', 'Each map gives you one more, up to five. You come back at the last gate.'], ['1 of 3', 'upgrades', 'One in every workshop, one at every gate. Scrap from wrecks makes them grow.'], ['0 m', "don't get caught", 'A bite costs a quarter of your shield. With no shield left, a life.']],

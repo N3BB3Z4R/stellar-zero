@@ -12,7 +12,7 @@ export const T = {
   vMin: 30, vCruise: 60, vMax: 110, vSoft: 80, vBoost: 100, vTurbo: 135, thrustUp: 24, thrustTop: 14, loose: 0.018, looseMin: 0.22, thrustDown: 34, follow: 40, /** lo que tira al reaparecer */ sale: 14, boostAccel: 70, boostDecay: 12, vBrake: 32, brakeDecel: 62,
   // por encima de vSoft la nave se vuelve nerviosa: cada m/s de más quita agarre lateral (loose) hasta looseMin
   // combustible y escudo
-  turboDrain: 5, turboAccel: 45, bigAir: 1.5, bigLandFuel: 3,
+  turboDrain: 5, turboAccel: 45, /** por debajo de esta velocidad el turbo no prende: primero se acelera. Se mira al leer los mandos (game.ts), no en la física */ turboDesde: 20, bigAir: 1.5, bigLandFuel: 3,
   tank: 100, drain: 1, drainFast: 0.15, cellFuel: 25, nearFuel: 1, emptyTime: 4, shield: 100, emberEvery: 0.7, grazeCooldown: 1, /** lo que quita un golpe normal y uno gordo; una placa es un cuarto */ golpe: 25, golpeGordo: 50, placa: 25, /** segundos sin daño hasta empezar a recuperarse, cada cuánto vuelve una placa, lo que tarda en subir y hasta dónde llega solo */ calma: 6, placaCada: 3, placaSube: 1, solo: 50, /** lo que da por segundo la franja azul */ franja: 50,
   // choque: un 15 % menor que la nave visible
   // manejo nuevo (Level.perfil): lo que se ve en la pista, cuestas, crestas y curvas, se nota. Ver tools/ref/plan/MANEJO.md

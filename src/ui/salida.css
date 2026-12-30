@@ -1,0 +1,46 @@
+/* Salida parada: el gesto en grande y, al lado, el turbo con candado. Cian y blanco, lo nuestro. */
+.salida { position: absolute; left: 50%; bottom: 18.4%; translate: -50% 0; display: flex; align-items: stretch; gap: .5em; font: 700 clamp(14px, 1.35vw, 24px)/1.1 var(--cond); opacity: 0; white-space: nowrap; }
+.salida[hidden] { display: none; }
+.salida.si { animation: sa-entra 260ms 340ms ease-out both; }
+.salida.ya { animation: sa-sale 280ms ease-in both; }
+.salida > div { display: flex; align-items: center; background: rgb(6 19 26 / .78); border: 1px solid rgb(120 235 255 / .4); }
+.salida .sa-gas { gap: .5em; padding: .3em 1.1em .3em .6em; border-color: rgb(120 235 255 / .9); }
+.salida .sa-gas b { font-size: 1.75em; font-weight: 800; letter-spacing: .05em; color: #fff; }
+.salida svg { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.salida .sa-gas svg { height: 3em; color: #7cecff; } .salida .sa-gas svg.fle { height: 1em; color: #06131a; stroke-width: 3.6; }
+.salida .po { fill: #7cecff; stroke: none; animation: sa-sube 1.3s ease-in-out infinite; }
+.salida text.po { fill: #06131a; font-size: 14px; font-weight: 800; text-anchor: middle; }
+.salida .fl { stroke-width: 4; animation: sa-late 1.3s ease-in-out infinite; }
+.salida kbd { display: inline-grid; place-items: center; min-width: 1.7em; padding: .12em .4em; font: inherit; color: #06131a; background: #dffaff; border: 0; border-bottom: .16em solid #6fb9c8; border-radius: 4px; text-shadow: none; }
+.salida .sa-gas kbd { font-size: 1.75em; animation: sa-tecla 1.3s ease-in-out infinite; }
+.salida .sa-tb { display: grid; grid-template-columns: auto auto; column-gap: .6em; align-content: center; padding: .3em .9em; color: #b8c6c9; }
+.salida .sa-tb svg { grid-row: 1 / 3; align-self: center; height: 1.7em; color: #ffd27a; }
+.salida .sa-tb span { display: flex; align-items: center; gap: .45em; letter-spacing: .08em; }
+.salida .sa-tb kbd { background: #93a7ac; border-color: #56686d; }
+.salida .sa-tb em { font-style: normal; font-weight: 500; font-size: .84em; margin-top: .25em; }
+.salida.no .sa-tb { animation: sa-niega 420ms ease-out; border-color: #ffd27a; }
+.salida.no .sa-tb em { color: #ffd27a; font-weight: 700; }
+@keyframes sa-entra { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@keyframes sa-sale { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(26px) scale(1.12); } }
+@keyframes sa-sube { 0%, 15% { transform: none; } 45%, 75% { transform: translateY(-11px); } 100% { transform: none; } }
+@keyframes sa-late { 0%, 15% { opacity: .3; } 45%, 75% { opacity: 1; } 100% { opacity: .3; } }
+@keyframes sa-tecla { 0%, 15% { transform: none; } 45%, 75% { transform: translateY(.1em); background: #7cecff; } 100% { transform: none; } }
+@keyframes sa-niega { 0%, 100% { transform: none; } 15%, 55% { transform: translateX(-9px); } 35%, 75% { transform: translateX(9px); } }
+
+/* Lo que bebe el turbo: el depósito que baja y, en blanco, lo que va en esta tirada. */
+.bebe { position: absolute; left: 50%; bottom: 18.6%; padding: .45em .6em .55em; background: linear-gradient(90deg, transparent, rgb(6 19 26 / .62) 9%, rgb(6 19 26 / .62) 91%, transparent); translate: -50% 0; box-sizing: border-box; width: clamp(220px, 27vw, 500px); font: 800 clamp(13px, 1.15vw, 21px)/1 var(--cond); letter-spacing: .08em; color: #dffaff; opacity: 0; transition: opacity 120ms; }
+.bebe.si { opacity: 1; transition-duration: 60ms; }
+.bebe p { display: flex; justify-content: space-between; margin: 0 0 .3em; text-transform: uppercase; }
+.bebe p b { font-style: italic; color: #7cecff; } .bebe p span { font-variant-numeric: tabular-nums; }
+.bebe div { position: relative; height: .62em; overflow: hidden; background: rgb(6 19 26 / .72); box-shadow: 0 0 0 1px rgb(120 235 255 / .5); }
+.bebe i { position: absolute; inset: 0; transform-origin: 0 50%; }
+.bebe .q { background: #38d6f5; } .bebe .g { background: #fff; opacity: .85; }
+.bebe.poco p, .bebe.poco p b { color: #ff8a70; } .bebe.poco .q { background: #ff3b1f; } .bebe.poco div { box-shadow: 0 0 0 1px rgb(255 90 60 / .8); }
+.bebe em { position: absolute; left: 50%; bottom: 0; font-size: 2em; font-style: italic; white-space: nowrap; text-shadow: 0 0 .3em rgb(0 0 0 / .9); opacity: 0; } .bebe em small { margin-left: .4em; font-size: .5em; text-transform: uppercase; }
+.bebe.fin { opacity: 1; background: none; } .ec-hud:has(.bebe.si) .sinesc { bottom: 27%; }
+.bebe.fin > :not(em) { opacity: 0; transition: opacity 200ms; }
+.bebe.fin em { animation: be-cifra 1s ease-out both; }
+@keyframes be-cifra { 0% { opacity: 0; transform: translate(-50%, 0) scale(1.5); } 14%, 60% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; transform: translate(-50%, 24px); } }
+/* con los dedos, la palanca y los botones ocupan las esquinas y el panel es más bajo */
+.ec.dedos .salida { bottom: 13%; font-size: clamp(11px, 1.6vw, 16px); } .ec.dedos .bebe { bottom: 14%; width: clamp(150px, 26vw, 260px); }
+@media (orientation: portrait) { .ec.dedos .salida { bottom: 34%; flex-direction: column; align-items: center; font-size: 14px; } .ec.dedos .bebe { bottom: 34%; width: 50vw; } }

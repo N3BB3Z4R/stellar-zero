@@ -10,7 +10,7 @@ const ve = (ok: boolean, que: string, d?: unknown) => { if (!ok) mal++; console.
 const tecla = async (k: string, n = 1) => { for (let i = 0; i < n; i++) { await p.keyboard.press(k); await p.waitForTimeout(90); } };
 /** Pulsa hasta que el menú lo ha leído y suelta hasta que lo ha visto suelto: con la máquina cargada, por tiempo se pierden toques o se repiten. */
 const boton = async (k: number, n = 1) => { for (let i = 0; i < n; i++) for (const si of [1, 0]) { await p.evaluate(([k, si]) => { (window as any).__b[k!] = si; }, [k, si]); await p.waitForFunction((si) => { const u = (window as any).__ec.ui; return !u.screen || !!u.padPrev.size === !!si; }, si, { timeout: 5000 }).catch(() => 0); if (!si) await p.waitForTimeout(60); } };
-const corre = () => p.waitForFunction(() => (window as any).__ec.mode === 'run', undefined, { timeout: 60000 }).then(() => 1, () => 0);
+const corre = () => p.waitForFunction(() => ((g: any) => (g?.quieta && g.introT > 1 && g.sal(), g?.mode === 'run'))((window as any).__ec), undefined, { timeout: 60000 }).then(() => 1, () => 0);
 const saca = async () => { await p.waitForTimeout(500); await p.screenshot({ path: `tools/shots/out/m_${que.slice(0, 5)}_${++foto}.jpg`, type: 'jpeg', quality: 85 }); };
 if (que === 'teclado' || que === 'mando') {
   const M = que === 'mando'; if (M) await p.addInitScript(() => { (window as any).__mando = 1; });

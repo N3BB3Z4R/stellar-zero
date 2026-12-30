@@ -21,7 +21,7 @@ import type { ShipParams } from './worklet.ts';
 export type { Volumes };
 export interface ShipAudio { speed: number /* m/s 0..100 */; load: number /* 0..1 */; airborne: boolean; airTime: number; fuel: number /*0..1*/; boost: number /*0..1*/; tunnel: number /*0..1 enclosed*/; alive: boolean; vx: number; /** Velocidad real en m/s, sin comprimir, y vertical. */ v?: number; vy?: number; /** `false` con la carrera ya acabada: el motor se apaga detrás de los resultados. */ corre?: boolean }
 export type AudioEvent =
-  | { t: 'jump'; q: number /*0..1 rebound quality*/; chain: number } | { t: 'land'; v: number /*fall speed m/s*/; surf: string } | { t: 'graze' } | { t: 'near' } | { t: 'trozo'; n: number } | { t: 'suelda' } | { t: 'cell' } | { t: 'crash' } | { t: 'fall' } | { t: 'boost' } | { t: 'cruza' | 'cruce' /* en el tubo: sale hacia el otro lado, y pasa por el centro */ } | { t: 'shatter' } | { t: 'rama' /* una hoja te lanza */ } | { t: 'collapse'; pan: number; dist: number } | { t: 'machine'; kind: 'press' | 'blade' | 'crane'; pan: number; dist: number } | { t: 'launch'; v: number /* m/s hacia arriba */ } | { t: 'barrier' /* se rompe la barrera: onda a 86 y 104 m/s */ } | { t: 'shot' | 'boom' | 'ram' | 'zap' | 'pasa' | 'bocina' | 'bramido' | 'crujido' | /* el duelo */ 'arpon' | 'mazazo' | 'risa' | 'muerte'; pan: number; dist: number; mine?: boolean; /** Tamaño de la explosión (1, un coche; 4, el Caudillo). Si viene, `dist` es metros partido por su raíz. */ k?: number } | { t: 'ataque'; k: Ataque['k']; /** De dónde viene, de -1 a 1. */ pan: number } | { t: 'escudo'; k: 'salta' | 'vuelve'; /** Al saltar, puntos que quedan; al volver, placas que van. */ n: number; side: number } | { t: 'thunder'; dist: number } | { t: 'finish' } | { t: 'lowfuel' } | { t: 'empty' } | { t: 'tilt' } | { t: 'ui'; k: 'move' | 'ok' | 'back' };
+  | { t: 'jump'; q: number /*0..1 rebound quality*/; chain: number } | { t: 'land'; v: number /*fall speed m/s*/; surf: string } | { t: 'graze' } | { t: 'near' } | { t: 'trozo'; n: number } | { t: 'suelda' } | { t: 'cell' } | { t: 'crash' } | { t: 'fall' } | { t: 'boost' } | { t: 'cruza' | 'cruce' /* en el tubo: sale hacia el otro lado, y pasa por el centro */ } | { t: 'shatter' } | { t: 'rama' /* una hoja te lanza */ } | { t: 'collapse'; pan: number; dist: number } | { t: 'machine'; kind: 'press' | 'blade' | 'crane'; pan: number; dist: number } | { t: 'launch'; v: number /* m/s hacia arriba */ } | { t: 'barrier' /* se rompe la barrera: onda a 86 y 104 m/s */ } | { t: 'shot' | 'boom' | 'ram' | 'zap' | 'pasa' | 'bocina' | 'bramido' | 'crujido' | /* el duelo */ 'arpon' | 'mazazo' | 'risa' | 'muerte'; pan: number; dist: number; mine?: boolean; /** Tamaño de la explosión (1, un coche; 4, el Caudillo). Si viene, `dist` es metros partido por su raíz. */ k?: number } | { t: 'ataque'; k: Ataque['k']; /** De dónde viene, de -1 a 1. */ pan: number } | { t: 'escudo'; k: 'salta' | 'vuelve'; /** Al saltar, puntos que quedan; al volver, placas que van. */ n: number; side: number } | { t: 'thunder'; dist: number } | { t: 'finish' } | { t: 'lowfuel' } | { t: 'tos' /* turbo sin haber salido: el motor se ahoga */ } | { t: 'empty' } | { t: 'tilt' } | { t: 'ui'; k: 'move' | 'ok' | 'back' };
 
 const LOOKAHEAD = 0.18;
 /** Lo que tiene que golpear: va por fuera del compresor de la cama. */
@@ -87,7 +87,7 @@ export class GameAudio {
       void this.prepara();
       const pending = this.mode;
       if (pending === 'menu') this.menuMusic();
-      else if (pending === 'game') this.startMusic(this.pendingSimTime);
+      else if (pending === 'game') { if (this.aguarda) this.espera(); else this.startMusic(this.pendingSimTime); }
       try {
         const url = (await import('./worklet.ts?worker&url')).default;
         const base = (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
@@ -209,9 +209,19 @@ export class GameAudio {
 
   private latency(): number { return this.ctx?.outputLatency || 0; }
 
+  private aguarda = false;
+  /** La nave espera parada en la salida: suenan el mundo y el motor al ralentí; la canción entra con `startMusic`, al acelerar. */
+  espera(): void {
+    const wasMenu = this.mode === 'menu';
+    this.mode = 'game'; this.aguarda = true;
+    if (!this.ctx || !this.graph) return;
+    if (wasMenu || !this.ambience) this.applyWorld();
+    this.music?.release(this.ctx.currentTime); this.music = null; this.beat = -1;
+  }
+
   startMusic(simTime: number): void {
     const wasMenu = this.mode === 'menu';
-    this.mode = 'game';
+    this.mode = 'game'; this.aguarda = false;
     this.pendingSimTime = simTime;
     if (!this.ctx || !this.graph) return;
     if (wasMenu || !this.ambience) this.applyWorld();

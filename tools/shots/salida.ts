@@ -1,0 +1,23 @@
+// Salida parada y turbo que se ve gastar, con teclado y con mando de mentira. Uso: node tools/shots/salida.ts [puerto] [nivel]   → out/sal_*.jpg y BIEN/MAL por paso
+import { chromium } from 'playwright-core';
+const [, , P = '5180', lv = '0'] = process.argv, b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-unsafe-webgpu', '--ignore-gpu-blocklist', '--mute-audio', '--autoplay-policy=no-user-gesture-required'] });
+const p = await b.newPage({ viewport: { width: 1600, height: 900 } }), seen = new Set<string>(); let mal = 0;
+p.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') seen.add(m.text().slice(0, 300)); }); p.on('pageerror', (e) => seen.add('[excepción] ' + e.message));
+await p.addInitScript(() => { const g = { axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })), connected: true, mapping: 'standard', index: 0, id: 'prueba' }; (window as any).__pad = g; navigator.getGamepads = () => [g as any, null, null, null]; });
+const dt = (n: number) => p.waitForTimeout(n), boton = (n: number, v: boolean) => p.evaluate(([n, v]) => { const q = (window as any).__pad.buttons[n as number]; q.pressed = v; q.value = v ? 1 : 0; }, [n, v] as const), eje = (v: number) => p.evaluate((v) => { (window as any).__pad.axes[1] = v; }, v);
+const E = () => p.evaluate(() => { const g = (window as any).__ec, c = document.querySelector('.salida') as HTMLElement, q = document.querySelector('.bebe:not(.ensayo *)') as HTMLElement; return { modo: g.mode, t: g.st.t, s: g.st.s, v: g.st.v, turbo: g.st.turbo, fuel: g.st.fuel, cartel: !c.hidden && !c.classList.contains('ya'), dice: c.innerText.replace(/\s+/g, ' '), barra: q.className, cifra: q.querySelector('em')!.textContent, canta: !!g.audio.music }; });
+const ok = async (s: string, f: (e: Awaited<ReturnType<typeof E>>) => boolean) => { const e = await E(), si = f(e); if (!si) mal++; console.log(si ? 'BIEN' : 'MAL ', s, si ? '' : JSON.stringify(e)); }, foto = (n: string) => p.screenshot({ path: `tools/shots/out/sal_${n}.jpg`, type: 'jpeg', quality: 88 });
+await p.goto(`http://localhost:${P}/?q=2&nivel=${lv}`); await p.waitForFunction(() => (window as any).__ec?.mode === 'intro' && !(window as any).__ec.busy, null, { timeout: 90000 });
+await dt(2500); await ok('espera quieta, sin reloj ni canción', (e) => e.modo === 'intro' && e.t === 0 && e.v === 0 && e.cartel && !e.canta); await foto('teclado');
+const K = await p.evaluate(() => (window as any).__ec.store.settings.keys), up = K.up[0], tb = K.turbo[0];
+await p.keyboard.down(tb); await dt(150); await ok('turbo en la salida: no sale y lo dice', (e) => e.modo === 'intro' && !e.turbo && /moving|acelera/i.test(e.dice)); await foto('niega'); await p.keyboard.up(tb);
+await p.keyboard.press('Escape'); await dt(400); await ok('pausa en la salida', (e) => e.modo === 'pause'); await p.keyboard.press('Escape'); await dt(500); await ok('al volver sigue esperando', (e) => e.modo === 'intro' && e.cartel && e.t === 0);
+await p.keyboard.down(up); await dt(120); await ok('arriba: sale, con reloj y canción', (e) => e.modo === 'run' && e.t > 0 && !e.cartel && e.canta); await p.keyboard.up(up);
+await p.keyboard.down(tb); await dt(100); await ok('por debajo de 20 m/s no hay turbo', (e) => e.v >= 20 || !e.turbo); await dt(900); await ok('en marcha prende y sale la barra', (e) => e.turbo && /\bsi\b/.test(e.barra)); await foto('turbo');
+await p.keyboard.up(tb); await dt(260); await ok('al soltar, la cifra', (e) => !e.turbo && /fin/.test(e.barra) && /−\d/.test(e.cifra!)); await foto('cifra');
+await p.keyboard.press(K.restart[0]); await dt(700); await ok('reiniciar: otra vez quieta', (e) => e.modo === 'intro' && e.t === 0 && e.cartel && !e.canta);
+await p.keyboard.down(up); await dt(500); await p.keyboard.press(K.restart[0]); await dt(250); await ok('reiniciar con el gas apretado: sale sin esperar', (e) => e.modo === 'run' && e.t < 0.4); await p.keyboard.up(up);
+await boton(8, true); await dt(100); await boton(8, false); await dt(600); await ok('mando: reinicia y espera', (e) => e.modo === 'intro' && e.cartel && e.t === 0 && e.v === 0); await foto('mando');
+await boton(7, true); await dt(140); await ok('mando: RT no sale y lo dice', (e) => e.modo === 'intro' && /moving|acelera/i.test(e.dice)); await foto('mando_rt'); await boton(7, false);
+await eje(-1); await dt(700); await boton(7, true); await dt(500); await ok('mando: palanca y luego RT, turbo', (e) => e.modo === 'run' && e.turbo); await p.evaluate(() => { (window as any).__ec.st.fuel = 24; }); await dt(200); await foto('poco');
+console.log([...seen].join('\n') || 'consola limpia', mal ? `· ${mal} mal` : '· todo bien'); await b.close();

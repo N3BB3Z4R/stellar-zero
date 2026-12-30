@@ -57,6 +57,7 @@ export class Tactil {
 
   /** Al pausar, morir o quitarlo de la vista: nada queda pulsado. */
   suelta() { this.saltan.clear(); this.toque = this.otro = this.turbo = this.pide = false; this.dedoWarp = -1; if (this.dedo >= 0) this.sube(this.dedo); }
+  /** En la salida el turbo no prende: que el botón no se quede encendido. */ sinTurbo() { this.turbo = false; }
   /** Suma los dedos a las órdenes. */
   lee(i: Input, fuel: number) {
     if (!this.a) return;

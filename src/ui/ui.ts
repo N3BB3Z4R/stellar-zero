@@ -21,7 +21,7 @@ export interface HudState { speed: number; thr: number; fuel: number; shield: nu
 import { Cockpit } from './cabina.ts'; import { revela } from './revelado.ts'; import type { Foto } from '../run/instante.ts';
 import type { WorldLook } from '../render/worlds.ts';
 import { avisoPiezas, bandaHuida } from '../run/pantallas.ts';
-import { ENSAYO_CAIDAS, Tablero } from '../run/tablero.ts';
+import { ENSAYO_CAIDAS, Tablero } from '../run/tablero.ts'; import { Salida, ensayoSalida } from './salida.ts';
 import type { ModId } from '../run/mods.ts';
 import { type FichaReto, firma } from '../run/pantallasReto.ts'; import { TR } from '../run/textosReto.ts';
 
@@ -390,7 +390,9 @@ export class Ui {
     this.toasts = div('ec-toasts', '', this.el);
     this.toasts.setAttribute('role', 'status');
     this.relabel(); this.tablero = new Tablero(root);
+    this.salida = new Salida(root, () => [nombreAccion(this.store.settings, 'up'), medio.de === 'tactil' ? '' : nombreAccion(this.store.settings, 'turbo')]);
   }
+  /** El cartel de la salida y la barra del turbo. */ salida!: Salida;
   private tablero!: Tablero;
   /** Caídas de la vuelta en un mapa suelto. Con `golpe`, acaba de haber una. */ caidas(n: number, golpe = false): void { this.tablero.pon(n, golpe); }
 
@@ -414,6 +416,7 @@ export class Ui {
     { const s = p * len, q = this.sprints.find((z) => s > z.s0 - 130 && s < z.e), ok = !!q && h.speed >= q.v - 4; this.put('prisa', !q ? '' : ok ? 'si' + (s > q.e - q.v * 0.42) : 'no' + q.v, (v) => { const e = u.prisa; e.className = 'prisa' + (v ? (ok ? ' si' : ' no') : ''); if (q) e.textContent = ok ? (s > q.e - q.v * 0.42 ? L.hud.fastOk : `${Math.round(q.v * 6)} KM/H ✓`) : (q.v > 105 ? L.hud.needTurbo : L.hud.faster)(Math.round(q.v * 6)); }); }
     this.put('fps', this.store.settings.showFps ? `${Math.round(h.fps)} fps` : '', v => { u.fps.textContent = v; });
     this.put('sinesc', h.shield <= 0 ? L.hud.noShield : '', v => { u.sinesc.textContent = v; u.sinesc.classList.toggle('si', !!v); });
+    this.salida.bebe(h.turbo, h.fuel);
     this.put('turbo', h.turbo ? '1' : '', v => { u.root.classList.toggle('turbo', v === '1'); });
     this.put('low', h.fuel <= 0 ? '1' : h.fuel < 25 ? (Math.ceil((25 - h.fuel) / 25 * 10) / 10).toString() : '0', v => { u.vignette.style.opacity = v; });
   }
@@ -463,7 +466,7 @@ export class Ui {
     this.introEl.innerHTML = `<div class="meta"><span>${L.levels.world(numeroDe(info.world))}</span><span>${L.worlds[info.world] ?? ''}</span>${tramo ? `<span>${tramo}</span>` : ''}</div><h2>${esc(levelName(info.id, info.name))}</h2>${info.aviso ? `<p class="gran">${esc(L.avisos[info.aviso] ?? '')}</p>` : `<p>${esc(levelHint(info.id, info.hint))}</p>`}`;
     this.flash(this.introEl, 5000); if (!this.girado && medio.de === 'tactil' && innerHeight > innerWidth) { this.girado = true; this.toast(L.mando.gira, 'good'); }
     // con la pantalla aún en negro se pintan una vez las capas que luego aparecen de golpe: si no, el navegador compila sus degradados en plena carrera (330 ms parado)
-    const e = div('ec-hud ensayo', `<div class="caidos pop">1</div><div class="jefe trozos" style="--n:6"><small>A</small><strong>A</strong><i><b></b></i></div><div class="duelo dado" data-f="3"><strong>A</strong><div><i></i><i class="salta"></i><i class="roto"></i></div><em>¡A!</em></div><div class="duelo" data-f="1" style="top:30%"><strong>A</strong><div><i></i></div><em>A</em></div><div class="prisa si">0</div><i class="golpe izq"></i><i class="golpe der"></i><i class="golpe der seco"></i><div class="sinesc si">${L.hud.noShield}</div><div class="control show"><em></em><div><small>A</small><strong>1<sub>/2</sub></strong></div><p>A <b>0</b><u class="bien">−0</u><u class="mal">+0</u></p></div><div class="ec-death" style="opacity:1"><b>A</b><div class="line"><i></i></div><span>0</span></div><div class="ec-toasts"><div class="ec-toast good">A</div><div class="ec-toast warn">A</div></div>${ENSAYO_CAIDAS}${this.ensayo}`, this.el);
+    const e = div('ec-hud ensayo', `<div class="caidos pop">1</div><div class="jefe trozos" style="--n:6"><small>A</small><strong>A</strong><i><b></b></i></div><div class="duelo dado" data-f="3"><strong>A</strong><div><i></i><i class="salta"></i><i class="roto"></i></div><em>¡A!</em></div><div class="duelo" data-f="1" style="top:30%"><strong>A</strong><div><i></i></div><em>A</em></div><div class="prisa si">0</div><i class="golpe izq"></i><i class="golpe der"></i><i class="golpe der seco"></i><div class="sinesc si">${L.hud.noShield}</div><div class="control show"><em></em><div><small>A</small><strong>1<sub>/2</sub></strong></div><p>A <b>0</b><u class="bien">−0</u><u class="mal">+0</u></p></div><div class="ec-death" style="opacity:1"><b>A</b><div class="line"><i></i></div><span>0</span></div><div class="ec-toasts"><div class="ec-toast good">A</div><div class="ec-toast warn">A</div></div>${ENSAYO_CAIDAS}${ensayoSalida()}${this.ensayo}`, this.el);
     e.setAttribute('aria-hidden', 'true'); u.root.classList.add('previa'); setTimeout(() => { u.root.classList.remove('previa'); e.remove(); }, 800);
   }
 

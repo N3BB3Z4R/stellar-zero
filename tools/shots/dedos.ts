@@ -21,7 +21,7 @@ async function toque() {
   await p.goto(U); ok('sale la portada', await hasta(p, "g.ui&&g.ui.screen==='title'")); await dt(p, 500);
   ok('la portada habla de los pulgares', /thumb|pulgar/i.test(await p.locator('.ec-pista').innerText()));
   const alto = await p.evaluate(() => { const r = [...document.querySelectorAll('.ec-title .ec-menu button')].pop()!.getBoundingClientRect(); return [Math.round(r.bottom), innerHeight]; }); ok('la última entrada del menú cabe', alto[0]! <= alto[1]!, alto);
-  await p.locator('.ec-title .ec-menu button').first().tap(); ok('tocar «Empezar» arranca la carrera', await hasta(p, "g.mode==='run'"));
+  await p.locator('.ec-title .ec-menu button').first().tap(); ok('tocar «Empezar» lleva a la salida, quieta y con el cartel', await hasta(p, "g.mode==='intro'&&g.introT>1") && await E<boolean>(p, "g.st.t===0&&!document.querySelector('.salida').hidden")); await p.screenshot({ path: O + 'dedos_salida.png' });
   ok('salen los controles', await p.locator('.tac.va').count() === 1);
   await E(p, "(g.off.add('enemigos'),1)"); const x = W * 0.16, y = H * 0.62, mx = W * 0.75, my = H * 0.42;
   const R = mira(p, 450); await dt(p, 60); await baja(1, x, y); await mueve(1, x, y - 45); let m = await R; ok('pulgar arriba: acelera', m.thr[1] === 1 && m.v1 > m.v0, { v: [m.v0, m.v1].map(Math.round) });
@@ -42,13 +42,13 @@ async function toque() {
   ok('consola limpia', !seen.size, [...seen].join(' | ')); await c.close();
 }
 async function warp() {
-  const { p, c, seen } = await abre(true); await p.goto(U + '?huida=1&semilla=7&mejoras=warp:1&hasta=600&tramo=3'); ok('arranca La Huida', await hasta(p, "g.mode==='run'", 90000), await E(p, 'g.mode+" "+(g.ui&&g.ui.screen)'));
+  const { p, c, seen } = await abre(true); await p.goto(U + '?huida=1&semilla=7&mejoras=warp:1&hasta=600&tramo=3'); ok('La Huida espera en la salida', await hasta(p, "g.mode==='intro'&&g.introT>1", 90000), await E(p, 'g.mode+" "+(g.ui&&g.ui.screen)')); await E(p, '(g.sal(),1)');
   ok('sale el botón WARP', await p.locator('.tac-b.warp.hay').count() === 1); await dt(p, 300); await p.screenshot({ path: O + 'dedos_warp.png' });
   await E(p, '(g.huida.carga=1)'); await dt(p, 150); ok('cargado, se enciende', await p.locator('.tac-b.warp.lleno').count() === 1); await p.screenshot({ path: O + 'dedos_warp2.png' }); const s0 = await E<number>(p, 'g.st.s'), q = mira(p, 500); await p.locator('.tac-b.warp').tap(); const m = await q; ok('tocarlo da el salto warp', m.warp > 0 && await E(p, 'g.huida.warp') === 0, { warp: m.warp, avanza: Math.round(await E<number>(p, 'g.st.s') - s0) }); ok('consola limpia', !seen.size, [...seen].join(' | ')); await c.close();
 }
 async function mando() {
   const { p, c, seen } = await abre(false, `window.__pad=null;navigator.getGamepads=()=>[window.__pad];window.__pon=(id)=>{window.__pad={id,index:0,connected:true,mapping:'standard',axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false,value:0}))};const e=new Event('gamepadconnected');e.gamepad=window.__pad;dispatchEvent(e)};window.__quita=()=>{window.__pad=null;dispatchEvent(new Event('gamepaddisconnected'))}`);
-  const eje = (x: number, y: number) => p.evaluate(([a, d]) => { const g = (window as any).__pad; g.axes[0] = a; g.axes[1] = d; }, [x, y]), pon = (n: number, si: boolean) => p.evaluate(([i, s]) => { (window as any).__pad.buttons[i as number].pressed = s; }, [n, si] as [number, boolean]), pulsa = async (n: number, ms = 90) => { await pon(n, true); await dt(p, ms); await pon(n, false); await dt(p, 90); };
+  const eje = (x: number, y: number) => p.evaluate(([a, d]) => { const g = (window as any).__pad; g.axes[0] = a; g.axes[1] = d; }, [x, y]), pon = (n: number, si: boolean) => p.evaluate(([i, s]) => { (window as any).__pad.buttons[i as number].pressed = s; }, [n, si] as [number, boolean]), pulsa = async (n: number, ms = 90) => { await pon(n, true); await dt(p, ms); await p.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())))); /* con un tirón, el pulso entero cabía entre dos fotogramas */ await pon(n, false); await dt(p, 90); };
   await p.goto(U); await hasta(p, "g.ui&&g.ui.screen==='title'"); await dt(p, 400); const a = await p.locator('.ec-pista').innerText(); await p.screenshot({ path: O + 'mando_portada0.png' });
   await p.evaluate(() => (window as any).__pon('Xbox 360 Controller (XInput STANDARD GAMEPAD)')); await dt(p, 200); const d = await p.locator('.ec-pista').innerText(); ok('la portada avisa del mando antes y después de conectarlo', a !== d && /Xbox/.test(d), [a, d]); await p.screenshot({ path: O + 'mando_portada1.png' });
   await E(p, "(g.ui.showSettings('title',4),1)"); await dt(p, 400); await p.screenshot({ path: O + 'mando_ajustes.png' });
@@ -57,10 +57,10 @@ async function mando() {
   await E(p, "(g.ui.focus?.(2+4,1),1)"); await dt(p, 120); await pulsa(0); const esp = await E(p, '!!(g.ui.capture&&g.ui.capture.pad)'); ok('A en la columna del mando se pone a la espera', !!esp); await p.screenshot({ path: O + 'mando_espera.png' });
   if (esp) { const k = await E<string>(p, 'g.ui.capture.k'); await pulsa(3); ok(`el botón nuevo queda en «${k}»`, (await de(k)).join() === '3', { antes: j0, ahora: await E(p, 'g.store.settings.pad') }); await dt(p, 250); await p.screenshot({ path: O + 'mando_cambiado.png' }); }
   await E(p, '(g.store.settings.pad.jump=[0,1],g.store.settings.pad.restart=[8,3],1)');
-  await pulsa(1); ok('B vuelve a la portada', await hasta(p, "g.ui.screen==='title'", 3000)); await pulsa(0); ok('A empieza', await hasta(p, "g.mode==='run'"));
+  await pulsa(1); ok('B vuelve a la portada', await hasta(p, "g.ui.screen==='title'", 3000)); await pulsa(0); ok('A lleva a la salida', await hasta(p, "g.mode==='intro'&&g.introT>1"));
   let q = mira(p, 400); await eje(0, -1); let m = await q; ok('palanca arriba: acelera', m.thr[1] === 1); q = mira(p, 400); await pulsa(0, 150); m = await q; ok('A salta', m.saltos >= 1);
   q = mira(p, 300); await eje(-1, 0); m = await q; ok('palanca a la izquierda: gira', m.dir[0] === -1); await eje(0, 0); q = mira(p, 300); await pulsa(7, 160); m = await q; ok('RT, turbo', m.turbo > 0); ok('con mando no hay controles táctiles', await p.locator('.tac.va').count() === 0);
-  await pulsa(9); ok('Menu pausa', await hasta(p, "g.ui.screen==='pause'", 3000)); await pulsa(9); ok('Menu sigue', await hasta(p, "!g.ui.screen&&g.mode==='run'", 4000)); await dt(p, 200);
+  const antes = await E(p, '[g.mode,g.quieta,g.st.x.toFixed(1),g.st.y.toFixed(1),g.st.v.toFixed(1)].join()'); await pulsa(9); ok('Menu pausa', await hasta(p, "g.ui.screen==='pause'", 3000), [antes, await E(p, '[g.mode,g.ui.screen,g.quieta].join()')]); await pulsa(9); ok('Menu sigue', await hasta(p, "!g.ui.screen&&g.mode==='run'", 4000)); await dt(p, 200);
   await eje(0, -1); await dt(p, 200); await p.evaluate(() => (window as any).__quita()); ok('si el mando se apaga en carrera, se pausa', await hasta(p, "g.ui.screen==='pause'", 3000));
   await p.evaluate(() => (window as any).__pon('Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)')); await E(p, "(g.ui.showHowto(0),1)"); await dt(p, 500); await p.screenshot({ path: O + 'mando_guia.png' }); ok('con un mando de PlayStation salen sus nombres', /✕|R2/.test(await p.locator('.ec-tira').innerText()), (await p.locator('.ec-tira').innerText()).replace(/\s+/g, ' ')); ok('consola limpia', !seen.size, [...seen].join(' | ')); await c.close();
 }

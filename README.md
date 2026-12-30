@@ -37,12 +37,12 @@ Play it with a keyboard, a **gamepad** or your **thumbs**. You need a recent bro
 | Steer | ← → or A D | Left stick or D-pad | Left thumb: slide sideways |
 | Throttle up and down | ↑ ↓ or W S | Left stick or D-pad | Left thumb: slide up or down |
 | Jump and bounce | Space | A or B | Right half of the screen |
-| Turbo | Shift | Right trigger or bumper | TURBO: one tap on, one tap off |
+| Turbo (burns fuel six times faster) | Shift | Right trigger or bumper | TURBO: one tap on, one tap off |
 | Warp (in The Escape, once you fit one) | E or F | X, or left trigger or bumper | WARP |
 | Restart | R | Y | From the pause menu |
 | Pause | Esc or P | Start | Button at the top right |
 
-Your guns fire themselves: you do the flying. Plug in or pair a gamepad and press any button: the game picks it up and names its buttons the way your controller does (Xbox, PlayStation or Nintendo). Keys and gamepad buttons can be remapped in *Settings → Controls*. The game starts in English; switch to Spanish in *Settings*. Your settings, best times, medals and ghosts are kept in your browser (`localStorage`): nothing leaves your device, and they are still there next time.
+Every run starts from a standstill: the clock waits until you throttle up. Your guns fire themselves: you do the flying. Plug in or pair a gamepad and press any button: the game picks it up and names its buttons the way your controller does (Xbox, PlayStation or Nintendo). Keys and gamepad buttons can be remapped in *Settings → Controls*. The game starts in English; switch to Spanish in *Settings*. Your settings, best times, medals and ghosts are kept in your browser (`localStorage`): nothing leaves your device, and they are still there next time.
 
 Finishing a map opens the next one. In a hurry? *Settings → Assists → Unlock every map* opens them all.
 
