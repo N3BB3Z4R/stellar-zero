@@ -30,7 +30,7 @@ Stellar Zero is a speed-and-jump arcade game built with **WebGPU** and [three.js
 
 **[n3bb3z4r.github.io/stellar-zero](https://n3bb3z4r.github.io/stellar-zero/)** always runs the latest version in this repository.
 
-Play it with a keyboard, a **gamepad** or your **thumbs**. You need a recent browser with WebGPU (Chrome, Edge or Firefox) and, ideally, a dedicated graphics card. A recent phone works too, held sideways: it starts on the lowest preset, and you can raise it if yours has power to spare. The first visit downloads the models, skies and textures and compiles the shaders, so give it a moment: after that, the next level is prepared while you are still in the menu. If your machine struggles, pick a lower preset in *Settings → Graphics*; all four play exactly the same.
+Play it with a keyboard, a **gamepad** or your **thumbs**. You need a recent browser with WebGPU (Chrome, Edge or Firefox) and, ideally, a dedicated graphics card. A recent phone works too, held sideways and in Chrome: it starts on *Mobile*, a preset of its own with a much lighter picture, and you can raise it if yours has power to spare. The first visit downloads the models, skies and textures and compiles the shaders, so give it a moment: after that, the next level is prepared while you are still in the menu. If your machine struggles, pick a lower preset in *Settings → Graphics*; they all play exactly the same.
 
 | Action | Keyboard | Gamepad | Touch |
 |---|---|---|---|

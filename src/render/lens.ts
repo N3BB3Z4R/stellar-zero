@@ -19,10 +19,11 @@ export const toSRGB = (c: V): V => mix(c.mul(12.92), pow(max(c, 1e-5), vec3(1 / 
 
 /** Ojo: mide la imagen ya calculada en la propia gráfica y ajusta la exposición con retardo. Se deslumbra deprisa y se acostumbra a lo oscuro despacio. */
 export class Eye {
-  private buf = new THREE.StorageBufferAttribute(new Float32Array([1, 0.2, 0, 0]), 4); private comp: V; dt = uniform(0.016); key = uniform(0.2); lo = uniform(0.6); hi = uniform(1.7); jump = uniform(1);
+  private buf = new THREE.StorageBufferAttribute(new Float32Array([1, 0.2, 0, 0]), 4); private comp?: V; dt = uniform(0.016); key = uniform(0.2); lo = uniform(0.6); hi = uniform(1.7); jump = uniform(1);
   /** Factor de exposición, para leerlo en el sombreador final. */
-  k: V;
-  constructor(src: THREE.Texture) {
+  k!: V;
+  constructor(src: THREE.Texture | null) {
+    if (!src) return; // la calidad Móvil lleva el suyo en pipeline-movil.ts; de aquí solo usa los topes
     const w = storage(this.buf, 'vec4', 1), T: V = texture(src); this.k = storage(this.buf, 'vec4', 1).toReadOnly().element(0).x;
     this.comp = Fn(() => {
       const acc: V = vec2(0).toVar(); Loop({ start: int(0), end: int(240), type: 'int', condition: '<' }, ({ i }: V) => { const f = float(i), p = vec2(fract(f.mul(0.754877666)), fract(f.mul(0.569840291))), q = p.sub(vec2(0.5, 0.52)), wt = exp(dot(q, q).mul(-3.2)); const l = clamp(luminance(T.sample(p).level(0).rgb), 0.002, 6); acc.addAssign(vec2(log(l).mul(wt), wt)); });

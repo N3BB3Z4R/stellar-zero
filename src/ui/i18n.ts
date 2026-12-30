@@ -77,8 +77,8 @@ const es = {
   settings: {
     title: 'Ajustes', tabs: ['Gráficos', 'Comodidad', 'Ayudas', 'Sonido', 'Controles'] as string[], no: 'No', yes: 'Sí', noMedal: 'sin medalla',
     language: ['Idioma / Language', 'Cambia al momento.'] as [string, string],
-    quality: ['Calidad', 'Automática ajusta la calidad a tu equipo. La jugabilidad es la misma en las cuatro.'] as [string, string],
-    qualities: ['Auto', 'Baja', 'Media', 'Alta', 'Ultra'] as string[],
+    quality: ['Calidad', 'Automática ajusta la calidad a tu equipo. La jugabilidad es la misma en todas. Pasar a Móvil o salir de ella vuelve a cargar el juego.'] as [string, string],
+    qualities: ['Auto', 'Baja', 'Media', 'Alta', 'Ultra', 'Móvil'] as string[],
     scale: ['Resolución interna', 'Bájala si no llegas a 60 fotogramas por segundo.'] as [string, string],
     showFps: ['Mostrar fps', 'Contador de fotogramas por segundo durante la carrera.'] as [string, string],
     panel: ['Panel', 'Completo: salpicadero de lado a lado. Compacto: aparatos sueltos en el marco y más pista a la vista.'] as [string, string],
@@ -146,7 +146,7 @@ const es = {
   /** Consejos que salen en su metro (Kit.aviso). */ avisos: { nucleos: 'Coge los núcleos: cada uno es un disparo', toque: 'Un toque: salto corto', mantener: 'Mantén pulsado: salto largo', rebote: 'Pulsa en lo alto del botecito: vuelas más', maza: 'Salta mientras la maza sube', derrape: 'Freno y flecha hacia dentro de la curva. Suelta: empujón' } as Record<string, string>,
   loading: { surfaces: 'Superficies', ship: 'Nave' },
   error: {
-    retry: 'Reintentar', webgpuTitle: 'Este navegador no tiene WebGPU', webgpuBody: 'Stellar Zero necesita Chrome, Edge o Firefox al día, con la aceleración gráfica activada.', startTitle: 'No se pudo arrancar', lostTitle: 'La tarjeta gráfica ha dejado de responder', lostBody: 'Tus marcas están guardadas. Al reintentar se vuelve al menú.',
+    retry: 'Reintentar', webgpuTitle: 'Este navegador no tiene WebGPU', webgpuBody: 'Stellar Zero necesita Chrome, Edge o Firefox al día, con la aceleración gráfica activada. En el móvil, ábrelo con Chrome.', startTitle: 'No se pudo arrancar', lostTitle: 'La tarjeta gráfica ha dejado de responder', lostBody: 'Tus marcas están guardadas. Al reintentar se vuelve al menú.',
   },
   tuner: {
     title: 'Ajuste en vivo', reset: 'Restablecer', copy: 'Copiar JSON', copied: 'Copiado', failed: 'No se pudo copiar',
@@ -226,8 +226,8 @@ const en: Dict = {
   settings: {
     title: 'Settings', tabs: ['Graphics', 'Comfort', 'Assists', 'Sound', 'Controls'], no: 'Off', yes: 'On', noMedal: 'no medal',
     language: ['Idioma / Language', 'Applies right away.'],
-    quality: ['Quality', 'Auto matches your hardware. All four presets play exactly the same.'],
-    qualities: ['Auto', 'Low', 'Medium', 'High', 'Ultra'],
+    quality: ['Quality', 'Auto matches your hardware. Every preset plays exactly the same. Switching to or from Mobile reloads the game.'],
+    qualities: ['Auto', 'Low', 'Medium', 'High', 'Ultra', 'Mobile'],
     scale: ['Render scale', 'Lower it if you can’t hold 60 frames per second.'],
     showFps: ['Show FPS', 'Frame rate counter while racing.'],
     panel: ['Dashboard', 'Full: a console from side to side. Compact: loose gauges on the frame and more track in view.'],
@@ -295,7 +295,7 @@ const en: Dict = {
   avisos: { nucleos: 'Grab the cores: each one is a shot', toque: 'Tap: short jump', mantener: 'Hold: long jump', rebote: 'Press at the top of the little hop: you fly higher', maza: 'Jump while the hammer rises', derrape: 'Brake and steer into the bend. Let go: a kick forward' },
   loading: { surfaces: 'Surfaces', ship: 'Ship' },
   error: {
-    retry: 'Try again', webgpuTitle: 'This browser has no WebGPU', webgpuBody: 'Stellar Zero needs an up-to-date Chrome, Edge or Firefox with hardware acceleration turned on.', startTitle: 'Couldn’t start the game', lostTitle: 'The graphics card stopped responding', lostBody: 'Your times are saved. Trying again takes you back to the menu.',
+    retry: 'Try again', webgpuTitle: 'This browser has no WebGPU', webgpuBody: 'Stellar Zero needs an up-to-date Chrome, Edge or Firefox with hardware acceleration turned on. On a phone, open it in Chrome.', startTitle: 'Couldn’t start the game', lostTitle: 'The graphics card stopped responding', lostBody: 'Your times are saved. Trying again takes you back to the menu.',
   },
   tuner: {
     title: 'Live tuning', reset: 'Reset', copy: 'Copy JSON', copied: 'Copied', failed: 'Copy failed',

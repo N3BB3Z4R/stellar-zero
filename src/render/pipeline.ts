@@ -13,6 +13,7 @@ import { rearView } from './rearview.ts';
 import { farShadow } from './farshadow.ts';
 import { tras } from './hielo-bloque.ts';
 import type { WorldLook } from './worlds.ts';
+import { MOVIL } from './movil.ts'; import { Corta } from './pipeline-movil.ts';
 const { If, Fn, abs, exp, builtinAOContext, builtinIndirectDiffuseContext, builtinIndirectSpecularContext, builtinShadowContext, context, float, luminance, metalness, mix, mrt, normalView, packNormalToRGB, pass, rtt, roughness, sample, screenUV, smoothstep, uniform, unpackRGBToNormal, vec2, vec3, vec4, velocity, velocityViewZ, uv, length, max, min, dot, fract, sin, time, int, convertToTexture, Loop, interleavedGradientNoise, screenCoordinate, clamp } = TSL as any;
 type V = any;
 /** 1 en la nave: queda nítida mientras el mundo se desenfoca. La escribe su material. */
@@ -24,19 +25,23 @@ export const QUALITY = [
   { name: 'Media', maxH: 1440, scale: 0.6, ssgi: false, gtao: true, ssr: true, sss: true, shadow: 1536, cascades: 3, blur: 8, particles: 0.6, dist: 1000 },
   { name: 'Alta', maxH: 1800, scale: 0.56, ssgi: true, gtao: false, ssr: true, sss: true, shadow: 2048, cascades: 3, blur: 13, particles: 1, dist: 1400 },
   { name: 'Ultra', maxH: 2160, scale: 0.67, ssgi: true, gtao: false, ssr: true, sss: true, shadow: 2048, cascades: 3, blur: 15, particles: 1, dist: 1800 },
+  /** Para teléfonos y para WebGL2 (movil.ts). Va aparte: una pasada, sin nada temporal. */
+  { name: 'Móvil', maxH: 720, scale: 1, ssgi: false, gtao: false, ssr: false, sss: false, shadow: 1024, cascades: 1, blur: 0, particles: 0.15, dist: 480 },
 ];
 export type Quality = (typeof QUALITY)[number];
 /** Profundidad de la escena opaca, para que humo y fuego se fundan con lo que tocan. La textura la pone cada `Pipeline`. */
-export const sceneDepth: V = (TSL as any).texture(new THREE.DepthTexture(1, 1)); export const uDepthOn = uniform(0);
+/** En Móvil no hay profundidad que leer: un punto blanco (el fondo) en su sitio. */ const lejos1 = () => { const t = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); t.needsUpdate = true; return t; };
+export const sceneDepth: V = (TSL as any).texture(MOVIL ? lejos1() : new THREE.DepthTexture(1, 1)); export const uDepthOn = uniform(0);
 /** Qué parte de la velocidad de la pista lleva en pantalla el polvo de la estela, que viaja con la nave. Dónde hay polvo lo dice el alfa de la imagen: 1, nada (`src/fx/wake.ts`). */
 export const uEstela = uniform(0.16);
 
 export class Pipeline {
-  rp: THREE.RenderPipeline; q: Quality;
+  rp!: THREE.RenderPipeline; q: Quality; /** Calidad Móvil: lo suyo va entero en pipeline-movil.ts. */ corta?: Corta; private sc!: THREE.Scene; private ca!: THREE.PerspectiveCamera;
   private passes: V[] = []; private scale = 0; uBlur = uniform(1); uExposure = uniform(1); uSat = uniform(1); uGrade = uniform(new THREE.Vector3(1, 1, 1)); /** Luz y color de los grandes momentos (fx/remate.ts). */ uMomento = uniform(new THREE.Vector3(1, 1, 1)); uLift = uniform(0); uFlash = uniform(new THREE.Vector4(1, 1, 1, 0)); uDamage = uniform(0); uSpeedFx = uniform(0); /** Visión túnel: 0 hasta 82 m/s, 1 a fondo con turbo. */ uTun = uniform(0); uFade = uniform(0); uHud = uniform(1); lens = new Lens(); eye!: Eye; uShadowTint = uniform(new THREE.Vector3(1, 1, 1)); uHighTint = uniform(new THREE.Vector3(1, 1, 1));
   uSunUv = uniform(new THREE.Vector3(0.5, 0.5, 0)); uShaft = uniform(new THREE.Color(1, 0.7, 0.4)); parts: Record<string, any> = {}; private sv = new THREE.Vector3();
   constructor(renderer: THREE.WebGPURenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, sun: THREE.DirectionalLight, q: Quality, off: Set<string> = new Set()) {
-    this.q = q; this.rp = new THREE.RenderPipeline(renderer); this.rr = renderer;
+    this.q = q; this.rr = renderer; if (MOVIL) { uDepthOn.value = 0; this.eye = new Eye(null); this.corta = new Corta(renderer, this); this.sc = scene; this.ca = camera; tras.destino = this.corta.rt; return; }
+    this.rp = new THREE.RenderPipeline(renderer);
     const pre = pass(scene, camera, { type: THREE.UnsignedByteType }); pre.transparent = false; pre.setResolutionScale(q.scale);
     pre.setMRT(mrt({ output: vec4(packNormalToRGB(normalView), 1), mr: vec4(metalness, roughness, shipMask, 1), velocity: vec3(velocity.xy, velocityViewZ) }));
     pre.getTexture('velocity').type = THREE.HalfFloatType;
@@ -90,11 +95,11 @@ export class Pipeline {
   look(w: WorldLook) { this.eye.jump.value = 1; this.uExposure.value = w.exposure; rearView.abre.value = w.name === 'La Garganta' ? 0 : 1; this.uSat.value = w.sat; this.uGrade.value.set(...w.grade); this.uLift.value = w.lift; this.uShaft.value.set(w.fogSun).multiplyScalar(w.name.startsWith('Ciudad') ? 0.35 : w.name.startsWith('Cintur') ? 0.5 : w.name.startsWith('Horiz') ? 0.6 : w.name.startsWith('Forja') ? 0.7 : 0.6); }
   sunAt(d: THREE.Vector3, cam: THREE.PerspectiveCamera) { const f = this.sv.set(0, 0, -1).transformDirection(cam.matrixWorld).dot(d); this.sv.copy(cam.position).addScaledVector(d, 1000).project(cam); this.uSunUv.value.set(this.sv.x * 0.5 + 0.5, 0.5 - this.sv.y * 0.5, Math.max(0, Math.min(1, f * 1.6 - 0.2))); }
   /** Con pantallas pequeñas sobra gráfica: se calcula a una fracción mayor para que 1080p no se vea pastoso. */
-  fit(outH: number) { const s = Math.min(0.88, Math.max(this.q.scale, this.q.scale * this.q.maxH / outH)); if (Math.abs(s - this.scale) > 0.01) { this.scale = s; for (const p of this.passes) p.setResolutionScale(s); } }
+  fit(outH: number) { if (this.corta) { const z = this.rr.getDrawingBufferSize(new THREE.Vector2()); this.corta.mide(z.x, z.y); return; } const s = Math.min(0.88, Math.max(this.q.scale, this.q.scale * this.q.maxH / outH)); if (Math.abs(s - this.scale) > 0.01) { this.scale = s; for (const p of this.passes) p.setResolutionScale(s); } }
   /** Con generación de fotogramas la imagen final se guarda en `shot`; el fotograma intermedio la adelanta medio paso con los vectores de movimiento. */
   gen = false; private shot?: THREE.RenderTarget; private warp?: THREE.RenderPipeline; private uStep = uniform(0); private vt: V; private pt?: V; private rr: THREE.WebGPURenderer;
   render(dt = 0.016) {
-    this.lens.update(dt); this.draw(); this.eye.update(this.rr, dt);
+    this.lens.update(dt); if (this.corta) { this.corta.render(this.sc, this.ca, dt); return; } this.draw(); this.eye.update(this.rr, dt);
   }
   private draw() {
     if (!this.gen) { this.rp.render(); return; }
@@ -106,5 +111,5 @@ export class Pipeline {
     if (!this.shot) return; if (!this.warp) { const w = (this.warp = new THREE.RenderPipeline(this.rr)), T: V = (TSL as any).texture(this.shot.texture), P: V = (this.pt = (TSL as any).texture(this.parts.aa.getTextureNode().value)), v = (u: V) => this.vt.sample(u).xy.mul(vec2(0.5, -0.5)).mul(mix(float(1), uEstela, clamp(P.sample(u).a.oneMinus(), 0, 1))) /* el polvo de la estela va con la nave */; w.outputColorTransform = false; w.outputNode = Fn(() => { const u: V = uv(), a = v(u).mul(this.uStep), b = v(clamp(u.sub(a), 0, 1)).mul(this.uStep); return vec4(T.sample(clamp(u.sub(b), 0.0005, 0.9995)).rgb, 1); })(); }
     this.pt!.value = this.parts.aa.getTextureNode().value; this.uStep.value = k; this.warp.render();
   }
-  dispose() { this.rp.dispose(); this.warp?.dispose(); this.shot?.dispose(); for (const k in this.parts) this.parts[k]?.dispose?.(); }
+  dispose() { if (this.corta) { this.corta.dispose(); return; } this.rp.dispose(); this.warp?.dispose(); this.shot?.dispose(); for (const k in this.parts) this.parts[k]?.dispose?.(); }
 }

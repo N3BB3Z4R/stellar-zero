@@ -14,7 +14,7 @@ import { pared, viste } from './pared.ts';
 import { shared } from './shared.ts';
 import { casts } from './farshadow.ts';
 import { type Lote, S0, S1, S2, TODAS, VE, bajo, capas, encoge, esferas, reparte } from './capas.ts';
-import type { Quality } from './pipeline.ts';
+import type { Quality } from './pipeline.ts'; import { MOVIL } from './movil.ts'; import { ambiente, ponLuz } from './luz-movil.ts';
 import type { WorldLook } from './worlds.ts';
 import { cieloMarejada } from './mundos/temporal.ts'; import { siembraPresa } from './siembra-presa.ts'; import { fuera } from './propio.ts';
 const { acos, cos, Fn, abs, cameraPosition, cameraViewMatrix, cross, dFdx, dFdy, dot, equirectUV, exp, float, fog, max, min, mix, mx_fractal_noise_float, mx_noise_float, normalize, positionLocal, positionWorld, positionWorldDirection, positionView, pow, screenUV, sin, smoothstep, texture, time, uniform, vec2, vec3, vec4, clamp, fract, floor, step, transformNormalToView, normalView, varying, attribute, length } = TSL as any;
@@ -64,10 +64,10 @@ export class Environment {
   vista?: Vista;
   /** Marejada: cuánta lluvia cae alrededor de la cámara y cada cuánto hay rayos (1, como en la Ciudad). */ lluvia = 1; rayos = 0;
   /** Pone cielo, niebla y sol del nivel. Dentro del mismo mundo solo cambian uniformes; al cambiar de mundo se rehace el sombreador del cielo. */
-  static async sky(L: WorldLook, w: number, scene: THREE.Scene, rebuild: boolean) {
+  static async sky(L: WorldLook, w: number, scene: THREE.Scene, rebuild: boolean, r: THREE.WebGPURenderer) {
     let t = HDR.get(w); if (!t) { for (const [, q] of HDR) { q.dispose(); (q.source as any).data = { width: 1, height: 1, data: new Uint16Array(4) }; /* el motor recuerda la textura: que no recuerde sus 17 MB */ } HDR.clear(); t = await cielo(`${import.meta.env.BASE_URL}hdri/${L.hdr}.cielo`); t.mapping = THREE.EquirectangularReflectionMapping; t.minFilter = t.magFilter = THREE.LinearFilter; HDR.set(w, t); }
-    scene.environment = t; scene.environmentIntensity = L.envGain; uSun.value.set(...L.sun).normalize(); uFogCol.value.set(L.fog); uFogSun.value.set(L.fogSun); uFogD.value = L.fogD; uFogH.value = L.fogH; uSkyGain.value = L.skyGain; uSky.value = w; uZen.value.set(L.zenith); uTint.value.set(L.tint);
-    const rot = Math.atan2(L.sun[2], L.sun[0]) - (L.hdrAz * Math.PI) / 180; uRot.value.set(Math.cos(rot), Math.sin(rot)); scene.environmentRotation.set(0, rot, 0); if (!rebuild) return;
+    scene.environment = MOVIL ? null : t; scene.environmentIntensity = L.envGain; uSun.value.set(...L.sun).normalize(); uFogCol.value.set(L.fog); uFogSun.value.set(L.fogSun); uFogD.value = L.fogD; uFogH.value = L.fogH; uSkyGain.value = L.skyGain; uSky.value = w; uZen.value.set(L.zenith); uTint.value.set(L.tint);
+    const rot = Math.atan2(L.sun[2], L.sun[0]) - (L.hdrAz * Math.PI) / 180; uRot.value.set(Math.cos(rot), Math.sin(rot)); scene.environmentRotation.set(0, rot, 0); if (MOVIL) ambiente(r, t, rot); if (!rebuild) return;
     const tint = uFogCol, fogC: V = Fn(() => { const d: V = normalize(positionWorld.sub(cameraPosition)), s = max(dot(d, uSun), 0); return mix(tint, uFogSun, pow(s, 5).mul(0.85)).add(uFogSun.mul(pow(s, 60).mul(0.9))).mul(uBolt.mul(2.5).add(1)); })();
     const amt: V = Fn(() => { const d0: V = length(positionWorld.sub(cameraPosition)).toVar(), d = d0.mul(d0).div(d0.add(110)) /* cerca no hay velo: negros firmes, y el aire se guarda para la distancia */, y = positionWorld.y.sub(uFogY), cy = cameraPosition.y.sub(uFogY), hh = uFogH, avg = exp(min(max(y, cy).negate().mul(0.02), 2.2)).add(exp(min(min(y, cy).negate().mul(0.02), 2.2))).mul(0.5); return exp(d.mul(uFogD.add(hh.mul(0.12).mul(avg))).negate()).oneMinus().mul(0.985); })();
     scene.fogNode = fog(fogC, amt);
@@ -90,8 +90,8 @@ export class Environment {
     scene.backgroundNode = vec4(c, 1);
   }
   static light(scene: THREE.Scene, q: Quality) {
-    const sun = new THREE.DirectionalLight(0xffffff, 3); sun.castShadow = true; sun.shadow.mapSize.set(q.shadow, q.shadow); sun.shadow.camera.near = 1; sun.shadow.camera.far = 900; sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.06;
-    const csm = new CSMShadowNode(sun, { cascades: q.cascades, maxFar: 420, mode: 'practical', lightMargin: 260 } as any); (csm as any).fade = true; (sun.shadow as any).shadowNode = csm; scene.add(sun, sun.target); return { sun, csm };
+    const sun = new THREE.DirectionalLight(0xffffff, 3); sun.castShadow = true; sun.shadow.mapSize.set(q.shadow, q.shadow); if (MOVIL) ponLuz(); sun.shadow.camera.near = 1; sun.shadow.camera.far = 900; sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.06;
+    const csm = new CSMShadowNode(sun, { cascades: q.cascades, maxFar: MOVIL ? 130 : 420, mode: 'practical', lightMargin: 260 } as any); (csm as any).fade = true; (sun.shadow as any).shadowNode = csm; scene.add(sun, sun.target); return { sun, csm };
   }
   /** Altura suavizada de la calzada: el terreno y la siembra bajan con ella (hay niveles que caen sesenta metros en total). */
   private hs: Float32Array | null = null;

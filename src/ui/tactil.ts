@@ -5,8 +5,7 @@ import { L } from './i18n.ts';
 import { LARGO, medio, palanca } from './entrada.ts';
 import type { Input } from '../sim/types.ts';
 
-/** Pantalla de dedos: es lo que decide el panel compacto y con qué calidad se empieza. */
-export const esMovil = (): boolean => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+import { esMovil } from './local.ts'; export { esMovil };
 
 const TRAZO = { salta: '<path d="M4 20 16 8l12 12M4 29 16 17l12 12"/>', turbo: '<path d="M5 6 15 16 5 26M16 6l10 10-10 10"/>', warp: '<path d="M16 3v7M16 22v7M3 16h7M22 16h7"/><circle cx="16" cy="16" r="5.5"/>', pausa: '<path d="M11 7v18M21 7v18"/>' };
 const svg = (k: keyof typeof TRAZO) => `<svg viewBox="0 0 32 32" aria-hidden="true">${TRAZO[k]}</svg>`;

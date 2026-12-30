@@ -1,12 +1,14 @@
 // Lo que se manda a la gráfica en cada fotograma, reducido al mínimo. En Firefox cada envío cuesta: con ~1.200 por fotograma se iba a 30 imágenes por segundo.
 import * as THREE from 'three/webgpu';
 import * as TSL from 'three/tsl';
+import { MOVIL } from './movil.ts'; import { cuboRuido } from './ruido-movil.ts';
 const { uniform, uniformArray, renderGroup, materialEnvIntensity, mx_noise_float, vec3, ivec3, float, floor, mix, select, uint, Loop } = TSL as any;
 // ningún material lleva cielo propio: la intensidad de la luz de ambiente es la misma para todos
 materialEnvIntensity?.setGroup?.(renderGroup);
 // el ruido de three repite escrito ocho veces (una por esquina del cubo) el mismo cálculo, y compilarlo era más de la mitad de lo que tardaba la nave: en bucle da el mismo número
-let ruido: any; mx_noise_float(vec3(0)).traverse((n: any) => { ruido ??= n.functionNodes?.find((f: any) => f.shaderNode.layout.inputs[0].type === 'vec3'); });
+let cubo: any, ruido: any; mx_noise_float(vec3(0)).traverse((n: any) => { ruido ??= n.functionNodes?.find((f: any) => f.shaderNode.layout.inputs[0].type === 'vec3'); });
 if (ruido) ruido.shaderNode.jsFunc = ([P]: any) => {
+  if (MOVIL) { const T: any = (TSL as any).texture3D((cubo ??= cuboRuido())); return T.sample(vec3(P).div(16)).level(0).r.mul(2).sub(1); }
   const p = vec3(P).toVar(), c = floor(p).toVar(), q = p.sub(c).toVar(), w = q.mul(q).mul(q).mul(q.mul(q.mul(6).sub(15)).add(10)).toVar(), sum = float(0).toVar();
   Loop(8, ({ i }: any) => {
     const o = ivec3(i.bitAnd(1), i.shiftRight(1).bitAnd(1), i.shiftRight(2)).toVar(), k = ivec3(c).add(o).toVar(), v = [k.x, k.y, k.z].map((x) => uint(x).add(uint(3735928584)).toVar()), d = q.sub(vec3(o)).toVar();
