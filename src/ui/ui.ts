@@ -33,8 +33,18 @@ import { enObras, numeroDe, siguiente, VIAJE } from '../levels/viaje.ts';
 import { viaje } from './viaje.ts';
 import type { Dir } from './viaje.ts';
 import { esLocal } from './local.ts';
+import { apretados, botonDe, hayMando, medio, nombreMando } from './entrada.ts';
+import type { Accion } from './entrada.ts';
+import { esMovil } from './tactil.ts';
 const ACTIONS: (keyof Settings['keys'])[] = ['left', 'right', 'up', 'down', 'jump', 'turbo', 'warp', 'restart', 'pause'];
 export const keyName = (c: string) => L.keys[c] ?? c.replace(/^Key|^Digit/, '').replace(/^Numpad/, 'Num ');
+/** Cómo se llama hoy lo que hace una acción: la tecla, el botón del mando o el de la pantalla, según con qué se esté jugando. */
+export const nombreAccion = (s: Settings, k: Accion): string => (medio.de === 'mando' ? botonDe(s.pad[k][0]!) : medio.de === 'tactil' ? (k === 'turbo' || k === 'warp' ? k.toUpperCase() : '') : keyName(s.keys[k][0]!));
+const FLECHA: Partial<Record<Accion, string>> = { left: '←', right: '→', up: '↑', down: '↓' };
+const boton = (n: number | string) => `<kbd class="pad">${typeof n === 'number' ? botonDe(n) : n}</kbd>`;
+/** Los botones del mando de una acción; en las cuatro direcciones, delante, la palanca, que no se cambia. */
+const botones = (s: Settings, k: Accion) => (FLECHA[k] ? boton(`${L.mando.palanca} ${FLECHA[k]}`) : '') + s.pad[k].map(boton).join('');
+const MANDO = '<svg class="ec-mando" viewBox="0 0 40 26" aria-hidden="true"><path d="M11 2h18c5 0 8 4 9 10l1 7c.6 5-5 7-8 3l-4-5H13l-4 5c-3 4-8.6 2-8-3l1-7C3 6 6 2 11 2ZM12 6v7M8.5 9.5h7M27 7.5h.1M30.5 11h.1"/></svg>';
 
 export function clock(s: number): string {
   const c = Math.max(0, Math.round(s * 100)), m = Math.floor(c / 6000);
@@ -45,7 +55,7 @@ const delta = (d: number) => `${d < 0 ? '−' : '+'}${Math.abs(d).toFixed(2).rep
 export const objetivo = (q: { d: number; c: number }) => (q.d ? `${delta(-q.d)} s` : clock(q.c));
 const ICONO: Record<string, string> = { saq: '<svg viewBox="-12 -10 24 19"><path d="M-11 3-10-2-5-3-3-8 1-6 5-7 6-3 11-1V3Z"/><circle cx="-6" cy="4" r="3.4"/><circle cx="6.5" cy="4" r="3.4"/></svg>', jefe: '<svg viewBox="0 0 40 34"><path d="M4 32 1 8 11 18 20 2 29 18 39 8 36 32Z"/></svg>', coz: `<svg viewBox="-92 -108 134 146">${COSECHADORA}</svg>`, ata: ATAJO };
 export const esc = (s: string) => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
-const pestana = () => `<kbd>Q</kbd><kbd>E</kbd><kbd class="pad">LB</kbd><kbd class="pad">RB</kbd>${L.legend.tab}`;
+const pestana = () => `<kbd>Q</kbd><kbd>E</kbd>${boton(4)}${boton(5)}${L.legend.tab}`;
 function div(cls: string, html = '', parent?: Element): HTMLDivElement {
   const d = document.createElement('div'); d.className = cls; d.innerHTML = html; parent?.appendChild(d); return d;
 }
@@ -84,7 +94,8 @@ export class Ui {
   /** Partida de La Huida en marcha: en la pausa no se puede reiniciar el mapa. */ enHuida = false;
   private from: 'title' | 'pause' = 'title';
   private tab = 0;
-  private capture: keyof Settings['keys'] | null = null;
+  /** Lo que se está cambiando en los controles, y si se espera un botón del mando. `libre`: ya se ha soltado el que abrió la espera. */
+  private capture: { k: Accion; pad: boolean; libre?: boolean } | null = null;
   private current: LevelInfo | null = null;
   private raf = 0;
   private padPrev = new Set<Act>();
@@ -110,11 +121,15 @@ export class Ui {
     this.layer = div('ec-layer', '', this.el);
     this.applyFlags();
     this.setWorld(this.nivel(this.sigue())?.world ?? 0);
-    addEventListener('keydown', e => this.onKey(e), true);
+    addEventListener('keydown', e => { if (/^(Key|Digit|Arrow|Num|Space|Enter|Escape|Shift|Control|Tab|Backspace)/.test(e.code)) medio.usa('teclado'); this.onKey(e); }, true);
+    const cambia = () => this.el.classList.toggle('dedos', medio.de === 'tactil'); medio.oyen.add(() => { cambia(); this.conMando(); }); cambia();
+    addEventListener('pointerdown', e => { if (e.pointerType === 'touch') medio.usa('tactil'); else if (medio.de === 'tactil') medio.usa('teclado'); }, true);
+    addEventListener('gamepadconnected', () => this.mandos(true)); addEventListener('gamepaddisconnected', () => this.mandos(false));
     addEventListener('pointerdown', () => this.gesture(), true); addEventListener('pagehide', () => this.guarda());
   }
 
   get active(): boolean { return this.screen !== null; }
+  get raiz(): HTMLElement { return this.el; } /** Ya se ha dicho que tumbado se juega mejor: una vez por visita. */ private girado = false;
 
   // ───────────── pantallas ─────────────
 
@@ -129,11 +144,22 @@ export class Ui {
     this.q('.ec-load p').textContent = label;
   }
 
+  /** Ha entrado o salido un mando: se dice donde se esté mirando. */
+  private mandos(entra: boolean): void {
+    if (!this.screen) { if (entra) this.toast(L.mando.listo(nombreMando()), 'good'); return; }
+    this.conMando(); if (this.screen === 'settings' && this.tab === 4 && !this.capture) this.showSettings(this.from, 4, this.r, this.c);
+  }
+  /** La línea de la portada que cuenta con qué más se puede jugar. */
+  private conMando(): void {
+    if (this.screen !== 'title') return; const e = this.layer.querySelector<HTMLElement>('.ec-pista'); if (!e) return; const M = L.mando, hay = hayMando();
+    e.classList.toggle('si', hay); e.innerHTML = MANDO + `<span>${hay ? M.listo(nombreMando()) : medio.de === 'tactil' ? M.pistaDedos : M.pista}</span>`;
+  }
+
   showTitle(): void {
     const s = this.open('title'), i = this.sigue(), lv = this.nivel(i);
     const played = Object.keys(this.store.best).length > 0 || this.store.unlocked > 1 || this.store.abiertos.length > 1;
     this.setWorld(lv?.world ?? 0); this.cb.preview(i); // detrás, el nivel del primer botón
-    s.innerHTML = `<div class="ec-title">${wordmark()}<nav class="ec-menu"></nav></div>${this.legend(L.legend.choose, '')}`;
+    s.innerHTML = `<div class="ec-title">${wordmark()}<nav class="ec-menu"></nav></div><p class="ec-pista" role="status"></p>${this.legend(L.legend.choose, '')}`; this.conMando();
     const nav = this.q('.ec-menu');
     this.menu(nav, [
       [played ? L.menu.resume : L.menu.start, lv ? `${numeroDe(lv.world)}·${this.levels.indexOf(lv) % 3 + 1}  ${levelName(lv.id, lv.name)}` : '', () => this.play(i)],
@@ -172,12 +198,12 @@ export class Ui {
     const s = this.open(name); s.innerHTML = html; const r = f(s, (e, ok, focus) => this.item(e, { ok, focus })); this.grid = r.filas; this.onBack = r.atras ?? null; this.tecla = r.tecla ?? null; this.mueve = r.mueve ?? null; this.lockUntil = performance.now() + (r.espera ?? 0); const [a, b] = r.en ?? [0, 0]; this.wantC = b; this.focus(a, b, false); return s;
   }
 
-  private showSettings(from: 'title' | 'pause', tab = 0, row = 0): void {
+  private showSettings(from: 'title' | 'pause', tab = 0, row = 0, col = 0): void {
     this.from = from; this.tab = tab;
     const s = this.open('settings');
     const TABS = L.settings.tabs, T_ = L.settings;
     s.innerHTML = `<div class="ec-panel"><header class="ec-head"><button class="ec-back">${L.menu.back}</button><h1>${T_.title}</h1></header>
-      <div class="ec-tabs" role="tablist"></div><div class="ec-rows"></div><p class="ec-note"></p><p style="margin:6px 0 0;font-size:13px;opacity:.55">${L.diario.linea}</p></div>${this.legend(L.legend.change, L.legend.back, pestana())}`;
+      <div class="ec-tabs" role="tablist"></div><div class="ec-rows"></div><p class="ec-note"></p><p class="ec-f8" style="margin:6px 0 0;font-size:13px;opacity:.55">${L.diario.linea}</p></div>${this.legend(L.legend.change, L.legend.back, pestana())}`;
     const goBack = () => from === 'pause' ? this.showPause() : this.showTitle();
     this.onBack = goBack;
     const back = this.q('.ec-back'); this.item(back, { ok: goBack, sound: 'back' });
@@ -225,7 +251,7 @@ export class Ui {
       slider(...T_.scale, () => st.scale, v => { st.scale = v; }, 0.5, 1, 0.05);
       choice(...T_.gen, [T_.no, T_.yes, T_.auto], () => st.gen, i => { st.gen = i as Settings['gen']; });
       flag(...T_.showFps, 'showFps');
-      choice(...T_.panel, T_.paneles, () => st.panel, i => { st.panel = i as Settings['panel']; });
+      { const c = esMovil() ? 'panelMovil' : 'panel'; choice(...T_.panel, T_.paneles, () => st[c], i => { st[c] = i as Settings['panel']; }); }
     } else if (tab === 1) {
       slider(...T_.motionBlur, () => st.motionBlur, v => { st.motionBlur = v; }, 0, 1, 0.1);
       slider(...T_.shake, () => st.shake, v => { st.shake = v; }, 0, 1, 0.1);
@@ -241,27 +267,40 @@ export class Ui {
     } else if (tab === 3) {
       for (const k of ['master', 'engine', 'music', 'fx'] as const) slider(T_.volumes[k], T_.volumeHelp, () => st.volumes[k], v => { st.volumes[k] = v; }, 0, 1, 0.1);
     } else {
+      const M = L.mando, dedos = medio.de === 'tactil', hay = hayMando();
+      div('ec-row dos cab', `<span class="l"></span><b>${dedos ? M.dedos : M.teclado}</b><b>${MANDO}${M.mando}<small>${hay ? nombreMando() || M.conectado : M.sin}</small></b>`, rows);
       for (const k of ACTIONS) {
-        const d = row_(L.actions[k], T_.keysHelp,
-          '', { ok: () => { this.capture = k; d.classList.add('wait'); d.querySelector('.ctl')!.innerHTML = `<kbd class="wait">${T_.waitKey}</kbd>`; } });
-        d.querySelector('.ctl')!.innerHTML = st.keys[k].map(c => `<kbd>${keyName(c)}</kbd>`).join('');
+        const d = div('ec-row dos', `<span class="l">${L.actions[k]}</span>`, rows);
+        grid.push([false, true].map(pad => {
+          const c = document.createElement('button'); c.className = 'ctl'; c.tabIndex = -1; c.setAttribute('aria-label', `${L.actions[k]}: ${pad ? M.mando : dedos ? M.dedos : M.teclado}`); d.appendChild(c);
+          c.innerHTML = pad ? botones(st, k) : dedos ? `<span>${M.toque[k]}</span>` : st.keys[k].map(q => `<kbd>${keyName(q)}</kbd>`).join('');
+          this.item(c, { ok: !pad && dedos ? undefined : () => { this.capture = { k, pad }; c.innerHTML = `<kbd class="wait">${pad ? M.espera : T_.waitKey}</kbd>`; }, focus: () => { note.textContent = pad ? M.ayuda : dedos ? M.ayudaDedos : T_.keysHelp; } });
+          return c;
+        }));
       }
       const [label, help, button] = T_.restore;
       row_(label, help, `<span class="seg">${button}</span>`, {
-        ok: () => { st.keys = defaultSettings().keys; this.commit(); this.showSettings(from, 4, grid.length - 1); },
+        ok: () => { const s = defaultSettings(); st.keys = s.keys; st.pad = s.pad; this.commit(); this.showSettings(from, 4, grid.length - 1); },
       });
     }
     this.grid = grid;
     this.wantC = tab;
-    this.focus(Math.min(row === 1 || row === 0 ? 1 : row, grid.length - 1), row <= 1 ? tab : 0, false);
+    this.focus(Math.min(row === 1 || row === 0 ? 1 : row, grid.length - 1), row <= 1 ? tab : col, false);
+  }
+
+  /** Los controles en una línea, para quien llega: cada cosa con su tecla y su botón, o con el gesto si se juega con los dedos. */
+  private tira(): string {
+    const s = this.store.settings, M = L.mando, A = L.actions, dedos = medio.de === 'tactil', kb = (k: Accion) => `<kbd>${keyName(s.keys[k][0]!)}</kbd>`;
+    const de = (n: string, ks: Accion[], pal = '') => `<li><span>${n}</span><div>${dedos ? `<em>${ks.length > 1 ? M.toque[ks[0]!].replace(/.$/, FLECHA[ks[0]!]! + FLECHA[ks[1]!]!) : M.toque[ks[0]!]}</em>` : ks.map(kb).join('') + boton(pal ? `${M.palanca} ${pal}` : s.pad[ks[0]!][0]!)}</div></li>`;
+    return `<ul class="ec-tira">${de(M.girar, ['left', 'right'], '←→')}${de(M.acelerar, ['up', 'down'], '↑↓')}${de(A.jump, ['jump'])}${de(A.turbo, ['turbo'])}${de(A.warp, ['warp'])}${de(A.pause, ['pause'])}</ul>`;
   }
 
   private showHowto(tab = 0): void {
     const s = this.open('howto');
     const h = L.howto, card = (n: number, [title, body]: [string, string], extra = '') => `<article><em>${n}</em><h2>${title}</h2><div class="d"></div><p>${body}${extra}</p></article>`;
-    const tarjetas = [[h.bounce, h.diagonal, h.jump], [h.crest, h.drift, h.fuel], [h.attacks, h.shield, h.harvester], [h.scrap, h.gates, h.workshop]][tab]!, turbo = h.turbo(keyName(this.store.settings.keys.turbo[0]), T.vTurbo * 6);
+    const tarjetas = [[h.bounce, h.diagonal, h.jump], [h.crest, h.drift, h.fuel], [h.attacks, h.shield, h.harvester], [h.scrap, h.gates, h.workshop]][tab]!, turbo = h.turbo(nombreAccion(this.store.settings, 'turbo'), T.vTurbo * 6);
     s.innerHTML = `<header class="ec-head"><button class="ec-back">${L.menu.back}</button><h1>${L.menu.howto}</h1><div class="ec-tabs" role="tablist">${h.tabs.map((t, i) => `<button role="tab" class="${i === tab ? 'cur' : ''}" aria-selected="${i === tab}">${t}</button>`).join('')}</div></header>
-      <div class="ec-cards">${tarjetas.map((c, i) => card(tab * 3 + i + 1, c, c === h.fuel ? ' ' + turbo : '')).join('')}</div><ul class="ec-more">${h.lists[tab]!.map(([c, t, b]) => `<li>${ICONO[c] ? `<i class="dib ${c}">${ICONO[c]}</i>` : `<i class="${c}"></i>`}<div><h3>${t}</h3><p>${b}</p></div></li>`).join('')}</ul>${this.legend('', L.legend.back, pestana())}`;
+      ${tab ? '' : this.tira()}<div class="ec-cards">${tarjetas.map((c, i) => card(tab * 3 + i + 1, c, c === h.fuel ? ' ' + turbo : '')).join('')}</div><ul class="ec-more">${h.lists[tab]!.map(([c, t, b]) => `<li>${ICONO[c] ? `<i class="dib ${c}">${ICONO[c]}</i>` : `<i class="${c}"></i>`}<div><h3>${t}</h3><p>${b}</p></div></li>`).join('')}</ul>${this.legend('', L.legend.back, pestana())}`;
     this.onBack = () => this.showTitle();
     const back = this.q('.ec-back'); this.item(back, { ok: () => this.showTitle(), sound: 'back' });
     const tabs = [...s.querySelectorAll<HTMLElement>('.ec-tabs button')], va = (i: number) => { if (i !== tab) this.showHowto(i); };
@@ -276,13 +315,13 @@ export class Ui {
 
   showPause(): void {
     const s = this.open('pause'), lv = this.current;
-    s.innerHTML = `<div class="ec-side">${lv ? `<div class="meta"><span>${L.levels.world(numeroDe(lv.world))}</span><span>${esc(levelName(lv.id, lv.name))}</span></div>` : ''}<h1 class="ec-huge">${L.pause.title}</h1><nav class="ec-menu"></nav><p style="margin:14px 0 0;font-size:13px;opacity:.55">${L.diario.linea}</p></div>${this.legend(L.legend.choose, L.legend.resume)}`;
+    s.innerHTML = `<div class="ec-side">${lv ? `<div class="meta"><span>${L.levels.world(numeroDe(lv.world))}</span><span>${esc(levelName(lv.id, lv.name))}</span></div>` : ''}<h1 class="ec-huge">${L.pause.title}</h1><nav class="ec-menu"></nav><p class="ec-f8" style="margin:14px 0 0;font-size:13px;opacity:.55">${L.diario.linea}</p></div>${this.legend(L.legend.choose, L.legend.resume)}`;
     const resume = () => { this.hideAll(); this.cb.resume(); };
     this.onBack = resume;
     this.menu(this.q('.ec-menu'), [
       [L.legend.resume, '', resume],
-      [L.pause.photo, '', () => this.cb.photo()],
-      ...(this.enHuida ? [] : [[L.pause.restart, keyName(this.store.settings.keys.restart[0]), () => this.restart()] as [string, string, () => void]]),
+      ...(medio.de === 'tactil' ? [] : [[L.pause.photo, '', () => this.cb.photo()] as [string, string, () => void]]),
+      ...(this.enHuida ? [] : [[L.pause.restart, nombreAccion(this.store.settings, 'restart'), () => this.restart()] as [string, string, () => void]]),
       [L.menu.settings, '', () => this.showSettings('pause')],
       [this.enHuida ? L.run.abandonar : L.pause.quit, '', () => this.quit()],
     ]);
@@ -422,7 +461,7 @@ export class Ui {
     const u = this.hud;
     u.cab.death = undefined; this.hudCache = {};
     this.introEl.innerHTML = `<div class="meta"><span>${L.levels.world(numeroDe(info.world))}</span><span>${L.worlds[info.world] ?? ''}</span>${tramo ? `<span>${tramo}</span>` : ''}</div><h2>${esc(levelName(info.id, info.name))}</h2>${info.aviso ? `<p class="gran">${esc(L.avisos[info.aviso] ?? '')}</p>` : `<p>${esc(levelHint(info.id, info.hint))}</p>`}`;
-    this.flash(this.introEl, 5000);
+    this.flash(this.introEl, 5000); if (!this.girado && medio.de === 'tactil' && innerHeight > innerWidth) { this.girado = true; this.toast(L.mando.gira, 'good'); }
     // con la pantalla aún en negro se pintan una vez las capas que luego aparecen de golpe: si no, el navegador compila sus degradados en plena carrera (330 ms parado)
     const e = div('ec-hud ensayo', `<div class="caidos pop">1</div><div class="jefe trozos" style="--n:6"><small>A</small><strong>A</strong><i><b></b></i></div><div class="duelo dado" data-f="3"><strong>A</strong><div><i></i><i class="salta"></i><i class="roto"></i></div><em>¡A!</em></div><div class="duelo" data-f="1" style="top:30%"><strong>A</strong><div><i></i></div><em>A</em></div><div class="prisa si">0</div><i class="golpe izq"></i><i class="golpe der"></i><i class="golpe der seco"></i><div class="sinesc si">${L.hud.noShield}</div><div class="control show"><em></em><div><small>A</small><strong>1<sub>/2</sub></strong></div><p>A <b>0</b><u class="bien">−0</u><u class="mal">+0</u></p></div><div class="ec-death" style="opacity:1"><b>A</b><div class="line"><i></i></div><span>0</span></div><div class="ec-toasts"><div class="ec-toast good">A</div><div class="ec-toast warn">A</div></div>${ENSAYO_CAIDAS}${this.ensayo}`, this.el);
     e.setAttribute('aria-hidden', 'true'); u.root.classList.add('previa'); setTimeout(() => { u.root.classList.remove('previa'); e.remove(); }, 800);
@@ -459,7 +498,7 @@ export class Ui {
   private q(sel: string): HTMLElement { return this.layer.querySelector<HTMLElement>(sel)!; }
 
   legend(ok: string, back: string, extra = ''): string {
-    return `<footer class="ec-legend">${ok ? `<span><kbd>${L.keys.Enter}</kbd><kbd class="pad">A</kbd>${ok}</span>` : ''}${back ? `<span><kbd>Esc</kbd><kbd class="pad">B</kbd>${back}</span>` : ''}${extra ? `<span>${extra}</span>` : ''}</footer>`;
+    return `<footer class="ec-legend">${ok ? `<span><kbd>${L.keys.Enter}</kbd>${boton(0)}${ok}</span>` : ''}${back ? `<span><kbd>Esc</kbd>${boton(1)}${back}</span>` : ''}${extra ? `<span>${extra}</span>` : ''}</footer>`;
   }
 
   private menu(nav: HTMLElement, list: [string, string, () => void][], row = false): void {
@@ -515,7 +554,7 @@ export class Ui {
       const r = this.r + (a === 'up' ? -1 : 1);
       const caja = this.layer.firstElementChild, ayuda = this.screen === 'howto';
       if (ayuda && a === 'up' && caja && caja.scrollTop > 0) caja.scrollBy({ top: -120 });
-      else if (this.grid[r]) this.focus(r, this.wantC); else if (ayuda || this.grid.length === 1) caja?.scrollBy({ top: a === 'up' ? -120 : 120 });
+      else if (this.grid[r]) this.focus(r, this.screen !== 'settings' ? this.wantC : r === 1 ? this.tab : this.r < 2 ? 0 : this.c); else if (ayuda || this.grid.length === 1) caja?.scrollBy({ top: a === 'up' ? -120 : 120 });
     } else {
       const d = a === 'left' ? -1 : 1, e = this.grid[this.r]?.[this.c], it = e && this.items.get(e);
       if (it?.adjust) { this.cb.sound('move'); it.adjust(d); }
@@ -532,7 +571,7 @@ export class Ui {
     if (!this.screen || e.timeStamp <= this.shownAt || e.ctrlKey || e.metaKey || /^F\d/.test(e.code)) return;
     if (this.capture) {
       e.preventDefault(); e.stopPropagation();
-      if (!e.repeat) this.bind(this.capture, e.code);
+      if (!e.repeat && (!this.capture.pad || e.code === 'Escape')) this.bind(this.capture.k, e.code);
       return;
     }
     const k = e.code, keys = this.store.settings.keys;
@@ -555,10 +594,10 @@ export class Ui {
   }
 
   /** Un clic o el mando mientras se espera una tecla lo cancelan, como Esc. */
-  private sueltaTecla(): boolean { const k = this.capture; if (k) this.bind(k, 'Escape'); return !!k; }
+  private sueltaTecla(): boolean { const k = this.capture; if (k) this.bind(k.k, 'Escape'); return !!k; }
 
   private bind(action: keyof Settings['keys'], code: string): void {
-    const keys = this.store.settings.keys;
+    const keys = this.store.settings.keys, col = +!!this.capture?.pad;
     this.capture = null;
     if (code !== 'Escape') {
       const old = keys[action].filter(c => c !== 'Escape');
@@ -570,7 +609,14 @@ export class Ui {
       keys[action] = action === 'pause' ? ['Escape', code] : [code];
       this.commit(); this.cb.sound('ok');
     } else this.cb.sound('back');
-    this.showSettings(this.from, 4, 2 + ACTIONS.indexOf(action));
+    this.showSettings(this.from, 4, 2 + ACTIONS.indexOf(action), col);
+  }
+
+  /** Un botón del mando para una acción: si era de otra, esa se queda con el que suelta esta. */
+  private ataBoton(k: Accion, n: number): void {
+    const P = this.store.settings.pad, viejo = P[k]; this.capture = null;
+    for (const o of ACTIONS) if (o !== k && P[o].includes(n)) { P[o] = P[o].filter(b => b !== n); if (!P[o].length) P[o] = viejo.slice(0, 1); }
+    P[k] = [n]; this.commit(); this.cb.sound('ok'); this.showSettings(this.from, 4, 2 + ACTIONS.indexOf(k), 1);
   }
 
   private readPad(): Set<Act> {
@@ -589,7 +635,11 @@ export class Ui {
   private tick(now: number): void {
     this.raf = 0;
     if (!this.screen) return;
-    const pad = this.readPad(), prev = this.padPrev;
+    if (this.capture?.pad) { // se espera un botón: primero hay que soltar el que abrió la espera
+      const b = apretados(), c = this.capture; if (!b.length) c.libre = true; else if (c.libre) this.ataBoton(c.k, b[0]!);
+      this.padPrev = this.readPad(); if (!this.raf) this.raf = requestAnimationFrame(t => this.tick(t)); return;
+    }
+    const pad = this.readPad(), prev = this.padPrev; if (pad.size) medio.usa('mando');
     this.padPrev = pad;
     for (const a of pad) {
       const fresh = !prev.has(a), dir = a === 'up' || a === 'down' || a === 'left' || a === 'right';
@@ -610,7 +660,7 @@ export class Ui {
   private setWorld(w: number): void { this.el.style.setProperty('--sig', SIGNALS[w] ?? SIGNALS[0]); this.hud?.cab.theme(SIGNALS[w] ?? SIGNALS[0]!); }
   private applyFlags(): void { this.el.classList.toggle('cb', this.store.settings.colorblind); this.panel(); }
   /** Panel completo o compacto, según el ajuste: el que entra hereda lo que sabía el otro. */
-  private panel(): void { const u = this.hud, M = this.store.settings.panel ? PanelMini : Cockpit, a = u.cab; if (a instanceof M) return; const n: Panel = new M(u.root); n.marks = a.marks; n.got = a.got; n.death = a.death; a.el.replaceWith(n.el); u.cab = n; n.theme(this.el.style.getPropertyValue('--sig') || SIGNALS[0]!); if (this.luzMundo) n.mundo?.(...this.luzMundo); }
+  private panel(): void { const u = this.hud, S = this.store.settings, M = (esMovil() ? S.panelMovil : S.panel) ? PanelMini : Cockpit, a = u.cab; if (a instanceof M) return; const n: Panel = new M(u.root); n.marks = a.marks; n.got = a.got; n.death = a.death; a.el.replaceWith(n.el); u.cab = n; n.theme(this.el.style.getPropertyValue('--sig') || SIGNALS[0]!); if (this.luzMundo) n.mundo?.(...this.luzMundo); }
   private commit(): void {
     const changed = this.store.settings.lang !== getLang();
     if (changed) { setLang(this.store.settings.lang); this.relabel(); }

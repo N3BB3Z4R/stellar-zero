@@ -128,3 +128,11 @@
   .v-ruta .paradas { grid-template-columns: repeat(14, minmax(0, 1fr)); } .ec .v-ruta .paradas:not(:has(.v-par:nth-child(n+8) > svg)) .v-par:nth-child(n+8) { padding-top: 4.35em; } .v-ruta .paradas:not(:has(.v-par:nth-child(n+8) > svg)) .v-par:nth-child(n+8) .riel { top: 3.5em; }
   .v-par em { font-size: .84em; } .v-par .mar { font-size: .7em; } .ec .hu-banda .l { display: none; }
 }
+/* móvil tumbado: todo cabe en 360 píxeles de alto, y si no, se desliza */
+@media (min-width: 600px) and (max-height: 500px) {
+  .ec-layer.levels .ec-screen { font-size: 12px; padding: 1em 2.4em 0; overflow: hidden auto; }
+  .v-mundo { --tam: 2.9em; } .v-mundo .rot { gap: .15em; } .v-mundo .num { width: 8.4em; height: 5.2em; } .v-mundo .num b { font-size: 2.6em; } .ec .ec-layer.levels .hu-banda { top: 3.4em; padding-top: 1.6em; }
+  .v-fichas, .ec .v-fichas .ec-lv.sel { height: 10.6em; } .v-fichas { margin: .8em 0 .5em; } .ec .v-fichas .ec-lv { height: 9.4em; } .ec-lv .cab { height: 2.6em; } .ec-lv.sel .t { font-size: 3.2em; } .ec-lv:not(.sel) .cue { display: none; } .ec .v-todos { display: none; } .v-ruta { padding-bottom: .8em; }
+}
+/* con los dedos, Q y E no dicen nada: flechas */
+.ec.dedos .v-pasa kbd { display: grid; place-items: center; min-width: 42px; min-height: 34px; font-size: 0; } .ec.dedos .v-pasa kbd::before { content: ""; border: 7px solid transparent; border-right: 11px solid currentColor; margin-left: -7px; } .ec.dedos .v-pasa [data-d="1"] kbd::before { border-right-color: transparent; border-right-width: 7px; border-left: 11px solid currentColor; margin: 0 -7px 0 0; }

@@ -98,3 +98,17 @@
 .hu-funde { display: grid; grid-template: 1fr 1fr / 4.6em 1.7em 1fr; gap: .2em .5em; align-items: center; } .hu-funde .hu-d:nth-of-type(1) { grid-area: 1 / 1; } .hu-funde .hu-d:nth-of-type(2) { grid-area: 2 / 1; } .hu-funde .hu-d:nth-of-type(-n+2) { opacity: .85; } .hu-funde .hu-va { grid-area: 1 / 2 / 3 / 3; width: 1.7em; fill: none; stroke: #fff; stroke-width: 5; stroke-linejoin: round; } .hu-funde .hu-d:last-child { grid-area: 1 / 3 / 3 / 4; }
 .hu-plan { display: block; margin-top: .25em; font-style: normal; color: #b8f4ff; } .hu-mods .fusion { background: rgb(30 74 90 / .8); } .hu-carta.fusion .hu-pips, .hu-mods .fusion .hu-pips, .hu-pieza.fusion .hu-pips { display: none; }
 @media (prefers-reduced-motion: reduce) { .hu-carta.fusion .hu-marco::after { animation: none; } }
+
+/* móvil tumbado: la portada en dos columnas, el taller y el final enteros sin deslizar */
+.ec.dedos .hu-carta kbd { display: none; }
+@media (max-width: 700px) { .ec .hu-portada .hu-vias { grid-template-columns: 1fr; gap: .7em; } .hu-portada .hu-via .hu-tira { display: none; } .hu-portada:has(.hu-sigue) .hu-reglas { display: none; } .ec .hu-fin h1 { font-size: min(4.8em, 15vw); } }
+@media (min-width: 600px) and (max-height: 500px) {
+  .hu-portada, .ec .hu-portada:has(.hu-dia), .ec .hu-portada:has(.hu-sigue) { display: block; width: auto; columns: 2; column-gap: 2.4em; }
+  .hu-portada > * + * { margin-top: .7em; } .ec .hu-portada h1, .ec .hu-portada:has(.hu-dia) h1, .ec .hu-portada:has(.hu-sigue) h1 { font-size: 3.6em; margin-top: .1em; } .ec .hu-portada .lema { font-size: 1.1em; margin-top: .3em; }
+  .hu-portada .hu-gatillo + .hu-vias { break-before: column; margin-top: 0; } .hu-portada .hu-vias { gap: .8em; } .hu-portada .hu-abre { display: none; } .hu-portada .ec-menu { margin-top: .5em; }
+  .hu-reglas { display: flex; flex-direction: column; gap: .4em; } .hu-reglas li, .hu-portada:has(.hu-sigue) .hu-reglas li { display: grid; grid-template-columns: 5.2em 1fr; padding-top: .35em; border-top-width: 1px; } .ec .hu-reglas em { grid-row: 1 / 3; font-size: 1.7em; width: 3em; } .hu-reglas b { font-size: 1.15em; } .hu-reglas p { line-height: 1.3; }
+  .hu-portada .hu-gatillo { display: none; } .ec .hu-portada .hu-vias, .ec .hu-portada .hu-vias.dia { grid-template-columns: 1fr; gap: .5em; } .hu-portada .hu-nueva { font-size: .92em; margin-top: .3em; } .hu-portada:has(.hu-sigue) .hu-vias, .hu-portada:has(.hu-sigue) .ec-menu { margin-top: .3em; }
+  .ec .hu-portada .hu-via { grid-template-columns: 1fr auto; align-items: baseline; gap: .1em 1em; padding: .5em 1.4em .55em 1.5em; } .ec .hu-portada .hu-via b { font-size: 1.6em; } .hu-portada .hu-via span { grid-column: 1 / 3; line-height: 1.25; } .hu-portada .hu-via small { grid-area: 1 / 2; } .hu-portada .hu-via .hu-tira { display: none; } .hu-portada:has(.hu-sigue) .hu-dia span { display: none; } .ec .hu-portada .hu-dia b { white-space: nowrap; }
+  .ec .hu-taller h1 { font-size: 2.5em; } .hu-taller .ec-menu { position: absolute; right: 0; top: 1.6em; margin: 0; } .hu-arte { height: 5em; }
+  .hu-fin, .hu-portada { gap: .55em; } .ec .hu-fin h1 { font-size: 3.4em; } .ec .hu-fin dd { font-size: 2.3em; } .hu-fin .ec-menu { margin-top: .3em; }
+}

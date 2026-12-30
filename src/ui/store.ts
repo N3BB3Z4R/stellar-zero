@@ -1,3 +1,4 @@
+import { botonesDeSerie, type Botones } from './entrada.ts';
 import { LANG0, setLang } from './i18n.ts';
 import type { Lang } from './i18n.ts';
 import { rev } from '../levels/rev.ts';
@@ -7,7 +8,7 @@ import type { Partida } from '../run/mods.ts';
 import { leeTrofeos, type Trofeos } from '../run/trofeos.ts';
 import { iniciales } from '../run/reto.ts'; import { type Dia, leeDia } from '../run/dia.ts';
 
-export interface Settings { lang: Lang; quality: 0 | 1 | 2 | 3 | -1; scale: number; gen: 0 | 1 | 2 /*no, sí, automático*/; motionBlur: number; shake: number; fov: number; bounceRing: boolean; /** Vibración del mando. */ vibra: boolean; wideWindow: boolean; slow: boolean; checkpoints: boolean; raiders: boolean; rev: number; ghost: boolean; /** Las tres con las que se firman los retos. */ iniciales?: string; colorblind: boolean; showFps: boolean; /** Entrar en cualquier mapa sin haber llegado a él. */ abreTodos: boolean; panel: 0 | 1 /*completo, compacto*/; volumes: { master: number; engine: number; music: number; fx: number }; keys: Record<'left' | 'right' | 'up' | 'down' | 'jump' | 'restart' | 'pause' | 'turbo' | 'warp', string[]> }
+export interface Settings { lang: Lang; quality: 0 | 1 | 2 | 3 | -1; scale: number; gen: 0 | 1 | 2 /*no, sí, automático*/; motionBlur: number; shake: number; fov: number; bounceRing: boolean; /** Vibración del mando. */ vibra: boolean; wideWindow: boolean; slow: boolean; checkpoints: boolean; raiders: boolean; rev: number; ghost: boolean; /** Las tres con las que se firman los retos. */ iniciales?: string; colorblind: boolean; showFps: boolean; /** Entrar en cualquier mapa sin haber llegado a él. */ abreTodos: boolean; panel: 0 | 1 /*completo, compacto*/; volumes: { master: number; engine: number; music: number; fx: number }; keys: Record<'left' | 'right' | 'up' | 'down' | 'jump' | 'restart' | 'pause' | 'turbo' | 'warp', string[]>; /** Botones del mando, por su número. */ pad: Botones; /** El panel en pantallas de dedos, donde el compacto es el de serie. */ panelMovil: 0 | 1 }
 export interface RunRecord { time: number; fuel: number; chain: number; shield: number; medal: 0 | 1 | 2 | 3 | 4; assisted: boolean; date: string; ghost?: number[]; /** versión del mapa en que se hizo (1 si falta) */ mapa?: number; /** el mapa se ha rehecho: solo queda la medalla */ retirada?: boolean }
 /** `abiertos`: ids de los mapas a los que se ha llegado. `unlocked` es la cuenta de antes, de cuando eran 21 en fila (0..unlocked-1): se sigue escribiendo por si se vuelve a una versión anterior. `medal`: 4 platino, 3 oro, 2 plata, 1 bronce. */
 /** Mejor partida de La Huida, una por ruta. Va aparte: ese modo no escribe `best` ni `unlocked`. */
@@ -20,7 +21,7 @@ export function defaultSettings(): Settings {
   return {
     lang: LANG0, quality: -1, scale: 1, gen: 2, motionBlur: 0.35, shake: 0.7, fov: 1, bounceRing: true, wideWindow: false, slow: false,
     checkpoints: true, raiders: true, rev: 2, ghost: true, colorblind: false, showFps: false, vibra: true, abreTodos: false,
-    panel: 0, volumes: { master: 0.8, engine: 0.8, music: 0.7, fx: 0.8 },
+    panel: 0, panelMovil: 1, pad: botonesDeSerie(), volumes: { master: 0.8, engine: 0.8, music: 0.7, fx: 0.8 },
     keys: {
       left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'], up: ['ArrowUp', 'KeyW'], down: ['ArrowDown', 'KeyS'],
       jump: ['Space'], turbo: ['ShiftLeft', 'ShiftRight'], warp: ['KeyE', 'KeyF'], restart: ['KeyR'], pause: ['Escape', 'KeyP'],
@@ -40,12 +41,13 @@ function readSettings(raw: unknown): Settings {
   const ini = iniciales(r.iniciales); if (ini) d.iniciales = ini;
   d.lang = r.lang === 'es' || r.lang === 'en' ? r.lang : d.lang;
   d.quality = [-1, 0, 1, 2, 3].includes(r.quality as number) ? r.quality as Settings['quality'] : d.quality;
-  d.gen = [0, 1, 2].includes(r.gen as number) ? r.gen as Settings['gen'] : d.gen; d.panel = r.panel === 1 ? 1 : 0; d.scale = num(r.scale, d.scale, 0.5, 1); d.motionBlur = old ? d.motionBlur : num(r.motionBlur, d.motionBlur, 0, 1);
+  d.gen = [0, 1, 2].includes(r.gen as number) ? r.gen as Settings['gen'] : d.gen; d.panel = r.panel === 1 ? 1 : 0; d.panelMovil = r.panelMovil === 0 ? 0 : 1; d.scale = num(r.scale, d.scale, 0.5, 1); d.motionBlur = old ? d.motionBlur : num(r.motionBlur, d.motionBlur, 0, 1);
   d.shake = num(r.shake, d.shake, 0, 1); d.fov = num(r.fov, d.fov, 0.8, 1.2);
   for (const k of ['master', 'engine', 'music', 'fx'] as const) d.volumes[k] = num(vol[k], d.volumes[k], 0, 1);
   for (const k of Object.keys(d.keys) as (keyof Settings['keys'])[]) {
     const a = keys[k];
     if (Array.isArray(a)) { const codes = a.filter((c): c is string => typeof c === 'string' && c.length > 0); if (codes.length) d.keys[k] = codes; }
+    const b = obj(r.pad)[k]; if (Array.isArray(b)) { const n = b.filter((c): c is number => Number.isInteger(c) && c >= 0 && c < 64); if (n.length) d.pad[k] = n; }
   }
   return d;
 }

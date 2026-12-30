@@ -30,19 +30,19 @@ Stellar Zero is a speed-and-jump arcade game built with **WebGPU** and [three.js
 
 **[n3bb3z4r.github.io/stellar-zero](https://n3bb3z4r.github.io/stellar-zero/)** always runs the latest version in this repository.
 
-You need a recent desktop browser with WebGPU (Chrome, Edge or Firefox) and, ideally, a dedicated graphics card. The first visit downloads the models, skies and textures and compiles the shaders, so give it a moment: after that, the next level is prepared while you are still in the menu. If your machine struggles, pick a lower preset in *Settings → Graphics*; all four play exactly the same.
+Play it with a keyboard, a **gamepad** or your **thumbs**. You need a recent browser with WebGPU (Chrome, Edge or Firefox) and, ideally, a dedicated graphics card. A recent phone works too, held sideways: it starts on the lowest preset, and you can raise it if yours has power to spare. The first visit downloads the models, skies and textures and compiles the shaders, so give it a moment: after that, the next level is prepared while you are still in the menu. If your machine struggles, pick a lower preset in *Settings → Graphics*; all four play exactly the same.
 
-| Action | Keyboard | Gamepad |
-|---|---|---|
-| Steer | ← → or A D | Left stick or D-pad |
-| Throttle up and down | ↑ ↓ or W S | Left stick or D-pad |
-| Jump and bounce | Space | A or B |
-| Turbo | Shift | Right trigger or bumper |
-| Warp (in The Escape, once you fit one) | E or F | X, or left trigger or bumper |
-| Restart | R | Y |
-| Pause | Esc or P | Start |
+| Action | Keyboard | Gamepad | Touch |
+|---|---|---|---|
+| Steer | ← → or A D | Left stick or D-pad | Left thumb: slide sideways |
+| Throttle up and down | ↑ ↓ or W S | Left stick or D-pad | Left thumb: slide up or down |
+| Jump and bounce | Space | A or B | Right half of the screen |
+| Turbo | Shift | Right trigger or bumper | TURBO: one tap on, one tap off |
+| Warp (in The Escape, once you fit one) | E or F | X, or left trigger or bumper | WARP |
+| Restart | R | Y | From the pause menu |
+| Pause | Esc or P | Start | Button at the top right |
 
-Your guns fire themselves: you do the flying. Keys can be remapped. The game starts in English; switch to Spanish in *Settings*. Your settings, best times, medals and ghosts are kept in your browser (`localStorage`): nothing leaves your computer, and they are still there next time.
+Your guns fire themselves: you do the flying. Plug in or pair a gamepad and press any button: the game picks it up and names its buttons the way your controller does (Xbox, PlayStation or Nintendo). Keys and gamepad buttons can be remapped in *Settings → Controls*. The game starts in English; switch to Spanish in *Settings*. Your settings, best times, medals and ghosts are kept in your browser (`localStorage`): nothing leaves your device, and they are still there next time.
 
 Finishing a map opens the next one. In a hurry? *Settings → Assists → Unlock every map* opens them all.
 

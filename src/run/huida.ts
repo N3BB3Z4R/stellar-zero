@@ -9,7 +9,7 @@ import { golpe } from '../sim/sim.ts';
 import type { Input, SimEvent, State } from '../sim/types.ts';
 import { L, levelName } from '../ui/i18n.ts';
 import { saveStore } from '../ui/store.ts';
-import { keyName } from '../ui/ui.ts';
+import { nombreAccion } from '../ui/ui.ts';
 import { tope } from './fisica.ts';
 import { DURA, dobla, CABEN, CARGA, type Equipo, MODS, type ModId, type Partida, TIPO, VIDAS, PRECIO, VALE, abiertas, acoso, candidata, cifra, dureza, kitDe, maximo, nivel, pareja, puntosDe, sube, armazon, tiradas, cartasDe, efecto, TODAS } from './mods.ts';
 import { es21, ruta, rutaDeAntes } from './ruta.ts'; import { parada } from '../levels/viaje.ts';
@@ -79,7 +79,9 @@ export class Huida {
   /** La ruta para las pantallas. `va` es lo recorrido del mapa en el que se está. */
   private pasos(va: number): Paso[] { return this.ruta.map((i, k) => ({ mundo: parada(i)!.mundo, i, k: k < this.tramo ? 1 : k === this.tramo ? va : 0 })); }
   get rotulo() { return `${this.dia ? nombreDia(this.dia) : L.run.title} · ${L.run.tramo(this.tramo + 1, this.total)}`; }
-  private get tecla() { return keyName(this.g.store.settings.keys.warp[0]!); }
+  private get tecla() { return nombreAccion(this.g.store.settings, 'warp'); }
+  /** Carga del salto warp, de 0 a 1; -1 si no se lleva la pieza. */
+  get warp(): number { return nivel(this.equipo, 'warp') ? this.carga : -1; }
   /** Al salir de la línea o de un control: monta las mejoras en el estado. */
   sale(st: State, control: boolean) { this.enPista = true; this.kitNuevo = false; this.barra[0] += this.chat.limpia(); this.fallos = 0; this.armas.limpia(); this.armas.equipa(this.equipo); st.kit = kitDe(this.equipo); st.viaje = null; st.aire = st.kit.saltos; st.calma = 0; st.cables = this.cables; st.arietes = this.arietes; st.rotos = this.rotos; st.shield = control ? Math.max(T.solo, Math.min(tope(st), st.shield)) : tope(st); this.s0 = st.s; this.d = Math.max(this.d, 78); this.m.equipo(this.equipo, this.vidas); this.m.quedan('cable', this.cables); this.m.quedan('ariete', this.arietes); if (!control && this.propina) { st.shield += this.propina; this.propina = 0; } if (!control && !this.sigo && this.regalo) { st.shield += this.regalo; this.regalo = 0; } if (this.avisaDura) { this.avisaDura = false; this.g.ui.toast(L.run.rutaDura, 'warn'); } }
   mando(i: Input) { const K = this.g.store.settings.keys.warp; if (K.some((c) => this.g.keys.has(c))) i.warp = true; i.warp = !!i.warp && this.carga >= 1 && nivel(this.equipo, 'warp') > 0; }

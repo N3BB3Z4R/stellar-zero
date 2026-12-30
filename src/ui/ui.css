@@ -348,3 +348,27 @@
 .ec-more .s-cre { background: linear-gradient(0deg, #2a3338 35%, #e8f4ff 35% 65%, #2a3338 65%); } .ec-more .s-ama { background: repeating-linear-gradient(45deg, #0c0b0a 0 6px, #ffb014 6px 12px); } .ec-more .s-roj { background: repeating-linear-gradient(45deg, #cf1a10 0 6px, #dcd7cb 6px 12px); }
 .ec-more .s-tuy { background: linear-gradient(135deg, #fff 0 45%, #5fe6ff 55%); } .ec-more .s-ene { background: linear-gradient(135deg, #ff8a1e 0 45%, #e0200f 55%); }
 .ec-more .s-arm { background: #b4ab99; clip-path: polygon(50% 0, 100% 20%, 90% 75%, 50% 100%, 10% 75%, 0 20%); } .ec-more .s-car { background: repeating-linear-gradient(90deg, #ff7a3c 0 9px, transparent 9px 12px); } .ec-more .s-rut { background: linear-gradient(0deg, transparent 20%, var(--bone) 20% 32%, transparent 32% 66%, var(--sig) 66% 78%, transparent 78%); }
+
+/* con qué se juega: la línea de la portada, las dos columnas de los controles y la tira de «Cómo se juega» */
+.ec-pista { position: fixed; left: 2.4em; bottom: 1.4em; display: flex; align-items: center; gap: .8em; padding: .3em .9em .3em .7em; background: rgb(6 19 26 / .78); color: var(--dim); font-size: .95em; }
+.ec-pista.si { color: var(--bone); } .ec-pista.si .ec-mando { color: var(--sig); }
+.ec-mando { width: 2em; height: 1.3em; flex: none; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.ec-row.dos { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 1.35fr); gap: .3em 1em; cursor: default; padding-block: 0; }
+.ec-row.dos .ctl { justify-content: flex-start; min-height: 2.6em; padding: .25em .7em; cursor: pointer; border-left: 2px solid transparent; }
+.ec-row.dos .ctl.on { background: linear-gradient(90deg, rgb(236 230 216 / .13), rgb(236 230 216 / .03)); border-left-color: var(--sig); }
+.ec-row.dos kbd.pad { min-width: 1.9em; padding-inline: .6em; }
+.ec-row.dos.cab { min-height: 2.4em; color: var(--dim); } .ec-row.dos.cab b { display: flex; align-items: center; gap: .6em; padding-left: .7em; font-weight: 600; } .ec-row.dos.cab small { opacity: .75; font-weight: 400; font-size: .9em; }
+.ec .ec-tira { display: flex; flex-wrap: wrap; gap: .7em 2.2em; margin: 1.3em 0 .2em; padding: .8em 1.1em; list-style: none; background: rgb(6 19 26 / .6); border-left: 3px solid var(--sig); }
+.ec-tira li { display: flex; flex-direction: column; gap: .3em; } .ec-tira li > span { color: var(--dim); font-size: .92em; } .ec-tira li > div { display: flex; gap: .3em; } .ec-tira kbd.pad { padding-inline: .6em; margin-left: .3em; } .ec .ec-tira em { font-style: normal; font-size: 1.1em; }
+/* con los dedos: sin nombres de teclas, y los avisos lejos de los pulgares */
+.ec.dedos :is(.ec-legend, .ec-f8) { display: none; } @media (max-width: 700px) { .ec-row.dos.cab small { display: none; } }
+.ec.dedos .ec-intro { left: 2em; bottom: auto; top: 4.6em; max-width: 43%; } .ec.dedos .ec-intro h2 { font-size: 2.2em; } .ec.dedos .ec-intro p.gran { font-size: 1.7em; } .ec.dedos .ec-intro::before { inset: -.6em -5em -.6em -2em; }
+.ec.dedos .ec-toasts { left: auto; right: 1.4em; top: 6.4em; align-items: flex-end; } .ec.dedos .ec-toast { font-size: 1.15em; } .ec.dedos .ec-hud .caidos { right: 1.4em; top: 4.4em; font-size: 1em; }
+@media (orientation: portrait) { .ec.dedos .ec-intro { max-width: 78%; top: 8em; } .ec.dedos .ec-toasts { top: 9em; } }
+/* móvil tumbado: 390 píxeles de alto. La portada, en dos columnas: el nombre a la izquierda y el menú entero a la derecha */
+@media (max-height: 500px) and (min-width: 600px) {
+  .ec-title { width: 100%; flex-direction: row; align-items: center; justify-content: flex-start; gap: 3.4em; padding-bottom: 1.4em; }
+  .ec-title .ec-mark { width: 20em; flex: none; } .ec-title .ec-menu { gap: .1em; }
+  .ec-screen { padding: 1.4em 2.4em 2.4em; }
+  .ec-layer.title { background: linear-gradient(90deg, rgb(6 19 26 / .92) 0, rgb(6 19 26 / .78) 62%, rgb(6 19 26 / .2)); }
+}

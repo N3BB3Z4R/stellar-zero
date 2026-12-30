@@ -11,3 +11,15 @@
 @media (max-width: 760px) { .ec .ec-papel { position: relative; inset: auto; flex: none; width: min(26em, 92%); margin: 1.2em 0 .6em .6em; transform: rotate(1.4deg); } }
 @media (prefers-reduced-motion: reduce) { .ec .ec-papel, .ec .ec-papel canvas { animation: none; } }
 @media (max-width: 760px) { .ec .ec-rep { top: .5em; right: 1.2em; font-size: 1em; } }
+
+/* móvil de pie: los botones no esperan debajo de la foto */
+@media (max-width: 760px) and (min-height: 501px) { .ec .ec-result .ec-menu { position: sticky; bottom: 0; z-index: 2; padding: 1.2em 0 .4em; background: linear-gradient(transparent, rgb(6 18 26 / .92) 1.4em); } }
+/* móvil tumbado: el resultado entero de un vistazo, con los botones siempre a mano */
+@media (min-width: 600px) and (max-height: 500px) {
+  .ec .ec-papel { position: absolute; inset: 1.6em 1.8em auto auto; width: 19em; margin: 0; padding: .7em .7em .5em; } .ec .ec-papel b { font-size: 1.15em; } .ec .ec-papel figcaption { padding-bottom: 2em; } .ec .ec-papel small { font-size: 1em; }
+  .ec .ec-result { gap: .5em; width: min(41em, calc(100% - 22em)); justify-content: flex-start; } .ec .ec-result .time { font-size: 4.4em; }
+  .ec .ec-result .cuts { display: grid; grid-template-columns: repeat(4, 1fr); gap: .8em; max-width: none; } .ec .ec-result .cuts li { grid-template-columns: 1.7em 1fr; } .ec .ec-result .cuts li b { grid-column: 1 / 3; } .ec .ec-result .cuts li small { grid-column: 1 / 3; font-size: .78em; line-height: 1.2; }
+  .ec .ec-result .caza svg { display: none; } .ec .ec-result .caza { padding-top: .5em; padding-bottom: .5em; }
+  .ec .ec-result .stats { gap: .2em 1.5em; } .ec .ec-result .stats dd { font-size: 1.6em; } .ec .ec-result .stats small { display: none; }
+  .ec .ec-result .ec-menu { position: sticky; bottom: 0; margin-top: auto; flex-wrap: nowrap; }
+}

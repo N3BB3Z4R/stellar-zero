@@ -6,6 +6,7 @@ import { TODOS } from './levels/index.ts';
 import { deDireccion, VIAJE } from './levels/viaje.ts';
 import { ensayo, loadStore, saveStore } from './ui/store.ts'; import { esLocal } from './ui/local.ts';
 import { Tuner } from './ui/tuner.ts';
+import { aPantalla } from './ui/tactil.ts';
 import { Ui } from './ui/ui.ts';
 import { Huida } from './run/huida.ts';
 import { abreReto, vigilaEnlace } from './run/pantallasReto.ts';
@@ -13,7 +14,7 @@ import { abreReto, vigilaEnlace } from './run/pantallasReto.ts';
 const store = loadStore(), P = new URLSearchParams(location.search), canvas = document.getElementById('c') as HTMLCanvasElement, game = new Game(canvas, store);
 const infos = VIAJE.map(({ n: index, mundo: world }) => { const l = TODOS[index]!(); let m: [number, number, number] | undefined; return { index, world, id: l.id, name: l.name, hint: l.hint, length: l.length, sections: l.sections.map((s) => s.s), atajos: l.atajos.length, get medals() { return (m ??= game.medals.call({ lv: l } as Game)); } /* solo al pintar un nivel con récord: calcularlos todos al arrancar costaría */ }; });
 const ui = new Ui(document.getElementById('ui')!, store, infos, {
-  photo: () => game.photoMode(), huida: () => Huida.portada(game), play: (i) => { game.rival?.fuera(); void game.play(i); }, resume: () => game.resume(), restart: () => { ui.hideAll(); game.cp = null; game.start(true); }, quit: () => game.quit(), settings: (s) => { store.settings = s; saveStore(store); game.applySettings(); }, preview: (i) => game.preview(i), trofeo: () => game.ship.trofeo.pon(store.trofeos.lleva), sound: (k) => game.audio.event({ t: 'ui', k }), firstGesture: () => void game.audio.resume().then(() => { game.audio.setVolumes(store.settings.volumes); if (game.mode === 'menu') game.audio.menuMusic(); }),
+  photo: () => game.photoMode(), huida: () => { aPantalla(); void Huida.portada(game); }, play: (i) => { aPantalla(); game.rival?.fuera(); void game.play(i); }, resume: () => { aPantalla(); game.resume(); }, restart: () => { aPantalla(); ui.hideAll(); game.cp = null; game.start(true); }, quit: () => game.quit(), settings: (s) => { store.settings = s; saveStore(store); game.applySettings(); }, preview: (i) => game.preview(i), trofeo: () => game.ship.trofeo.pon(store.trofeos.lleva), sound: (k) => game.audio.event({ t: 'ui', k }), firstGesture: () => void game.audio.resume().then(() => { game.audio.setVolumes(store.settings.volumes); if (game.mode === 'menu') game.audio.menuMusic(); }),
 });
 const tuner = new Tuner(); addEventListener('keydown', (e) => { if (e.code === 'F2') { e.preventDefault(); tuner.toggle(); } });
 (window as any).__ec = game; (window as any).__recetas = recetas; if (P.has('gpu')) void import('three/webgpu').then((m: any) => ((window as any).__GPUTimer = m.GPUTimer));
