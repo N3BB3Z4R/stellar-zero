@@ -80,3 +80,23 @@ export const destello = (R: V, sol: V, r: V, chispa: V): V => { const c = max(do
 /** Luz que atraviesa la ola: a contraluz y donde es fina. `alto` de 0 a 1. */
 export const contraluz = (dir: V, Nn: V, sol: V, alto: V): V => { const h = max(dot(normalize(vec3(dir.x, 0, dir.z)), normalize(vec3(sol.x, 0, sol.z))), 0), plano = max(dot(vec3(dir.x, 0, dir.z), vec3(Nn.x, 0, Nn.z)).negate().add(0.12), 0); return pow(h, 3).mul(1.6).add(0.22).mul(alto.mul(alto)).mul(smoothstep(0, 0.55, plano)); };
 /** Para soltar los dibujos al cerrar el juego no hace falta nada: se comparten entre niveles, como el de `dibujo-agua.ts`. */
+
+// --- agua gruesa: la gran ola de 12-2 (31-12). Lo de arriba no cambia: lo usan otros mapas
+/** Lo que deja pasar un agua de `g` metros de grueso: primero muere el rojo, luego el azul, y al final también el verde. */
+export const filtro = (g: V): V => exp(vec3(1.05, 0.2, 0.235).mul(g).negate());
+/** Cuánta luz de `L` (hacia el foco) sale por este lado del agua. El rizo la desvía (`tuerce`) y así corre hacia los costados de cada bulto; `cono`, lo cerrada que llega al ojo. `v`, hacia la cámara. */
+export const porDentro = (v: V, Nn: V, L: V, tuerce: V, cono: V): V => pow(max(dot(v.negate(), normalize(L.add(Nn.mul(tuerce)))), 0), cono);
+/** Espuma de ola que rompe: hilos largos arriba, corros en medio y burbujas de cerca, cada tamaño con su estirón. `x` lo que tapa, `leche` las burbujas de debajo, `gorda` de 0 (velo) a 1 (montón), `rel` el relieve. Borde siempre ancho: ampliada o reescalada no hace escalones. */
+export const espumaViva = (p: V, cubre: V, cerca: V): { x: V; leche: V; gorda: V; rel: V } => {
+  const capa = (m: number, largo: number, c: number, s: number, x: number, y: number): V[] => { const q = p.add(vec2(x, y)).div(vec2(m, m * largo)).toVar(), t: V = texture(dibujoEspuma(), vec2(q.x.mul(c).sub(q.y.mul(s)), q.x.mul(s).add(q.y.mul(c)))).toVar(), r = t.xy.sub(0.5).toVar(); return [t, vec2(r.x.mul(c).add(r.y.mul(s)), r.y.mul(c).sub(r.x.mul(s)))]; };
+  const [a, ra] = capa(43, 5.2, 0.985, 0.174, 0, 0) as [V, V], [b, rb] = capa(13, 3.6, 0.927, -0.375, 7, 3) as [V, V], [c, rc] = capa(3.4, 1.7, 0.342, -0.94, 3, 11) as [V, V];
+  const d: V = a.z.mul(0.47).add(b.z.mul(0.35)).add(c.z.sub(0.5).mul(cerca.mul(0.2).add(0.05))).add(0.09).toVar(), u: V = cubre.mul(-0.86).add(0.94).toVar(), w: V = max(mix(float(0.15), float(0.1), cerca), fwidth(d).mul(1.5)).toVar(), hay: V = smoothstep(0.01, 0.1, cubre).toVar();
+  const gorda: V = smoothstep(u.sub(0.02), u.add(0.4), d).mul(hay).toVar(), agujero: V = smoothstep(0.34, 0.12, c.z).mul(cerca).mul(gorda.oneMinus()).mul(0.6);
+  return { x: smoothstep(u.sub(w), u.add(w), d).mul(hay).mul(agujero.oneMinus()), leche: smoothstep(u.sub(0.36), u.add(0.06), d).mul(hay), gorda, rel: ra.mul(0.8).add(rb).add(rc.mul(cerca)) };
+};
+/** Cáusticas: la red de hilos de luz que la superficie rizada deja sobre lo hundido. `p`, metros en planta ya corridos por la hondura; dos lecturas. Vuelve la luz en tres colores, abierta por los bordes como en un prisma. */
+export const causticas = (p: V, t: V): V => {
+  const a: V = rizoEn(p, 23, vec2(t.mul(0.9), t.mul(1.5))).toVar(), b: V = rizoEn(vec2(p.x.add(p.y.mul(0.5)), p.y.sub(p.x.mul(0.5))), 17, vec2(t.mul(-1.3), t.mul(0.7))).toVar();
+  const d: V = a.z.sub(b.z).add(a.x.sub(b.y).mul(0.012)).toVar(), hilo: V = abs(vec3(d.sub(0.012), d, d.add(0.012))), abre: V = fwidth(d).add(0.035).toVar();
+  return exp(hilo.div(abre).negate()).mul(float(0.035).div(abre)).add(exp(hilo.mul(-9)).mul(0.16)).mul(smoothstep(0.2, 0.75, a.z.add(b.z).mul(0.5)).mul(0.8).add(0.35));
+};

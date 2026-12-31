@@ -1,0 +1,12 @@
+// Cuánto de suave se mueven la nave y la marca de caída: node tools/shots/suave.ts <salida.json> [puerto] [nivel] [calidad]. En el 23 (oleada) el guion no se cae. Siempre el mismo guion de mandos (volantazos, saltos cortos y largos, cambio de idea en el aire); se apunta cada fotograma lo que se dibuja, no lo que calcula la física.
+import { writeFileSync } from 'node:fs';
+import { chromium } from 'playwright-core';
+const [, , out = 'tools/shots/out/suave.json', P = '5180', lv = '23', q = '2'] = process.argv, b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-unsafe-webgpu', '--ignore-gpu-blocklist', '--mute-audio'] });
+const p = await b.newPage({ viewport: { width: 1280, height: 720 } }), err: string[] = []; p.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') err.push(m.text().slice(0, 200)); }); p.on('pageerror', (e) => err.push(String(e).slice(0, 200)));
+await p.goto(`http://localhost:${P}/?nivel=${lv}&auto=80&q=${q}`); await p.waitForFunction(() => (window as any).__ec?.mode === 'run', null, { timeout: 90000 });
+const r = await p.evaluate(() => new Promise<any>((fin) => {
+  const g = (window as any).__ec, F: number[][] = [], G = (st: any, i: any) => { const t = st.t, u = t % 6; i.thr = 1; i.turbo = false; i.dir = u < 0.35 ? -1 : u < 0.7 ? 1 : u < 0.95 ? 0 : u < 1.1 ? 1 : u < 1.25 ? -1 : u > 2.1 && u < 2.3 ? 1 : u > 2.6 && u < 2.75 ? -1 : u > 4.2 && u < 4.5 ? -1 : u > 5 && u < 5.3 ? 1 : 0; i.jump = (u > 2 && u < 2.5) || (u > 4 && u < 4.06); if (st.x * i.dir > 7) i.dir = 0; };
+  g.pilot = G; const V = g.camera.position.constructor, q = new V(), b = new Float64Array(12), present = g.present.bind(g); let n = 0;
+  g.present = (dt: number, k: number) => { present(dt, k); const st = g.st, pv = g.prev, s = pv.s + (st.s - pv.s) * k; g.cu.at(s, 0, 0, b, true); const o = g.ship.root.position, d = q.set(o.x - b[0]!, o.y - b[1]!, o.z - b[2]!), x = d.x * b[3]! + d.y * b[4]! + d.z * b[5]!, y = d.x * b[6]! + d.y * b[7]! + d.z * b[8]!, R = g.ship.rig, D = g.diana, A = g.aterriza; F.push([performance.now(), dt, st.t, s, x, y, R.position.y, R.rotation.x, R.rotation.y, R.rotation.z, st.mode, st.x, st.y, D.k, D.s, D.x, D.y, A.hay ? 1 : 0, A.s, A.x, A.y, st.dead]); if (++n > 900 || st.t > 13) { g.present = present; fin(F); } };
+}));
+writeFileSync(out, JSON.stringify(r)); console.log(r.length, 'fotogramas', [...new Set(err)].slice(0, 4).join(' | ') || 'consola limpia'); await b.close();

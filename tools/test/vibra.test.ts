@@ -14,3 +14,15 @@ test('apagada, con teclado, sin motores o con un navegador que se niega: nada y 
   for (const l of [() => [mando({})], () => [mando({ vibrationActuator: null, hapticActuators: [] })], () => { throw new Error('prohibido'); }]) { const v = new Vibra(() => true, l as any); v.golpe(1); v.paso(0.1, true); v.paso(0.1, false); }
   let p = 0; const vieja = new Vibra(() => true, () => [mando({ hapticActuators: [{ pulse: (k: number) => { p = k; return Promise.resolve(); } }] })]); vieja.golpe(0.5); vieja.paso(0.1, true); assert.equal(p, 0.5);
 });
+test('teléfono: un golpe un pulso, más fuerte más largo, los temblores pequeños callan, los grandes momentos laten y en pausa se corta', () => {
+  const o: any[] = [], v = new Vibra(() => true, () => [], (p) => { o.push(p); }), pasa = (n: number) => { for (let i = 0; i < n; i++) v.paso(1 / 60, true); };
+  for (let i = 0; i < 120; i++) { v.sacude(0.004); v.paso(1 / 60, true); } assert.equal(o.length, 0); // temblor de fondo
+  v.evento({ t: 'land', v: 12 } as any); pasa(60); assert.equal(o.length, 1); const flojo = o.pop(); v.evento({ t: 'land', v: 35 } as any); pasa(60); assert.equal(o.length, 1); assert.ok((o.pop()) > flojo * 1.5);
+  v.evento({ t: 'crash' } as any); pasa(6); assert.ok(Array.isArray(o[0]) && v.ocupado); pasa(60); assert.ok(!v.ocupado); o.length = 0;
+  for (let i = 0; i < 120; i++) { v.retumba(1); v.paso(1 / 60, true); } assert.ok(o.length >= 7 && o.length <= 13, String(o.length)); assert.ok(o.reduce((s, x) => s + x, 0) < 700); o.length = 0; pasa(30); assert.equal(o.length, 0);
+  v.evento({ t: 'crash' } as any); pasa(6); o.length = 0; v.paso(1 / 60, false); assert.deepEqual(o, [0]); v.paso(1 / 60, false); assert.deepEqual(o, [0]);
+});
+test('teléfono: apagada, nada; con un mando en la mano, solo el mando', () => {
+  const o: unknown[] = []; const v = new Vibra(() => false, () => [], (p) => { o.push(p); }); v.golpe(1); v.retumba(1); v.paso(0.1, true); assert.equal(o.length, 0);
+  let n = 0; const w = new Vibra(() => true, () => [mando({ vibrationActuator: { playEffect: () => { n++; return Promise.resolve(); } } })], (p) => { o.push(p); }); w.golpe(1); w.paso(0.1, true); assert.equal(n, 1); assert.equal(o.length, 0);
+});

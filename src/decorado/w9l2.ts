@@ -6,12 +6,18 @@ import type { Level } from '../sim/types.ts';
 import type { Curve } from '../track/curve.ts';
 import type { Propio, Sitio } from '../render/propio.ts';
 import { uFogCol, uFogD, uFogSun, uSun, uZen } from '../render/environment.ts';
-import { blancoEspuma, destello, espuma, espumaEn, refleja, rizoEn } from '../render/mar.ts';
+import { blancoEspuma, causticas, destello, espuma, espumaEn, espumaViva, filtro, porDentro, refleja, rizoEn } from '../render/mar.ts';
+import { MOVIL } from '../render/movil.ts';
+import { altura } from '../render/mundos/agua.ts';
+import { uFaro as uHaz, uLampara } from '../render/mundos/flota.ts';
+import { uHondo } from '../render/mundos/temporal.ts';
+import { ondas } from '../render/ola.ts';
+import { sceneDepth, uDepthOn } from '../render/pipeline.ts';
 import { box, prep, type Part } from '../render/mega.ts';
 import { shared } from '../render/shared.ts';
 import { BOLA, HONGO, Nubarron, RACIMO, SUELTO } from '../render/nubarron.ts';
 import { RADIO, hitos } from '../levels/nuevos/w9l2.ts';
-const { Fn, positionPrevious, abs, attribute, cameraPosition, clamp, cos, dot, exp, float, length, max, min, mix, normalize, positionWorld, pow, reflect, sin, smoothstep, varying, vec2, vec3 } = TSL as any;
+const { Fn, positionPrevious, abs, attribute, cameraFar, cameraNear, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, clamp, cos, dot, exp, float, fract, length, max, min, mix, normalize, perspectiveDepthToViewZ, positionGeometry, positionWorld, pow, reflect, screenUV, sin, smoothstep, step, time, uv, varying, vec2, vec3, vec4 } = TSL as any;
 type V = any; type P3 = THREE.Vector3; type Pieza = Part & { tile?: number; panel?: number };
 const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), GR = Math.PI / 180;
 const ss = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -40,15 +46,19 @@ export const sitio: Sitio = {
   cielo: 5, sin: ['mega', 'siembra'], estorba,
   look: {
     weather: 'rain', wet: 1, sun: [0.5, 0.22, -0.84], sunCol: 0xc4dcff, sunI: 4.6, skyGain: 0.11, envGain: 0.24, zenith: 0x0a2030, fog: 0x15303c, fogSun: 0x7fb8b0, fogD: 0.0008, fogH: 0.004, key: 0.125, exposure: 1.15, shadow: [0.86, 1.02, 1.14], light: [1.05, 1.01, 0.95],
-    acts: [{ at: 0 }, { at: 0.2, fog: 0x122834, fogD: 0.001 }, { at: 0.42, fog: 0x1a4248, fogSun: 0x9fe0c8, sunI: 6.5, fogD: 0.0006 }, { at: 0.6, fog: 0x174a48, fogSun: 0xa8ffd8, sunI: 7 }, { at: 0.645, fog: 0x0a2c2c, fogSun: 0x8fe0c4, sunI: 7, fogD: 0.0005 }, { at: 0.668, fog: 0x204c5c, fogSun: 0xffe6bc, sunI: 8, fogD: 0.0004 }, { at: 0.7, fog: 0x1c4454, fogSun: 0xf2dcb4, sunI: 9, fogD: 0.0005 }, { at: 0.74, fog: 0x0e3440, fogD: 0.0006 }, { at: 0.86, fog: 0x1a2e40, fogSun: 0x9ab8d8, sunI: 5, fogD: 0.0008 }, { at: 0.95, fog: 0x1e3040, fogSun: 0xa8b4c4, sunI: 5.2 }, { at: 1, fog: 0x263240, fogSun: 0xd8b498, sunI: 5.5 }],
+    acts: [{ at: 0 }, { at: 0.2, fog: 0x122834, fogD: 0.001 }, { at: 0.42, fog: 0x1a4248, fogSun: MOVIL ? 0x9fe0c8 : 0x86bcb0, sunI: 6.5, fogD: 0.0006 }, { at: 0.6, fog: 0x174a48, fogSun: MOVIL ? 0xa8ffd8 : 0x74b4a4, sunI: 7 }, { at: 0.645, fog: 0x0a2c2c, fogSun: MOVIL ? 0x8fe0c4 : 0x74b4a4, sunI: 7, fogD: 0.0005 }, { at: 0.668, fog: 0x204c5c, fogSun: 0xffe6bc, sunI: 8, fogD: 0.0004 }, { at: 0.7, fog: 0x1c4454, fogSun: 0xf2dcb4, sunI: 9, fogD: 0.0005 }, { at: 0.74, fog: 0x0e3440, fogD: 0.0006 }, { at: 0.86, fog: 0x1a2e40, fogSun: 0x9ab8d8, sunI: 5, fogD: 0.0008 }, { at: 0.95, fog: 0x1e3040, fogSun: 0xa8b4c4, sunI: 5.2 }, { at: 1, fog: 0x263240, fogSun: 0xd8b498, sunI: 5.5 }],
   },
 };
 
-const uNave = shared(0), uHora = shared(0), /** relámpago que enciende la ola por detrás */ uRayo = shared(0), /** segundos del último fotograma */ uDt = shared(0), /** metro donde empieza y acaba el tubo */ uTubo = shared(new THREE.Vector2(0, 1)), /** hasta dónde ha caído el labio, ahora y en el fotograma de antes */ uCae = shared(new THREE.Vector2(0, 0)), /** metro por donde pasa el haz del faro, y su fuerza */ uFaro = shared(new THREE.Vector2(0, 0)), /** 1 dentro del tubo */ uDentro = shared(0);
+const uNave = shared(0), uHora = shared(0), /** relámpago que enciende la ola por detrás */ uRayo = shared(0), /** segundos del último fotograma */ uDt = shared(0), /** metro donde empieza y acaba el tubo */ uTubo = shared(new THREE.Vector2(0, 1)), /** hasta dónde ha caído el labio, ahora y en el fotograma de antes */ uCae = shared(new THREE.Vector2(0, 0)), /** metro por donde pasa el haz del faro, y su fuerza */ uFaro = shared(new THREE.Vector2(0, 0)), /** 1 dentro del tubo */ uDentro = shared(0), /** 1 desde que la ola te tapa el cielo */ uTubE = shared(0), /** lo que tapa la luz justo antes de romper */ uPeso = shared(0), /** metros de agua que la ola se ha bebido de golpe antes de romper: van por metro de nave */ uSorbe = shared(0);
 /** Vaivén del labio y su caída: hasta que le toca, se queda de pie en 2,9 rad; luego acelera hasta el mar. */
 const dobla = (s: V, g: V, k: V): V => { const u: V = clamp(k.sub(s).div(150), 0, 1), v: V = sin(s.mul(0.023).add(uHora.mul(1.3))).mul(0.06).add(sin(s.mul(0.061).sub(uHora.mul(2.1))).mul(0.035)).add(sin(s.mul(0.37).add(uHora.mul(1.9))).mul(0.012)).add(sin(s.mul(0.83).sub(uHora.mul(3.1))).mul(0.005)); return mix(min(g, float(2.9)), g, u.mul(u)).mul(v.add(1)); };
 /** Aire entre la cámara y lo enorme: algo menos de velo que lo demás. */
 const conAire = (c: V, k = 0.6): V => { const d = positionWorld.sub(cameraPosition), l = length(d), sn = max(dot(normalize(d), uSun), 0); return mix(c, mix(uFogCol, uFogSun, pow(sn, 5).mul(0.6)), exp(l.mul(uFogD).mul(k).negate()).oneMinus().mul(0.92)); };
+
+/** Cuánto le da a un punto el haz del faro grande al pasar (los dos haces). */
+const barre = (P: V): V => { const d: V = normalize(P.xz.sub(uLampara.xz)), c: V = dot(d, normalize(uHaz.xz)); return exp(c.mul(c).oneMinus().div(-0.011)).mul(uDentro.oneMinus()); };
+const lum = (c: V): V => dot(c, vec3(0.33, 0.5, 0.17));
 
 let agua: THREE.MeshBasicNodeMaterial | null = null;
 function materialOla() {
@@ -67,6 +77,32 @@ function materialOla() {
   m.positionNode = Fn((_: any, b: any) => { if (b.needsPreviousData?.()) positionPrevious.assign(sitio(anA.sub(uDt.mul(24).div(F.x)))); return sitio(an); })();
   const vF: V = varying(vec3(s, q, lomo)), vA: V = varying(an), vC: V = varying(cae), vL: V = varying(L.xyz), vR: V = varying(F.x);
   const dir = normalize(cameraPosition.sub(positionWorld)).toVar(), n0: V = normalize(vL.mul(sin(vA)).negate().add(vec3(0, 1, 0).mul(cos(vA)))).toVar(), sube: V = vL.mul(cos(vA)).add(vec3(0, 1, 0).mul(sin(vA))).toVar(), largo: V = vec3(vL.z.negate(), 0, vL.x), arco: V = vA.mul(vR).toVar(), cerca: V = smoothstep(420, 40, length(positionWorld.sub(cameraPosition))).toVar();
+  if (!MOVIL) {
+    // metros de agua desde el labio y desde el pie; el agua sube a 24 m/s y todo lo que lleva encima va con ella
+    const vT: V = varying(tope), alPie: V = vF.y.mul(vT).mul(vR).toVar(), alLabio: V = vF.y.oneMinus().mul(vT).mul(vR).toVar(), P = positionWorld, l: V = length(P.sub(cameraPosition)).toVar(), junto: V = smoothstep(75, 14, l).toVar(), fuera: V = smoothstep(0.02, 0.2, vF.z).toVar();
+    const p: V = vec2(vF.x.add(arco.mul(0.35)), arco.sub(uHora.mul(24)).sub(uSorbe)).toVar(), a: V = rizoEn(p.mul(vec2(1, 0.3)), 74).toVar(), b: V = rizoEn(p.mul(vec2(1, 0.24)).add(a.xy.mul(1.5)), 21).toVar(), c: V = rizoEn(p.mul(vec2(1, 0.4)), 6.3).toVar(), d: V = rizoEn(p.mul(vec2(1, 0.42)).add(b.xy.mul(0.4)), 2.1).toVar();
+    // corros anchos que viajan con el agua, y lenguas: hasta dónde baja la espuma en cada metro de ola
+    const g: V = espumaEn(vec2(vF.x, arco.sub(uHora.mul(14))).add(b.xy.mul(1.6)), 230, 390).toVar(), t: V = espumaEn(vec2(vF.x.add(arco.mul(0.22)).add(a.x.mul(2.4)), arco.mul(0.5).sub(uHora.mul(5))), 128, 1100).toVar();
+    const inc: V = a.xy.mul(0.62).add(b.xy.mul(0.46)).add(c.xy.mul(cerca.mul(0.27))).add(d.xy.mul(junto.mul(0.2))).mul(vec2(1, 0.45)).toVar(), N: V = normalize(n0.sub(largo.mul(inc.x)).sub(sube.mul(inc.y))).toVar(), Nv: V = N.mul(dot(N, dir).sign()).toVar(), nd: V = clamp(dot(Nv, dir), 0, 1).toVar();
+    // grueso en metros: quince al pie, menos de uno en el labio, y cada joroba del rizo suma o quita
+    const bulto: V = a.z.mul(0.55).add(b.z.mul(0.45)).toVar(), fina: V = smoothstep(mix(float(0.7), float(0.22), uDentro), 1.04, vF.y.add(g.w.sub(0.5).mul(0.2))).mul(mix(float(1), float(0.62), uDentro)).toVar(), grueso2: V = mix(float(17), float(1.3), pow(fina, 0.8)).mul(bulto.mul(-2.4).add(2.2).max(0.35)).add(fuera.mul(9)).toVar(), pasa: V = filtro(grueso2).toVar();
+    // focos: el sol bajo de detrás, el rayo, el faro que la barre y la boca del tubo
+    const haz: V = exp(vF.x.sub(uFaro.x).div(38).pow(2).negate()).mul(uFaro.y).toVar(), alba: V = smoothstep(uTubo.y.sub(210), uTubo.y, vF.x).mul(uDentro).toVar(), foco: V = barre(P).toVar(), aFoco: V = normalize(uLampara.sub(P)).toVar();
+    const sol: V = porDentro(dir, Nv, uSun, float(0.35), float(4)).mul(uTubE.mul(-1.3).add(1.95)).add(0.07), rizado: V = bulto.mul(1.5).add(c.z.mul(0.5)).sub(0.25).max(0.12).toVar();
+    const luz: V = uFogSun.mul(sol).mul(uDentro.mul(-0.6).add(1)).mul(uPeso.mul(-0.75).add(1)).add(vec3(0.75, 0.95, 1).mul(uRayo.mul(2.2))).toVar(), llega: V = pow(max(dot(Nv, aFoco).mul(0.5).add(0.5), 0), 2).mul(rizado).toVar();
+    const dentro: V = pasa.mul(luz).add(filtro(grueso2.mul(0.3)).mul(vec3(1, 0.95, 0.84)).mul(foco.mul(llega).mul(2.8))).add(filtro(grueso2.mul(0.34)).mul(haz.mul(1.1).add(alba.mul(alba).mul(0.5))).mul(rizado)).add(filtro(grueso2.mul(0.42)).mul(uTubE.mul(0.11)).mul(rizado)).add(vec3(0.0016, 0.0085, 0.0125)).toVar();
+    // espejo: lo que mira hacia abajo o hacia el pie ve la propia ola, que es negra
+    const Rf: V = reflect(dir.negate(), Nv).toVar(), tapa: V = smoothstep(-0.05, 0.55, Rf.y).mul(0.85).add(0.15).mul(smoothstep(-0.1, 0.8, vF.y).mul(0.75).add(0.25)).toVar(), cielo: V = mix(uFogCol, uZen, 0.45).mul(uRayo.mul(1.5).add(1)).mul(tapa), fres = refleja(nd, 0.12), br = destello(Rf, uSun, mix(float(0.24), float(0.12), cerca), c.z.mul(0.6).add(b.z.mul(0.4))).mul(tapa);
+    // espuma: nace en el labio y baja en lenguas de largo desigual; en medio, corros viejos; al pie, agua batida. Lo demás, limpio y negro
+    const baja: V = t.w.mul(t.w).mul(mix(float(60), float(74), uDentro)).mul(t.z.mul(0.9).add(0.35)).add(3).toVar(), lengua: V = pow(clamp(alLabio.div(baja).oneMinus(), 0, 1), 0.8).mul(mix(float(0.92), float(0.56), uDentro)), corro: V = smoothstep(0.66, 0.98, g.w.mul(0.7).add(t.z.mul(0.3))).mul(0.42), batido: V = smoothstep(g.w.mul(26).add(8), 0, alPie).mul(mix(float(0.62), float(0.42), uDentro)), sorbe: V = smoothstep(t.z.mul(t.z).mul(mix(float(62), float(120), uTubE)).add(4), 0, alPie).mul(mix(float(0.3), float(0.6), uTubE)), lomoE: V = smoothstep(0.75, 0.02, vF.z).mul(fuera).mul(0.55);
+    const hay: V = mix(max(max(lengua, corro), max(batido, sorbe)), lomoE, fuera).add(vC.mul(0.6)).min(0.9).toVar(), e = espumaViva(p.add(b.xy.mul(0.9)).add(vec2(arco.mul(0.38), smoothstep(52, 0, alPie).mul(uDentro.oneMinus()).mul(-150))), hay, cerca), x: V = e.x.toVar(), gorda: V = e.gorda.toVar();
+    // la cara mira a la sombra: su espuma es gris azulada, y solo clarea arriba o cuando le da un foco. Los montones tienen lado de luz y hondura
+    const Ne: V = normalize(Nv.add(largo.mul(e.rel.x.mul(1.5))).add(sube.mul(e.rel.y.mul(1.2)))).toVar(), alta: V = smoothstep(0.05, 1, vF.y), amb: V = vec3(0.8, 1, 1.02).mul(lum(uFogCol).mul(1.5).add(0.03)).mul(Ne.y.mul(0.35).add(0.75)).mul(alta.mul(0.75).add(0.3)), lado: V = vec3(1, 1.04, 0.98).mul(lum(uFogSun)).mul(pow(max(dot(Ne, uSun).mul(0.5).add(0.5), 0), 2)).mul(alta).mul(mix(float(1.7), float(0.75), uDentro));
+    const blanca: V = amb.add(lado).mul(uDentro.mul(-0.45).add(1)).add(vec3(1, 0.96, 0.86).mul(foco.mul(max(dot(Ne, aFoco), 0)).mul(0.8))).add(vec3(0.8, 0.95, 1).mul(uRayo.mul(0.55))).add(vec3(0.7, 1, 0.9).mul(haz.add(alba).mul(0.28))).mul(gorda.mul(0.65).add(0.4)).mul(e.rel.x.add(e.rel.y).mul(0.9).add(1).max(0.4));
+    const mar: V = dentro.add(vec3(0.02, 0.085, 0.08).mul(e.leche).mul(alta.mul(0.8).add(0.2)).mul(lum(luz).add(foco).add(0.35))).mul(fres.oneMinus()).add(cielo.mul(fres)).add(uFogSun.mul(br).mul(0.5));
+    m.maskNode = mix(vF.y.oneMinus().mul(9), vF.z.mul(7), smoothstep(0, 0.0005, vF.z)).greaterThan(g.x.mul(0.5).add(c.z.mul(0.35)).add(d.z.mul(0.25)).sub(0.12));
+    m.colorNode = conAire(mix(mar, blanca, x.mul(gorda.mul(0.35).add(0.6))), 0.3); return m;
+  }
   // el agua sube por la cara y la raya: el rizo va estirado a lo alto y corre hacia el labio
   const p: V = vec2(vF.x.add(arco.mul(0.35)), arco.sub(uHora.mul(24))).toVar(), a: V = rizoEn(p.mul(vec2(1, 0.3)), 74).toVar(), b: V = rizoEn(p.mul(vec2(1, 0.24)).add(a.xy.mul(1.5)), 21).toVar(), c: V = rizoEn(p.mul(vec2(1, 0.4)), 6.3).toVar(), junto: V = smoothstep(75, 14, length(positionWorld.sub(cameraPosition))).toVar(), d: V = rizoEn(p.mul(vec2(1, 0.42)).add(b.xy.mul(0.4)), 2.1).toVar(), g: V = espumaEn(vec2(vF.x, arco.sub(uHora.mul(12))).add(b.xy.mul(1.3)).add(c.xy.mul(cerca.mul(0.5))), 210, 330).toVar();
   const inc: V = a.xy.mul(0.5).add(b.xy.mul(0.42)).add(c.xy.mul(cerca.mul(0.26))).add(d.xy.mul(junto.mul(0.2))).mul(vec2(1, 0.45)).toVar(), N: V = normalize(n0.sub(largo.mul(inc.x)).sub(sube.mul(inc.y))).toVar(), nd: V = clamp(abs(dot(N, dir)), 0, 1).toVar();
@@ -91,13 +127,51 @@ function materialVelo() {
   const an: V = dobla(s, F.y, uCae.x), alto: V = cos(an).negate().add(1).mul(R), baja: V = v.mul(v).mul(alto), sale: V = cos(an).mul(R).mul(v).mul(0.62);
   m.positionNode = C.add(L.xyz.mul(sin(an).mul(R).add(sale))).add(vec3(0, 1, 0).mul(cos(an).mul(R).negate().sub(baja).add(sin(an).mul(v).mul(v.oneMinus()).mul(R).mul(0.3))));
   const vF: V = varying(vec3(s, v, v.mul(alto))), hayV: V = varying(smoothstep(92 * GR, 112 * GR, an).mul(smoothstep(174 * GR, 148 * GR, an)));
+  if (!MOVIL) { // de cerca se abre y deja pasar: pegada a la cámara era una plancha blanca
+    const l: V = length(positionWorld.sub(cameraPosition)).toVar(), e = espumaViva(vec2(vF.x, vF.z.sub(uHora.mul(30))), mix(float(0.8), float(0.1), pow(vF.y, 0.6)), smoothstep(420, 40, l)), sol: V = pow(max(dot(normalize(positionWorld.sub(cameraPosition)), uSun), 0), 3).mul(0.7).add(0.25);
+    m.colorNode = conAire(vec3(0.82, 1, 1).mul(lum(uFogCol).mul(1.5).add(lum(uFogSun).mul(sol))).mul(e.gorda.mul(0.7).add(0.35)).mul(e.rel.x.add(e.rel.y).add(1).max(0.4)).add(vec3(0.7, 0.85, 0.9).mul(uRayo.mul(0.45))), 0.42);
+    m.opacityNode = e.x.mul(0.42).mul(hayV).mul(smoothstep(0.34, 0.04, vF.y)).mul(smoothstep(22, 90, l)); return m;
+  }
   const q: V = vec2(vF.x, vF.z.sub(uHora.mul(30))).toVar(), lej: V = length(positionWorld.sub(cameraPosition)).toVar(), e: V = espuma(q, mix(float(0.86), float(0.16), pow(vF.y, 0.7)), smoothstep(420, 40, lej), 4.5).toVar(), luz: V = pow(max(dot(normalize(positionWorld.sub(cameraPosition)), uSun), 0), 3).mul(0.9).add(0.6);
   m.colorNode = conAire(mix(uFogCol, uFogSun, 0.55).mul(vec3(1, 1.12, 1.14)).mul(e.x.mul(0.55).add(0.5)).mul(luz).add(uRayo.mul(0.5)));
   m.opacityNode = e.x.mul(0.8).add(e.y.mul(0.16)).mul(hayV).mul(smoothstep(1, 0.72, vF.y)).mul(smoothstep(6, 34, lej)); return m;
 }
 
+let rocio: THREE.MeshBasicNodeMaterial | null = null;
+/** Lo que el viento le arranca y lo que levanta: jirones de la cresta (0), bruma del pie (1) y trozos de labio que caen con su peso de verdad (2). Una placa por trozo, repartidas al cargar; todo lo mueve el sombreador. */
+function materialRocio() {
+  if (rocio) return rocio; const m = (rocio = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide })); m.name = 'rocío de la ola'; m.fog = false;
+  // iC: centro y radio · iL: derecha y metro · iF: doblez, clase, azar y tamaño
+  const C: V = attribute('iC', 'vec4'), L: V = attribute('iL', 'vec4'), F: V = attribute('iF', 'vec4'), s: V = L.w, R: V = C.w, z: V = F.z, es1: V = step(0.5, F.y).mul(step(F.y, 1.5)), es2: V = step(1.5, F.y), es0: V = step(F.y, 0.5), ade: V = vec3(L.z.negate(), 0, L.x);
+  const an: V = dobla(s, F.x, uCae.x).toVar(), ritmo: V = es0.mul(z.mul(0.09).add(0.2)).add(es1.mul(0.07)).add(es2.mul(0.23)), v: V = fract(uHora.mul(ritmo).add(z.mul(7.31))).toVar(), z2: V = fract(z.mul(13.7)), T: V = v.div(max(ritmo, 0.01));
+  const labio: V = C.xyz.add(L.xyz.mul(sin(an).mul(R))).sub(vec3(0, 1, 0).mul(cos(an).mul(R))), pie: V = C.xyz.sub(vec3(0, 1, 0).mul(R)), viento: V = L.xyz.mul(17).add(ade.mul(26)).add(vec3(0, 7, 0));
+  const P: V = labio.add(viento.mul(T.mul(0.42))).add(vec3(0, 1, 0).mul(v.mul(v).mul(-9))).mul(es0).add(pie.sub(L.xyz.mul(z2.mul(30).add(5))).add(vec3(0, 1, 0).mul(F.w.mul(0.02).add(v.mul(2)))).add(ade.mul(v.mul(40))).mul(es1)).add(labio.sub(L.xyz.mul(T.mul(5.5).add(z2.mul(3)))).sub(vec3(0, 1, 0).mul(T.mul(T).mul(4.9))).mul(es2)).toVar();
+  const ds: V = s.sub(uNave), cuerpo: V = smoothstep(1500, 1000, ds).mul(smoothstep(-70, -10, ds)), abre: V = es0.mul(smoothstep(1.2, 1.7, an).mul(smoothstep(3.15, 2.85, an))).add(es1).add(es2.mul(smoothstep(1.4, 1.9, an).mul(smoothstep(3.1, 2.8, an))));
+  const fuerza: V = cuerpo.mul(abre).mul(smoothstep(0, mix(float(0.1), float(0.25), es1), v)).mul(smoothstep(1, 0.4, v)), dist: V = length(P.sub(cameraPosition)), hueco: V = smoothstep(18, 60, dist);
+  // hacia dónde se estira cada placa: el jirón, con el viento; la bruma, a lo largo de la ola; el trozo que cae, hacia abajo
+  const tira: V = viento.mul(es0).add(ade.mul(es1)).add(vec3(0, -1, 0).mul(es2)), lg: V = F.w.mul(es0.mul(v.mul(1.3).add(0.7)).add(es1.mul(v.mul(0.5).add(1))).add(es2.mul(v.mul(0.12).add(0.16)))).mul(step(0.004, fuerza)), an2: V = lg.mul(es0.mul(0.34).add(es1.mul(0.075)).add(es2.mul(0.75)));
+  m.vertexNode = Fn(() => { const c: V = cameraViewMatrix.mul(vec4(P, 1)), g = positionGeometry.xy, w: V = cameraViewMatrix.mul(vec4(tira, 0)).xy, e: V = normalize(w.add(vec2(0.001, 0))), pared: V = cameraViewMatrix.mul(vec4(P.add(ade.mul(g.x.mul(lg))).add(vec3(0, g.y.mul(an2), 0)), 1)).xyz; return cameraProjectionMatrix.mul(vec4(mix(vec3(c.xy.add(e.mul(g.x.mul(lg))).add(vec2(e.y.negate(), e.x).mul(g.y.mul(an2))), c.z), pared, es1), 1)); // la bruma va de pie a lo largo de la ola: y baja: alta, de refilón, se apretaba en columnas
+    })();
+  const u: V = uv(), k: V = varying(vec4(z.mul(91), fuerza.mul(hueco), F.y, cameraViewMatrix.mul(vec4(P, 1)).z)), vP: V = varying(P), dd: V = varying(dist), esB: V = step(0.5, k.z).mul(step(k.z, 1.5)), fl: V = uHora.mul(mix(float(0.12), float(0.02), esB));
+  const n1: V = espumaEn(vec2(u.x.mul(0.3).add(k.x).sub(fl), u.y.mul(0.5).add(k.x.mul(1.7))), 1).toVar(), n2: V = espumaEn(vec2(u.x.mul(0.62).sub(k.x).sub(fl.mul(1.6)), u.y.mul(1.35).add(n1.x.mul(0.12))), 1).toVar(), n: V = mix(n1.w.mul(0.42).add(n1.z.mul(0.24)).add(n2.z.mul(0.34)), n1.w.mul(0.62).add(n2.w.mul(0.38)), esB), b: V = length(u.sub(0.5)).mul(2);
+  const zs: V = perspectiveDepthToViewZ(sceneDepth.sample(screenUV).r, cameraNear, cameraFar), aire: V = mix(float(99), k.w.sub(zs), uDepthOn), roce: V = smoothstep(0, mix(float(2.5), float(16), esB), aire);
+  const haciaSol: V = pow(max(dot(normalize(vP.sub(cameraPosition)), uSun), 0), 3), col: V = uFogCol.mul(mix(float(1.35), float(0.8), esB)).add(uFogSun.mul(haciaSol.mul(0.7).add(n2.x.mul(0.3)).mul(esB.mul(-0.65).add(1)).add(esB.oneMinus().mul(0.08)))).add(vec3(1, 0.86, 0.62).mul(barre(vP)).mul(mix(float(0.8), float(0.45), esB))).add(vec3(0.6, 0.75, 0.85).mul(uRayo.mul(0.7)));
+  m.fragmentNode = vec4(mix(col, uFogCol, exp(dd.mul(uFogD).mul(-0.42)).oneMinus()), smoothstep(mix(float(0.3), float(0.16), esB), 0.95, n.mul(smoothstep(1, 0.12, b)).mul(1.55)).mul(k.y).mul(mix(float(0.8), float(0.42), esB)).mul(step(1.5, k.z).mul(-0.35).add(1)).mul(roce)); return m;
+}
+let faldon: THREE.MeshBasicNodeMaterial | null = null;
+/** El mar que la ola tiene delante: espuma vieja que se abre en encaje y que ella va sorbiendo. Va posada sobre el mismo mar de `agua.ts`. */
+function materialFaldon() {
+  if (faldon) return faldon; const m = (faldon = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false })); m.name = 'espuma ante la ola'; m.fog = false;
+  // position: sitio en planta; aFal: metros hasta el pie, metro y opacidad del tramo
+  const G: V = attribute('position', 'vec3'), A: V = attribute('aFal', 'vec3'), D: V = G.sub(ondas.uP), dl: V = D.x.mul(ondas.uF.x).add(D.z.mul(ondas.uF.z)), x: V = D.x.mul(ondas.uF.z.negate()).add(D.z.mul(ondas.uF.x));
+  m.positionNode = Fn(() => { const y: V = altura(ondas, x, ondas.uS.x.add(dl)).x.add(ondas.uN.x), W: V = vec3(G.x, y.add(0.7), G.z).toVar(); return W.add(cameraPosition.sub(W).mul(0.012)); })();
+  const q: V = varying(A), l: V = length(positionWorld.sub(cameraPosition)).toVar(), p: V = vec2(q.y, q.x.add(uHora.mul(9))).toVar(), g: V = espumaEn(p, 150, 210).toVar(), e = espumaViva(p.mul(vec2(1, 1.6)).add(g.xy.mul(9)), pow(smoothstep(g.w.mul(70).add(34), 0, q.x), 0.75).mul(0.78), smoothstep(320, 40, l));
+  m.colorNode = conAire(vec3(0.8, 1, 1.02).mul(lum(uFogCol).mul(1.5).add(lum(uFogSun).mul(0.12)).add(0.02)).mul(e.gorda.mul(0.6).add(0.45)).mul(e.rel.x.add(e.rel.y).add(1).max(0.4)).add(vec3(1, 0.88, 0.68).mul(barre(positionWorld)).mul(0.5)).add(vec3(0.7, 0.85, 0.9).mul(uRayo.mul(0.4))), 0.42);
+  m.opacityNode = e.x.mul(0.85).add(e.leche.mul(0.14)).mul(q.z); return m;
+}
+
 const monta: Propio = (t, q) => {
-  const { lv } = t, cu = t.env.cu, o = new Float64Array(12), [a, b] = tramo(), { R0, R1, C0, T0, T1 } = hitos, propias: THREE.BufferGeometry[] = []; uTubo.value.set(golpe() - 90, boca());
+  const { lv } = t, cu = t.env.cu, o = new Float64Array(12), [a, b] = tramo(), { R0, R1, C0, T0, T1 } = hitos, propias: THREE.BufferGeometry[] = [], redes: THREE.Material[] = []; uTubo.value.set(golpe() - 90, boca());
   /** Sitio a `x` metros del eje y `y` sobre el mar, derecho y mirando a lo largo de la pista. */
   const sitioEn = (s: number, x: number, y: number) => { cu.at(s, 0, 0, o, true, false); const l = v3(-o[11]!, 0, o[9]!).normalize(); return new THREE.Matrix4().makeBasis(l, v3(0, 1, 0), v3(-l.z, 0, l.x)).setPosition(o[0]! + l.x * x, o[1]! + y, o[2]! + l.z * x); };
   const deMar = (m: THREE.Mesh | null) => { if (m) m.userData.mar = true; return m; };
@@ -110,6 +184,16 @@ const monta: Propio = (t, q) => {
   { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('aLado', new THREE.Float32BufferAttribute(L, 4)); g.setAttribute('aForma', new THREE.Float32BufferAttribute(F, 3)); g.setIndex(I); propias.push(g); const m = new THREE.Mesh(g, materialOla()); m.name = 'ola grande'; m.frustumCulled = false; m.matrixAutoUpdate = false; m.castShadow = m.receiveShadow = false; m.userData.lejos = true; deMar(m); t.root.add(m); }
   { const VP: number[] = [], VL: number[] = [], VF: number[] = [], VI: number[] = [], NV = 12; let f = 0; for (let s = R0 - 260; s <= T1; s += 9, f++) { const k = anillo(cu, s, o); for (let i = 0; i <= NV; i++) { VP.push(k.c.x + k.l.x * k.x, k.c.y + k.y, k.c.z + k.l.z * k.x); VL.push(k.l.x, 0, k.l.z, s); VF.push(k.R, k.g * GR, i / NV); if (f && i) { const z = f * (NV + 1) + i, w = NV + 1; VI.push(z - 1, z, z - w, z - 1, z - w, z - w - 1); } } }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(VP, 3)); g.setAttribute('aLado', new THREE.Float32BufferAttribute(VL, 4)); g.setAttribute('aForma', new THREE.Float32BufferAttribute(VF, 3)); g.setIndex(VI); propias.push(g); const m = new THREE.Mesh(g, materialVelo()); m.name = 'cortina de la ola'; m.frustumCulled = false; m.matrixAutoUpdate = false; m.castShadow = m.receiveShadow = false; m.userData.lejos = true; deMar(m); t.root.add(m); }
+  if (!MOVIL) {
+    // lo que arranca el viento y lo que levanta el golpe: una sola malla de placas
+    const iC: number[] = [], iL: number[] = [], iF: number[] = [], az = (i: number, k: number) => { const x = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x); }; let i = 0;
+    const pon = (s: number, clase: number, tam: number) => { const k = anillo(cu, s, o); i++; iC.push(k.c.x + k.l.x * k.x, k.c.y + k.y, k.c.z + k.l.z * k.x, k.R); iL.push(k.l.x, 0, k.l.z, s); iF.push(k.g * GR, clase, az(i, 1), tam); };
+    for (let s = 800; s < golpe(); s += 5) pon(s + az(s, 2) * 5, 0, 14 + az(s, 3) * 24); for (let s = 800; s < C0 - 60; s += 9) pon(s + az(s, 4) * 9, 1, 56 + az(s, 5) * 70); for (let s = 900; s < golpe(); s += 17) pon(s + az(s, 6) * 17, 2, 4 + az(s, 7) * az(s, 8) * 15);
+    const g = new THREE.InstancedBufferGeometry(), pl = new THREE.PlaneGeometry(1, 1); g.index = pl.index; g.setAttribute('position', pl.attributes.position!); g.setAttribute('uv', pl.attributes.uv!); g.setAttribute('iC', new THREE.InstancedBufferAttribute(new Float32Array(iC), 4)); g.setAttribute('iL', new THREE.InstancedBufferAttribute(new Float32Array(iL), 4)); g.setAttribute('iF', new THREE.InstancedBufferAttribute(new Float32Array(iF), 4)); g.instanceCount = i; propias.push(g);
+    const FP: number[] = [], FA: number[] = [], FI: number[] = [], NX = 14; let f = 0; for (let s = 800; s <= C0 - 40; s += 9, f++) { const k = anillo(cu, s, o), op = ss(800, 1000, s) * (1 - ss(C0 - 190, C0 - 50, s)); for (let j = 0; j <= NX; j++) { const d = -8 + (j / NX) * 100, x = k.x - d; FP.push(k.c.x + k.l.x * x, 0, k.c.z + k.l.z * x); FA.push(d, s, op * ss(-8, 0, d) * ss(24, 40, x)); if (f && j) { const w = NX + 1, z = f * w + j; FI.push(z - 1, z - w, z, z - 1, z - w - 1, z - w); } } }
+    const gf = new THREE.BufferGeometry(); gf.setAttribute('position', new THREE.Float32BufferAttribute(FP, 3)); gf.setAttribute('aFal', new THREE.Float32BufferAttribute(FA, 3)); gf.setIndex(FI); propias.push(gf); const mf = materialFaldon(); mf.side = THREE.DoubleSide;
+    for (const [G, mt, n2, orden] of [[gf, mf, 'espuma ante la ola', 2], [g, materialRocio(), 'rocío de la ola', 5]] as const) { const m = new THREE.Mesh(G, mt); m.name = n2; m.frustumCulled = false; m.matrixAutoUpdate = false; m.castShadow = m.receiveShadow = false; m.renderOrder = orden; m.userData.lejos = true; deMar(m); t.root.add(m); }
+  }
   // --- el faro de la salida y los dos de la bocana: torre a franjas sobre su roca, y la luz que gira
   const pz = (G: Pieza[], g: THREE.BufferGeometry, slot: string, tint?: number, tile = 9) => { G.push({ slot, g: prep(g, G.length * 0.37), tint, tile }); };
   const roca = (r: number, h: number, x: number, y: number, z: number) => { const g = new THREE.IcosahedronGeometry(1, 2), p = g.attributes.position!; for (let i = 0; i < p.count; i++) { const k = 1 + 0.26 * Math.sin(p.getX(i) * 5.1 + p.getY(i) * 3.3 + x) * Math.cos(p.getZ(i) * 4.3 + z); p.setXYZ(i, p.getX(i) * r * k, p.getY(i) * h * k, p.getZ(i) * r * k); } g.computeVertexNormals(); return g.translate(x, y, z); };
@@ -161,6 +245,14 @@ const monta: Propio = (t, q) => {
     for (let s = A - 26, i = 0; s <= Z + 40; s += 11, i++) { const e = ss(Z + 60, Z - 40, s), w = 19 * (0.45 + 0.55 * e), roto = i % 5 === 3 || s < A - 10; for (const d of [-1, 1]) { mete(s, d * w, 8, box(1.4, 27 - (roto ? 9 : 0), 1.6, v3(0, roto ? -4 : 0, 0)), 'rust', 0x3a2c26); if (i % 3 === 0) mete(s, d * w * 0.5, 22.5, box(w, 1.3, 1.5, v3()), 'rust', 0x34261f); if (!roto) { const g = box(0.7, 13 + (i % 3) * 5, 10.4, v3(d * 0.9, (i % 3) * 2 - 1, 5.4)); mete(s, d * w, 6, g, 'metal_plate', i % 2 ? 0x2c1a18 : 0x26201e); } } }
     for (let i = 0; i < 5; i++) { const g = box(5, 26, 1.6, v3(0, 15, 0)).applyMatrix4(new THREE.Matrix4().makeRotationZ((i / 5) * Math.PI * 2)).applyMatrix4(new THREE.Matrix4().makeRotationY(0.5)); mete(A - 80, 44, 14, g, 'rust', 0x4a4030); } mete(A - 74, 44, 14, new THREE.CylinderGeometry(4, 5.5, 16, 16).rotateX(Math.PI / 2), 'rust', 0x40382c);
     const CO = [0x35160f, 0x12242e, 0x2c2c14, 0x162a1e]; for (let i = 0; i < 26; i++) { const x = (i % 2 ? 1 : -1) * (26 + ((i * 17) % 60)), g = box(6, 6, 15, v3()).applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(i * 0.7, i * 1.9, i * 0.4))); mete(A - 130 + i * 15, x, -9 - ((i * 7) % 9), g, 'metal_painted', CO[i % 4]!); }
+    // la red de luz de la superficie, corriendo por el casco: una piel que suma, cuatro centímetros por fuera del hierro
+    if (!MOVIL) {
+      const pp: number[] = [], nn: number[] = [], v = v3(), n = v3(); for (const k of G) { const q0 = k.g.index ? k.g.toNonIndexed() : k.g, gp = q0.attributes.position!, gn = q0.attributes.normal!; for (let i = 0; i < gp.count; i++) { n.fromBufferAttribute(gn as any, i); v.fromBufferAttribute(gp as any, i).addScaledVector(n, 0.04); pp.push(v.x, v.y, v.z); nn.push(n.x, n.y, n.z); } if (q0 !== k.g) q0.dispose(); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pp, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nn, 3)); propias.push(g);
+      const red = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }); red.name = 'cáusticas'; red.fog = false; redes.push(red);
+      red.colorNode = Fn(() => { const w: V = positionWorld, N: V = attribute('normal', 'vec3'), l: V = length(w.sub(cameraPosition)); return causticas(w.xz.add(vec2(w.y.mul(0.22), w.y.mul(0.35))), time).mul(uFogSun.mul(0.8).add(uFogCol.mul(1.6))).mul(N.y.mul(0.55).add(0.5).max(0.06)).mul(exp(l.mul(-0.009))).mul(smoothstep(5, 30, l)).mul(uHondo).mul(1.35); })();
+      const m = new THREE.Mesh(g, red); m.name = 'cáusticas del casco'; m.matrixAutoUpdate = false; m.castShadow = m.receiveShadow = false; m.renderOrder = 2; deMar(m); t.root.add(m); t.vis.push({ m, s0: A - 900, s1: Z + 120 });
+    }
     deMar(t.gigante(G, new THREE.Matrix4(), { poda: false }));
   }
   // --- el puerto: dos espigones con luces, grúas y el pueblo encendido detrás de la meta
@@ -173,13 +265,22 @@ const monta: Propio = (t, q) => {
   }
   // --- a la salida, la flota que aguarda a entrar en el puerto: tres barcos enormes, encendidos, que cabecean
   const flota: { m: THREE.Mesh; y: number; f: number }[] = [];
-  for (const [s, x, k, giro, tinte] of [[boca() + 330, -190, 1.25, 0.35, 0x3c120e], [boca() + 560, 215, 1.5, -0.3, 0x10272f], [boca() + 950, -260, 1.6, 0.6, 0x2e2610]] as const) {
+  const carguero = (tinte: number) => {
     const G: Pieza[] = [], casco = new THREE.BoxGeometry(24, 22, 170, 4, 4, 24), cp = casco.attributes.position!; for (let i = 0; i < cp.count; i++) { const y = cp.getY(i) / 22 + 0.5, z = cp.getZ(i) / 85, pr = Math.max(0, (-z - 0.62) / 0.38), po = Math.max(0, (z - 0.8) / 0.2), w = (1 - Math.pow(pr, 1.7) * (1 - 0.18 * y)) * (1 - po * po * 0.35) * (0.72 + 0.28 * Math.min(1, y * 2)); cp.setXYZ(i, cp.getX(i) * w, cp.getY(i) + (pr * pr * 6 + po * 1.5) * y, cp.getZ(i) - pr * y * 9); } casco.computeVertexNormals(); pz(G, casco.translate(0, 2, 0), 'metal_painted', tinte, 11);
     const cont = [0x24100b, 0x0c1a1f, 0x241f0e, 0x101d14, 0x1c2021]; for (let f = 0; f < 8; f++) for (let c = -1; c <= 1; c++) { const h = 2 + ((f * 5 + c * 3 + 9) % 4); for (let n = 0; n < h; n++) pz(G, box(6.6, 5.6, 12.6, v3(c * 7, 16 + n * 5.9, -58 + f * 14)), 'metal_painted', cont[(f * 3 + n * 2 + c + 5) % 5]!, 5); }
     pz(G, box(23, 26, 13, v3(0, 26, 63)), 'metal_painted', 0x1a1f20, 7); pz(G, box(29, 5, 9, v3(0, 41, 61)), 'metal_painted', 0x22282a, 6); pz(G, box(25, 0.8, 0.4, v3(0, 41.8, 56.3)), 'fuego'); pz(G, box(7, 15, 7, v3(0, 47, 72)), 'metal_painted', tinte, 6); pz(G, box(0.8, 17, 0.8, v3(0, 51, 60)), 'steel', 0x606a70); pz(G, box(0.8, 24, 0.8, v3(0, 28, -74)), 'steel', 0x606a70);
-    for (let y = 17; y < 38; y += 4.2) for (let i = -4; i <= 4; i++) if (Math.abs(i * 7 + Math.round(y) * 3) % 5 > 2) pz(G, box(0.7, 0.6, 0.4, v3(i * 2.4, y, 56.3)), 'fuego'); for (const d of [-1, 1]) for (let i = 0; i < 11; i++) pz(G, box(0.4, 0.7, 1.6, v3(d * 12.2, 14.6, -52 + i * 10)), 'fuego'); for (const [y, z] of [[60, 60], [41, -74]] as const) pz(G, box(1.8, 1.8, 1.8, v3(0, y, z)), 'fuego');
-    const M = sitioEn(s, x, 2).multiply(new THREE.Matrix4().makeRotationY(giro)).multiply(new THREE.Matrix4().makeScale(k, k, k)), m = deMar(t.gigante(G, M, { poda: false })); if (m) { m.matrixAutoUpdate = true; m.matrix.decompose(m.position, m.quaternion, m.scale); m.rotation.order = 'YXZ'; m.rotation.setFromQuaternion(m.quaternion); flota.push({ m, y: m.position.y, f: s }); }
+    for (let y = 17; y < 38; y += 4.2) for (let i = -4; i <= 4; i++) if (Math.abs(i * 7 + Math.round(y) * 3) % 5 > 2) pz(G, box(0.7, 0.6, 0.4, v3(i * 2.4, y, 56.3)), 'fuego'); for (const d of [-1, 1]) for (let i = 0; i < 11; i++) pz(G, box(0.4, 0.7, 1.6, v3(d * 12.2, 14.6, -52 + i * 10)), 'fuego'); for (const [y, z] of [[60, 60], [41, -74]] as const) pz(G, box(1.8, 1.8, 1.8, v3(0, y, z)), 'fuego'); return G;
+  };
+  for (const [s, x, k, giro, tinte] of [[boca() + 330, -190, 1.25, 0.35, 0x3c120e], [boca() + 560, 215, 1.5, -0.3, 0x10272f], [boca() + 950, -260, 1.6, 0.6, 0x2e2610]] as const) {
+    const G = carguero(tinte), M = sitioEn(s, x, 2).multiply(new THREE.Matrix4().makeRotationY(giro)).multiply(new THREE.Matrix4().makeScale(k, k, k)), m = deMar(t.gigante(G, M, { poda: false })); if (m) { m.matrixAutoUpdate = true; m.matrix.decompose(m.position, m.quaternion, m.scale); m.rotation.order = 'YXZ'; m.rotation.setFromQuaternion(m.quaternion); flota.push({ m, y: m.position.y, f: s }); }
   }
+  // --- el carguero que se traga: sube de costado por la cara mientras te acercas, llega al labio y se lo lleva por detrás
+  const preso = MOVIL ? null : deMar(t.gigante(carguero(0x5a1c14), new THREE.Matrix4(), { poda: false })), SP = R0 + 60, kP = anillo(cu, SP, o), MP = new THREE.Matrix4(), EP = new THREE.Matrix4().makeScale(0.55, 0.55, 0.55); if (preso) preso.visible = false;
+  const arrastra = (s: number, seg: number) => {
+    if (!preso) return; const u = (s - SP + 900) / 840; preso.visible = u > 0 && u < 1.05; if (!preso.visible) return; const a = (14 + 108 * Math.pow(Math.max(0, u), 1.5)) * GR, r = kP.R - 5 + 40 * ss(0.84, 1.04, u) + Math.sin(seg * 0.9) * 0.8, y = 0.2 + 0.55 * u + Math.sin(seg * 0.5) * 0.05;
+    const U = v3(-kP.l.x * Math.sin(a), Math.cos(a), -kP.l.z * Math.sin(a)), T = v3(kP.l.x * Math.cos(a), Math.sin(a), kP.l.z * Math.cos(a)), D = v3(-kP.l.z, 0, kP.l.x), Z = D.multiplyScalar(-Math.cos(y)).addScaledVector(T, -Math.sin(y)), X = v3().crossVectors(U, Z);
+    MP.makeBasis(X, U, Z).setPosition(kP.c.x + kP.l.x * (kP.x + Math.sin(a) * r), kP.c.y + kP.y - Math.cos(a) * r, kP.c.z + kP.l.z * (kP.x + Math.sin(a) * r)).multiply(EP); preso.matrixAutoUpdate = false; preso.matrix.copy(MP); preso.matrixWorldNeedsUpdate = true;
+  };
   // --- el canal del puerto: boyas de luz a los dos lados, roja y verde, y los pesqueros que vuelven a casa por fuera
   {
     const G: Pieza[] = [], E = lv.length, mete = (s: number, x: number, y: number, gira: THREE.Matrix4 | null, L: [THREE.BufferGeometry, string, number, number][]) => { const M = sitioEn(s, x, y); if (gira) M.multiply(gira); for (const [g, sl, c, tl] of L) pz(G, g.applyMatrix4(M), sl, c, tl); }, S0 = T1 + 1720;
@@ -191,35 +292,36 @@ const monta: Propio = (t, q) => {
     deMar(t.gigante(G, new THREE.Matrix4(), { poda: false }));
   }
   // --- bocanadas de agua: el humo de la cresta antes de caer, el reventón donde el labio pega contra el mar y el soplido con que el tubo escupe
-  const gas = new Nubarron(q.blasts.texs, 76); gas.claro.value.setRGB(1.5, 1.95, 1.9); gas.sombra.value.setRGB(0.34, 0.56, 0.6); gas.luz.value.setRGB(0.24, 0.4, 0.4); gas.mesh.userData.mar = true; t.root.add(gas.mesh); const o2 = new Float64Array(12), azar = (i: number, k: number) => { const x = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x); }, CAPA = [RACIMO, HONGO, SUELTO, BOLA];
+  const gas = new Nubarron(q.blasts.texs, 76); gas.claro.value.setRGB(1.5, 1.95, 1.9); gas.sombra.value.setRGB(0.34, 0.56, 0.6); gas.luz.value.setRGB(0.24, 0.4, 0.4); if (!MOVIL) { gas.sombra.value.multiplyScalar(0.3); gas.luz.value.multiplyScalar(0.35); } gas.mesh.userData.mar = true; t.root.add(gas.mesh); const o2 = new Float64Array(12), azar = (i: number, k: number) => { const x = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x); }, CAPA = [RACIMO, HONGO, SUELTO, BOLA];
   /** Un punto de la ola: metro, grados desde el pie y metros hacia dentro. */
   const enOla = (s: number, g: number, dentro: number, p: { x: number; y: number; z: number }) => { const k = anillo(cu, s, o2), r = k.R - dentro, x = k.x + Math.sin(g * GR) * r; p.x = k.c.x + k.l.x * x; p.y = k.c.y + k.y - Math.cos(g * GR) * r; p.z = k.c.z + k.l.z * x; };
   const nubes = (s: number, seg: number, cam: THREE.Vector3) => {
-    const M = golpe(), Z = boca(); if (s < C0 - 200 || s > Z + 330) { gas.mesh.visible = false; return; } const borde = cierra(s), fu = 1 - 0.74 * ss(Z - 40, Z + 5, s); gas.claro.value.setRGB(1.5 * fu, 1.95 * fu, 1.9 * fu); // fuera ya no lo alumbra el tubo: a pleno color quemaba
-    gas.L.forEach((p, i) => {
+    const M = golpe(), Z = boca(); if (s < C0 - 200 || s > Z + 330) { gas.mesh.visible = false; return; } const borde = cierra(s), fu = (MOVIL ? 1 : 0.17) * (1 - 0.74 * ss(Z - 40, Z + 5, s)); gas.claro.value.setRGB(1.5 * fu, 1.95 * fu, 1.9 * fu); // fuera ya no lo alumbra el tubo: a pleno color quemaba
+    const tapa = MOVIL ? 1 : 0.6; gas.L.forEach((p, i) => {
       const a = azar(i, 1), b2 = azar(i, 2), c = azar(i, 3); p.op = 0; p.calor = 0; p.espejo = i & 1 ? 1 : -1; p.capa = CAPA[i % 4]!; p.gira = a * 6.28 + seg * 0.15 * p.espejo;
       if (i < 26) { // cresta: humo que el viento arranca y se queda atrás
-        const paso = 22, base = Math.floor((s + 30) / paso) + i, z = base * paso + (azar(base, 5) - 0.5) * 16; if (z > M + 130 || (z > M - 160 && z < borde + 4) || z < C0 - 150) return; const v = (seg * 0.55 + azar(base, 6)) % 1, k = anillo(cu, z, o2); enOla(z + v * 14, Math.min(k.g, 166) - 4 - v * 16, -3 - v * 17, p); p.r = 5 + v * 13; p.h = 0.8; p.f = 14 + v * 40; p.rompe = 0.12 + v * 0.35; p.op = 0.7 * ss(0, 0.15, v) * (1 - ss(0.5, 1, v)) * ss(s + 620, s + 420, z); return;
+        const paso = 22, base = Math.floor((s + 30) / paso) + i, z = base * paso + (azar(base, 5) - 0.5) * 16; if (z > M + 130 || (z > M - 160 && z < borde + 4) || z < C0 - 150) return; const v = (seg * 0.55 + azar(base, 6)) % 1, k = anillo(cu, z, o2); enOla(z + v * 14, Math.min(k.g, 166) - 4 - v * 16, -3 - v * 17, p); p.r = 5 + v * 13; p.h = 0.8; p.f = 14 + v * 40; p.rompe = 0.12 + v * 0.35 + (1 - tapa) * 0.4; p.op = 0.7 * tapa * ss(0, 0.15, v) * (1 - ss(0.5, 1, v)) * ss(s + 620, s + 420, z); return;
       }
       if (i < 54) { // donde el labio pega: revienta hacia arriba por el lado izquierdo, nunca sobre la calzada
-        const paso = 15, base = Math.floor((s - 25) / paso) + (i - 26), z = base * paso + (azar(base, 5) - 0.5) * 9; if (z < M - 100 || z > Z - 40) return; const u = (borde - 128 - z) / 170; if (u < 0 || u > 1.6) return; const k = anillo(cu, z, o2); enOla(z, 300 + u * 6 - azar(base, 7) * 12, 1 + 5 * u, p); p.y += 9 * u - 7 * u * u; p.r = (3.5 + 7 * Math.sqrt(u)) * Math.min(1, k.R / 30); p.h = 1.15; p.f = 10 + u * 32; p.rompe = 0.05 + u * 0.3; p.op = 0.95 * ss(0, 0.08, u) * (1 - ss(0.7, 1.6, u)); return;
+        const paso = 15, base = Math.floor((s - 25) / paso) + (i - 26), z = base * paso + (azar(base, 5) - 0.5) * 9; if (z < M - 100 || z > Z - 40) return; const u = (borde - 128 - z) / 170; if (u < 0 || u > 1.6) return; const k = anillo(cu, z, o2); enOla(z, 300 + u * 6 - azar(base, 7) * 12, 1 + 5 * u, p); p.y += 9 * u - 7 * u * u; p.r = (3.5 + 7 * Math.sqrt(u)) * Math.min(1, k.R / 30); p.h = 1.15; p.f = 10 + u * 32; p.rompe = 0.05 + u * 0.3 + (1 - tapa) * 0.4; p.op = 0.95 * tapa * ss(0, 0.08, u) * (1 - ss(0.7, 1.6, u)); return;
       }
       const u = (s - (Z - 26) - a * 60) / 150; if (u < 0 || u > 1.4) return; // el soplido: sale con la nave, por fuera de la calzada, y se abre
       const g2 = (i / 22) * 6.283 * 3 + b2, z = Z - 10 + c * 40 + u * 175, r = 19 + 34 * Math.sqrt(u) + 8 * b2; cu.at(z, 0, 0, o2, true, false); const x = Math.sin(g2) * r, y = 10 + Math.cos(g2) * r * 0.8; if (y < 6 && Math.abs(x) < 24) return; const l = Math.hypot(o2[11]!, o2[9]!) || 1; p.x = o2[0]! - (o2[11]! / l) * x; p.y = o2[1]! + y; p.z = o2[2]! + (o2[9]! / l) * x; p.r = 5 + 15 * Math.sqrt(u); p.h = 1; p.f = 10 + u * 34; p.rompe = 0.06 + u * 0.35; p.op = 0.6 * ss(0, 0.06, u) * (1 - ss(0.35, 1.1, u));
     }); gas.pinta(cam);
   };
-  q.remate({ at: golpe(), dentro: boca() - golpe() - 10, aviso: 380, voz: 'agua', cristal: 'agua', tinte: [0.62, 1.05, 0.96], dentroLuz: 0.8, luz: 0.2, foto: 0.3 });
+  q.remate({ at: golpe(), dentro: boca() - golpe() - 10, aviso: 380, voz: 'agua', cristal: 'agua', tinte: MOVIL ? [0.62, 1.05, 0.96] : [0.66, 0.96, 0.98], sombra: MOVIL ? 0.85 : 1, sacude: MOVIL ? 1 : 1.3, dentroLuz: 0.8, luz: 0.2, foto: 0.3 });
   // --- lo que pasa: truenos en metros fijos, el agua que cae del labio y el rompiente que viene detrás
   const RAYOS = [180, 640, 1240, 1760, 2230, R0 + 60, R0 + 420, R1 + 90, C0 + 60, C0 + 520, T0 + 40, golpe() - 200, T1 + 420, T1 + 900, lv.length - 900, lv.length - 420], blanco = new THREE.Color(0.5, 0.62, 0.64), p = v3(), va = v3(); let antes = -1, luz = 0, seg0 = 0, ruge = 0;
-  const cae = (z: number, x: number, y: number, n: number, size: number) => { cu.at(z, x, y, o, true); p.set(o[0]!, o[1]!, o[2]!); va.set(o[9]!, o[10]!, o[11]!).multiplyScalar(70); va.y -= 8; q.polvo.P.emit({ p, n, v: va, vel: 14, spread: 14, color: blanco, alpha: 0.16, size, life: 1.1, grav: 20, drag: 0.5, stretch: 0.02 }); };
+  const cae = (z: number, x: number, y: number, n: number, size: number, tira = 0.02) => { cu.at(z, x, y, o, true); p.set(o[0]!, o[1]!, o[2]!); va.set(o[9]!, o[10]!, o[11]!).multiplyScalar(70); va.y -= 8; q.polvo.P.emit({ p, n, v: va, vel: 14, spread: 14, color: blanco, alpha: 0.16, size, life: 1.1, grav: 20, drag: 0.5, stretch: tira }); };
   return {
     mueve: (s, seg, cam) => {
-      const dt = Math.min(0.1, Math.max(0, seg - seg0)); seg0 = seg; uDt.value = dt; uNave.value = s; { const k = cierra(s), M = golpe(), Z = boca(), v = (s - M + 40) / 128, f = v - Math.floor(v); uCae.value.set(k, Math.abs(k - uCae.value.x) > 40 ? k : uCae.value.x); uDentro.value = ss(M - 50, M + 20, s) * (1 - ss(Z - 40, Z + 10, s)); uFaro.value.set(s + 250 - f * 330, uDentro.value * Math.sin(Math.PI * Math.min(1, f * 1.15)) * 1.15); } for (const b of flota) { b.m.visible = s > golpe() && s < b.f + 260; b.m.position.y = b.y + Math.sin(seg * 0.7 + b.f) * 2.2; b.m.rotation.z = Math.sin(seg * 0.55 + b.f) * 0.045; b.m.rotation.x = Math.sin(seg * 0.62 + b.f * 2) * 0.022; } nubes(s, seg, cam as THREE.Vector3); uHora.value = q.estado()?.t ?? seg; if (Math.abs(s - antes) > 60) antes = s;
+      const dt = Math.min(0.1, Math.max(0, seg - seg0)); seg0 = seg; uDt.value = dt; uNave.value = s; { const k = cierra(s), M = golpe(), Z = boca(), v = (s - M + 40) / 128, f = v - Math.floor(v); uCae.value.set(k, Math.abs(k - uCae.value.x) > 40 ? k : uCae.value.x); uDentro.value = ss(M - 50, M + 20, s) * (1 - ss(Z - 40, Z + 10, s)); uFaro.value.set(s + 250 - f * 330, uDentro.value * Math.sin(Math.PI * Math.min(1, f * 1.15)) * 1.15); } for (const b of flota) { b.m.visible = s > golpe() && s < b.f + 260; b.m.position.y = b.y + Math.sin(seg * 0.7 + b.f) * 2.2; b.m.rotation.z = Math.sin(seg * 0.55 + b.f) * 0.045; b.m.rotation.x = Math.sin(seg * 0.62 + b.f * 2) * 0.022; } nubes(s, seg, cam as THREE.Vector3); arrastra(s, seg); { const M = golpe(); uTubE.value = ss(C0 + 500, M - 200, s) * (1 - ss(boca() - 40, boca() + 10, s)); uPeso.value = ss(M - 300, M - 60, s) * (1 - ss(M - 5, M + 50, s)); uSorbe.value = 120 * ss(M - 330, M, s); } uHora.value = q.estado()?.t ?? seg; if (Math.abs(s - antes) > 60) antes = s;
       for (const r of RAYOS) if (antes < r && s >= r) { luz = 1; q.suena('thunder', 0.5, 260); } antes = s; luz = Math.max(0, luz - dt * 1.5); uRayo.value = luz * (Math.sin(luz * 46) > -0.35 ? 1 : 0.3);
       for (let i = 0; i < luces.length; i++) { luces[i]!.rotation.y = seg * 0.9 + i * 1.7; luces[i]!.visible = i ? s > lv.length - 1500 : s < 1300; }
+      if (!MOVIL && s > golpe() - 8 && s < golpe() + 70 && dt > 0) { cae(s + 60, -18, 30, 2000 * dt, 0.42, 0.09); cae(s + 45, 16, 30, 1500 * dt, 0.36, 0.09); }
       if (s > golpe() - 60 && s < boca() + 20 && dt > 0) { const x = s > T1 - 120 ? 14 : 22; cae(s - 40, -x, 26, 400 * dt, 1.3); cae(s - 40, x, 22, 300 * dt, 1.1); cae(s + 70, -x, 24, 200 * dt, 0.35); cae(s + 80, x * 0.8, 25, 160 * dt, 0.3); ruge -= dt; if (ruge < 0) { ruge = 0.9; q.suena('collapse', -0.3, 60); q.tiembla(0.12); } }
     },
-    tira: () => { for (const g of propias) g.dispose(); gas.mesh.geometry.dispose(); (gas.mesh.material as THREE.Material).dispose(); haz.dispose(); uRayo.value = 0; },
+    tira: () => { for (const g of propias) g.dispose(); for (const m of redes) m.dispose(); gas.mesh.geometry.dispose(); (gas.mesh.material as THREE.Material).dispose(); haz.dispose(); uRayo.value = 0; },
   };
 };
 export default monta;

@@ -13,6 +13,7 @@ import type { Particles } from '../fx/particles.ts';
 import type { WorldLook } from './worlds.ts'; import { aligera } from './ligeras.ts';
 import { Trofeo } from './trofeo.ts';
 import { insiste } from './hilo.ts';
+import { blando, Colchon, muelle, pesa } from './soltura.ts';
 const { clamp, floor, fract, length, step, varying, Fn, int, normalGeometry, normalLocal, positionGeometry, positionPrevious, storage, attribute, dot, cameraPosition, float, mix, mx_noise_float, normalView, positionLocal, positionViewDirection, positionWorld, pow, sin, smoothstep, time, uniform, uv, vec2, vec3, vec4, abs, normalize, max } = TSL as any;
 type V = any;
 interface Swing { o: THREE.Object3D; q0: THREE.Quaternion; ax: number; ay: number; vx: number; vy: number; k: number; c: number; gx: number; gy: number; lim: number }
@@ -29,7 +30,7 @@ export class ShipView {
   root = new THREE.Group(); rig = new THREE.Group(); model!: THREE.Object3D; nodes: Record<string, THREE.Object3D> = {}; swings: Swing[] = []; plume!: Plume; light = new THREE.PointLight(0x9fe8ff, 0, 26, 1.8); under = new THREE.PointLight(0xffffff, 0, 14, 2);
   casco = new Casco(); piezas!: Piezas; placas!: Placas; uCol = uniform(new THREE.Color(0.3, 0.8, 1)); trail: Trail;
   private tx = { x: 0, v: 0 }; private ty = { x: 0, v: 0 }; private hb = { x: 0, v: 0 }; private hw = { x: 0, v: 0 }; private hy = { x: 0, v: 0 };
-  bank = 0; pitch = 0; yaw = 0; squash = 0; sv = 0; flex = 0; fv = 0; lastVx = 0; lastVy = 0; lastV = 0; private grp = new Map<THREE.Object3D, THREE.Quaternion>();
+  private hc = { x: 0, v: 0 }; private emp = { x: 0, v: 0 }; private az = 0; bank = 0; pitch = 0; yaw = 0; squash = 0; sv = 0; flex = 0; fv = 0; lastVx = 0; lastVy = 0; lastV = 0; private grp = new Map<THREE.Object3D, THREE.Quaternion>();
   constructor() { this.root.add(this.rig); this.rig.add(this.light, this.under); this.light.position.set(0, 1, 4.5); this.under.position.set(0, -0.2, 1); this.trail = new Trail(); }
   async load(mats: Materials) {
     const glb = (n: string) => insiste(() => carga(n)), g = await glb('ship'); this.model = g.scene; const crew = await glb('piloto'); crew.scene.traverse((o: any) => { if (o.isMesh) o.userData.pil = 1; }); this.model.add(crew.scene); g.scene.traverse((o: any) => { this.nodes[o.name] = o; }); this.piezas = new Piezas(this.model, this.nodes); this.placas = new Placas(this.model, (await glb('placas')).scene, this.casco.placas.value);
@@ -113,17 +114,21 @@ export class ShipView {
   herida(i: number, out = new THREE.Vector3()) { const h = HERIDAS[i]!; return this.rig.localToWorld(out.set(h[0], h[1] + 0.06, h[2])); }
   /** Cuenta de disparos de la partida: cada vez que sube, un cañón da su fogonazo y retrocede. */
   tiros(n: number) { if (this.gunN >= 0 && n > this.gunN) { const c = this.can[n % 2]!; c.f = 1; c.v = 7; this.fogon[n % 2] = true; } this.gunN = n; }
-  kick(v: number) { this.golpe = Math.max(this.golpe, Math.min(1, v / 20)); this.sv -= v * 0.16; this.fv += v * 0.09; for (const s of this.swings) { s.vx += v * 0.22 * (s.gx * 8) * (Math.random() * 0.5 + 0.75); s.vy += (Math.random() - 0.5) * v * 0.12; } }
-  jump(q: number) { this.golpe = 0; this.sv += 1.5 + q * 2.5; this.fv -= 1 + q * 2; for (const s of this.swings) s.vx -= (2 + q * 3) * s.gx * 8; }
-  update(st: State, dt: number, dead: boolean, look: WorldLook) {
-    const k = Math.min(dt, 0.033), ax = (st.vx - this.lastVx) / k, ay = (st.vy - this.lastVy) / k, az = (st.v - this.lastV) / k; this.lastVx = st.vx; this.lastVy = st.vy; this.lastV = st.v;
-    // el casco es pesado: se inclina con retraso, se pasa un poco y se asienta
-    const spr = (o: { x: number; v: number }, to: number, w: number, z: number) => { for (let h = 0; h < 2; h++) { o.v += (w * w * (to - o.x) - 2 * z * w * o.v) * k * 0.5; o.x += o.v * k * 0.5; } return o.x; };
+  kick(v: number) { this.golpe = Math.max(this.golpe, Math.min(1, v / 20)); this.sv -= v * 0.06; this.fv += v * 0.09; for (const s of this.swings) { s.vx += v * 0.22 * (s.gx * 8) * (Math.random() * 0.5 + 0.75); s.vy += (Math.random() - 0.5) * v * 0.12; } }
+  jump(q: number) { this.golpe = 0; this.sv += 1 + q * 1.8; this.fv -= 1 + q * 2; for (const s of this.swings) s.vx -= (2 + q * 3) * s.gx * 8; }
+  colchon = new Colchon();
+  /** `V`: velocidades y sitio ya interpolados entre dos pasos de la física. Con los de `st`, cada fotograma se come uno, dos o tres pasos y las aceleraciones tiemblan. */
+  update(st: State, dt: number, dead: boolean, look: WorldLook, V: { vx: number; vy: number; v: number; s: number; y: number; falta: number }) {
+    const k = Math.min(dt, 0.033), ax = (V.vx - this.lastVx) / k, ay = (V.vy - this.lastVy) / k, az = (V.v - this.lastV) / k; this.lastVx = V.vx; this.lastVy = V.vy; this.lastV = V.v;
+    // el casco es pesado: se inclina con retraso, se pasa apenas y se asienta
+    const spr = (o: { x: number; v: number }, to: number, w: number, z: number) => pesa(o, to, w, z, k), alto = this.colchon.pon(V.s, V.y, st.mode === 0, V.falta, k);
     // se inclina por el empuje, no por la velocidad: vuelca para arrancar, se nivela al deslizar, contrainclina para frenar y se pasa un poco
-    this.push += (THREE.MathUtils.clamp(ax, -270, 270) - this.push) * (1 - Math.exp(-6 * k)); const pu = this.push;
-    this.bank = spr(this.hb, -st.vx * 0.017 - pu * 0.0068 - st.tiltSide * Math.min(1, st.tiltT / 0.15) * 0.4, 6.6, 0.45); const heave = spr(this.hy, -Math.abs(st.vx) * 0.007 - Math.abs(pu) * 0.0016, 7.5, 0.35); this.pitch = damp(this.pitch, (st.mode === 0 ? 0 : THREE.MathUtils.clamp(st.vy * 0.012, -0.28, 0.24)) + THREE.MathUtils.clamp(az * 0.0016, -0.08, 0.08), 9, k); this.yaw = spr(this.hw, -st.vx * 0.012 - pu * 0.0016, 5.6, 0.42);
-    this.sv += (-135 * this.squash - 11.5 * this.sv) * k; this.squash += this.sv * k; this.fv += (-95 * (this.flex - (st.mode === 1 && st.vy < 0 ? 0.13 : st.mode === 2 ? -0.05 : 0)) - 8.5 * this.fv) * k; this.flex += this.fv * k;
-    const hover = Math.sin(performance.now() * 0.0019) * 0.06 + Math.sin(performance.now() * 0.0031) * 0.02 + 0.4 + heave; this.rig.position.y = hover + THREE.MathUtils.clamp(this.squash, -0.28, 0.5); this.rig.rotation.set(this.pitch, this.yaw, this.bank);
+    this.push += (THREE.MathUtils.clamp(ax, -270, 270) - this.push) * (1 - Math.exp(-8 * k)); const pu = muelle(this.emp, this.push, 14, k);
+    this.bank = spr(this.hb, -V.vx * 0.018 - pu * 0.0052 - st.tiltSide * Math.min(1, st.tiltT / 0.15) * 0.4, 6.4, 0.82); const heave = spr(this.hy, -Math.abs(V.vx) * 0.007 - Math.abs(pu) * 0.0016, 7.5, 0.8);
+    // el morro sigue la cuesta por la que rueda y, al caer, se levanta un poco antes de apoyarse
+    this.az = damp(this.az, az, 10, k); this.pitch = spr(this.hc, (st.mode === 0 ? Math.atan(this.colchon.cuesta.x) : THREE.MathUtils.clamp(V.vy * 0.012, -0.28, 0.24) + (V.falta > 0 && V.falta < 0.3 && V.vy < 0 ? 0.3 * (1 - V.falta / 0.3) * Math.min(1, -V.vy / 25) : 0)) + THREE.MathUtils.clamp(this.az * 0.0016, -0.08, 0.08), 8.5, 0.85); this.yaw = spr(this.hw, -V.vx * 0.012 - pu * 0.0013, 5.4, 0.84);
+    this.sv += (-135 * this.squash - 17 * this.sv) * k; this.squash += this.sv * k; this.fv += (-95 * (this.flex - (st.mode === 1 && st.vy < 0 ? 0.13 : st.mode === 2 ? -0.05 : 0)) - 8.5 * this.fv) * k; this.flex += this.fv * k;
+    const hover = Math.sin(performance.now() * 0.0019) * 0.06 + Math.sin(performance.now() * 0.0031) * 0.02 + 0.4 + heave; const sube = THREE.MathUtils.clamp(this.squash, -0.28, 0.5) + alto; this.rig.position.y = hover + (sube < 0 ? -blando(-sube, 0.32) : sube); this.rig.rotation.set(this.pitch, this.yaw, this.bank);
     const n = this.nodes, set = (nm: string, x: number, y: number, z: number) => { const o = n[nm]; if (o) o.quaternion.copy(this.grp.get(o)!).multiply(Q.setFromEuler(E.set(x, y, z))); }, fl = THREE.MathUtils.clamp(this.flex, -0.3, 0.4), tw = st.vx * 0.002 + pu * 0.0016;
     set('wingL_in', 0, 0, -fl * 0.6 + tw); set('wingL_out', 0, 0, -fl * 1.1); set('wingR_in', 0, 0, fl * 0.6 + tw); set('wingR_out', 0, 0, fl * 1.1); set('finL', 0, -st.vx * 0.006 - pu * 0.0024, 0); set('finR', 0, -st.vx * 0.006 - pu * 0.0024, 0);
     const bx = THREE.MathUtils.clamp(ax, -260, 260), by = THREE.MathUtils.clamp(ay, -300, 300), bz = THREE.MathUtils.clamp(az, -60, 60), vib = 0.6 + st.v * 0.02;

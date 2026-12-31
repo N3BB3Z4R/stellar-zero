@@ -1,0 +1,8 @@
+// Qué le llega al motor del teléfono jugando de verdad: node tools/shots/vibra.ts <nivel> [puerto] [segundos]. Chrome haciéndose pasar por un móvil, con el robot; se apunta cada navigator.vibrate.
+import { chromium } from 'playwright-core';
+const [, , lv = '0', P = '5180', T = '40'] = process.argv, b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-unsafe-webgpu', '--ignore-gpu-blocklist', '--mute-audio'] });
+const p = await b.newPage({ viewport: { width: 915, height: 412 }, isMobile: true, hasTouch: true }), err: string[] = []; p.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') err.push(m.text().slice(0, 200)); });
+await p.addInitScript(() => { const W = window as any; W.__vib = []; Object.defineProperty(navigator, 'vibrate', { configurable: true, value: (x: any) => { const g = W.__ec; W.__vib.push([Math.round(performance.now()), x, g?.mode, Math.round(g?.st?.s ?? 0)]); return true; } }); });
+await p.goto(`http://localhost:${P}/?nivel=${lv}&auto=80`); await p.waitForFunction(() => (window as any).__ec?.mode === 'run', null, { timeout: 90000 }); await p.waitForTimeout(+T * 1000);
+const v = await p.evaluate(() => (window as any).__vib) as [number, number | number[], string, number][], ms = v.reduce((s, x) => s + (Array.isArray(x[1]) ? x[1][0]! + x[1][2]! : x[1]), 0);
+console.log(`${lv}: ${v.length} pulsos en ${T} s, ${ms} ms de motor (${(ms / +T / 10).toFixed(1)} %)`); console.log(v.map((x) => `${x[3]}m:${JSON.stringify(x[1])}${x[2] === 'run' ? '' : x[2]}`).join(' ')); console.log([...new Set(err)].slice(0, 4).join(' | ') || 'consola limpia'); await b.close();

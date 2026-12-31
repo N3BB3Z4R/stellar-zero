@@ -11,7 +11,8 @@ import { n1, uHondo, uTemp } from './temporal.ts';
 const { Fn, abs, attribute, cameraPosition, dot, float, length, max, mix, modelWorldMatrix, normalWorld, normalize, positionGeometry, positionLocal, positionWorld, pow, sin, smoothstep, time, uv, vec2, vec3, vec4 } = TSL as any;
 type V = any; const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), RY = (a: number) => new THREE.Matrix4().makeRotationY(a);
 export const PIEZAS_FLOTA = ['mar_petrolero', 'mar_popa', 'mar_plataforma', 'mar_remolcador', 'mar_deriva', 'mar_faro', 'mar_costillar', 'mar_ballena'];
-const uFaro = shared(v3(0, 0, -1)), uLampara = shared(v3());
+/** Hacia dónde alumbra el faro grande (y al revés: son dos haces) y dónde está la lámpara. */
+export const uFaro = shared(v3(0, 0, -1)), uLampara = shared(v3());
 
 /** Superficie de lo que está bajo el agua: color plano, sombra de contacto del modelo y la luz de arriba bailando encima. */
 function hundida(a: number, b: number, nada = false) {

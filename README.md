@@ -24,7 +24,9 @@ You fly a ship welded together from scrap, on roads hung over nothing. Behind yo
 
 <p align="center"><img src="docs/harvester.jpg" alt="Too slow: the Harvester's teeth close over the ship" width="80%"></p>
 
-Stellar Zero is a speed-and-jump arcade game built with **WebGPU** and [three.js](https://threejs.org). It is a humble fan tribute to *SkyRoads*, with a taste of Wipeout, Extreme-G and Trials Fusion, and its own ship, tracks, worlds, physics, music and sound. There is nothing to install.
+Stellar Zero is a speed-and-jump arcade game built with **WebGPU** and [three.js](https://threejs.org). It has its own ship, tracks, worlds, physics, music and sound, and there is nothing to install.
+
+It is, above all, a humble fan tribute to **SkyRoads** and **Trials Fusion**. It also owes a lot to *Star Wars Episode I: Racer* and the new *Star Wars: Galactic Racer*, *TrackMania Nations Forever*, *F-Zero*, *Wipeout* and *Extreme-G*.
 
 ## Play
 
