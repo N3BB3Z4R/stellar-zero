@@ -120,7 +120,9 @@ export class Music {
   }
   /** La máquina encima, de 0 a 1: entra una capa más. El compás y la sincronía no se tocan. */
   setDanger(k: number, t: number): void { if (Math.abs(k - this.dk) < 0.015 && (k > 0 || this.dk === 0)) return; this.dg.gain.setTargetAtTime(k <= 0 ? 0 : 0.35 + 0.65 * k, t, k > this.dk ? 0.3 : 0.22); this.dk = k; }
-  setSong(index: number, bpm: number): void { this.clave = this.song = SONGS[index] ?? SONGS[0]!; this.bpm = bpm > 20 ? bpm : this.song.bpm; for (const d of this.dly) d.delayTime.value = clamp(45 / this.bpm, 0.05, 1.9); }
+  setSong(index: number, bpm: number): void { this.clave = this.song = SONGS[index] ?? SONGS[0]!; this.ponBpm(bpm > 20 ? bpm : this.song.bpm); }
+  /** Cambia el tempo sin cambiar de canción; quien la lleva recoloca el origen (GameAudio.alPaso). */
+  ponBpm(bpm: number): void { this.bpm = bpm; for (const d of this.dly) d.delayTime.value = clamp(45 / this.bpm, 0.05, 1.9); }
   /** Apaga lo ya programado y libera el bus. */
   release(t: number): void { const g = this.out.gain; g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(0, t + 0.6); setTimeout(() => { for (const o of this.stops) { try { o.stop(); } catch { /* ya parado */ } } for (const n of this.nodes) n.disconnect(); }, 2500); }
   get stepSeconds(): number { return 15 / this.bpm; }

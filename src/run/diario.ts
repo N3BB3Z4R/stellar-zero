@@ -2,7 +2,7 @@
 // Se guarda en este navegador (las últimas 60 vueltas, 1 MB como mucho) y F8 lo baja en un fichero. No sale nada a internet ni lleva datos de quien juega.
 // Lo lee tools/bot/partidas.ts. En carrera no se reserva memoria: solo al cerrar una vuelta.
 import { rev } from '../levels/rev.ts';
-import { T } from '../sim/tuning.ts';
+import { T } from '../sim/tuning.ts'; import { ritmoDe } from './ritmo.ts';
 import type { Input, Level, SimEvent, State } from '../sim/types.ts';
 import { L } from '../ui/i18n.ts';
 
@@ -16,9 +16,9 @@ const DE_ROL = { floor: 'canto', wall: 'muro', roof: 'techo', rock: 'roca', pres
 /** Huecos por suceso: tipo, segundo, metro, lateral, velocidad, altura y dos datos según el tipo. */
 const N = 2000, C = 8;
 
-export interface Ajustes { checkpoints: boolean; raiders: boolean; slow: boolean; wideWindow: boolean }
+export interface Ajustes { checkpoints: boolean; raiders: boolean; rapido: boolean; wideWindow: boolean }
 export type Resultado = 'meta' | 'abandono' | 'reinicio' | 'perdida' | 'en curso';
-export interface Vuelta { m: string; rev: number; fecha: string; largo: number; aj: { puntos: boolean; enemigos: boolean; lento: boolean; ventana: boolean; huida: boolean; robot: boolean }; res: Resultado; t: number; s: number; perdidos: number; ev: number[][] }
+export interface Vuelta { m: string; rev: number; fecha: string; largo: number; aj: { puntos: boolean; enemigos: boolean; /** al 85 %, que desde el 31-12-2026 es lo normal y no cuenta como ayuda */ lento: boolean; ventana: boolean; huida: boolean; robot: boolean }; res: Resultado; t: number; s: number; perdidos: number; ev: number[][] }
 type Almacen = Pick<Storage, 'getItem' | 'setItem'>;
 
 const r = (x: number, k = 10) => Math.round(x * k) / k;
@@ -37,7 +37,7 @@ export class Diario {
   sale(lv: Level, st: State, vuelve: boolean, S: Ajustes, huida: boolean, robot: boolean): void {
     if (!vuelve || !this.abierta) {
       this.cierra(this.muerto ? 'perdida' : 'reinicio');
-      this.abierta = { m: lv.id, rev: rev(lv.id), fecha: new Date().toISOString().slice(0, 16), largo: Math.round(lv.length), aj: { puntos: S.checkpoints, enemigos: S.raiders, lento: S.slow, ventana: S.wideWindow, huida, robot } };
+      this.abierta = { m: lv.id, rev: rev(lv.id), fecha: new Date().toISOString().slice(0, 16), largo: Math.round(lv.length), aj: { puntos: S.checkpoints, enemigos: S.raiders, lento: ritmoDe(S.rapido, robot) < 1, ventana: S.wideWindow, huida, robot } };
       this.n = this.perdidos = this.lejos = 0;
     }
     this.st = st; this.muerto = false; this.modo = st.mode; this.gas = st.thr; this.suelo = st.s; this.salto = -1; this.tGolpe = -1; this.toca(st);

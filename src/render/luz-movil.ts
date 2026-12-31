@@ -8,6 +8,7 @@ const { Fn, abs, step, cameraPosition, cubeTexture, diffuseColor, diffuseContrib
 type V = any;
 /** Cuánto ambiente hay ahora: lo que en las demás calidades es `scene.environmentIntensity`. */
 export const uAmb = shared(1);
+const TOPE = 12;
 const LADO = 64, cubo = new THREE.CubeRenderTarget(LADO, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }), C: V = cubeTexture(cubo.texture, vec3(0, 1, 0)); /* con dirección puesta: sin ella three prepara la suya y gasta uno de los 16 huecos entre vértice y punto */
 let de: THREE.Texture | null = null, giro = 9; const uL0 = shared(new THREE.Vector4()), uL1 = shared(new THREE.Vector4()), uL2 = shared(new THREE.Vector4());
 /** Luz de ambiente que recibe una cara según hacia dónde mira: la media del cielo y su lado claro (tres productos, sin leer nada). */
@@ -20,7 +21,8 @@ function mide(t: THREE.Texture, c: number, s: number) {
 /** Pasa el cielo del mundo al cubo, ya girado: así leerlo no cuesta más que la lectura. Una vez por mundo. `rot` es el mismo giro que lleva el cielo de fondo. */
 export function ambiente(r: THREE.WebGPURenderer, cielo: THREE.Texture | undefined, rot: number) {
   if (!cielo || (cielo === de && rot === giro)) return; de = cielo; giro = rot; const c = Math.cos(rot), s = Math.sin(rot); mide(cielo, c, s); const d: V = positionWorldDirection, m = new THREE.NodeMaterial() as V;
-  m.fragmentNode = vec4(texture(cielo, equirectUV(vec3(d.x.mul(c).add(d.z.mul(s)), d.y, d.z.mul(c).sub(d.x.mul(s))))).level(0).rgb, 1); m.side = THREE.BackSide; m.blending = THREE.NoBlending;
+  const k: V = texture(cielo, equirectUV(vec3(d.x.mul(c).add(d.z.mul(s)), d.y, d.z.mul(c).sub(d.x.mul(s))))).level(0).rgb.toVar();
+  m.fragmentNode = vec4(k.mul(min(float(TOPE).div(max(max(k.r, k.g), max(k.b, 1e-3))), 1)), 1); /* el sol y las lámparas del cielo ya alumbran por su lado: a todo su brillo, en 64 puntos por cara salían como motas blancas en el metal (torres de 2-2) */ m.side = THREE.BackSide; m.blending = THREE.NoBlending;
   const q = new THREE.Mesh(new THREE.BoxGeometry(5, 5, 5), m), e = new THREE.Scene(); e.add(q); new THREE.CubeCamera(1, 10, cubo).update(r as any, e); q.geometry.dispose(); m.dispose();
 }
 export const lee = (d: V, nivel: V): V => C.sample(d).level(nivel).rgb.mul(uAmb);

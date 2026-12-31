@@ -4,7 +4,7 @@ import type { Input, SimEvent } from '../../src/sim/types.ts';
 import { CLAVE, Diario, TIPOS, TOPE, VUELTAS } from '../../src/run/diario.ts';
 import { informe, robot, type Fichero } from '../bot/partidas.ts';
 
-const S = { checkpoints: true, raiders: true, slow: false, wideWindow: false };
+const S = { checkpoints: true, raiders: true, rapido: false, wideWindow: false };
 const almacen = () => { const m = new Map<string, string>(); return { m, getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) }; };
 /** Corre `seg` segundos con la entrada que diga `que`, como game.ts: sucesos acumulados y, al morir, muerte. */
 function corre(D: Diario, seg: number, que: (t: number, i: Input) => void) {

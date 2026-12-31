@@ -30,8 +30,8 @@ export function informe(f: Fichero, bot = new Map<string, string>(), conPiloto =
   if (!mapas.size) return 'Sin vueltas que contar.' + (f.vueltas.length ? ' Solo hay vueltas del piloto automático: --piloto para verlas.' : '');
   for (const [k, V] of [...mapas].sort()) {
     const v0 = V[0]!, lv = niveles.get(v0.m), viejo = v0.rev !== rev(v0.m), de = (tipo: string) => V.flatMap((v) => v.ev.filter((e) => e[0] === T(tipo)).map((e) => ({ v, e })));
-    const n = (r: string) => V.filter((v) => v.res === r).length, metas = V.filter((v) => v.res === 'meta' && !v.aj.lento && !v.aj.ventana), mejor = metas.length ? Math.min(...metas.map((v) => v.t)) : 0;
-    const M = lv && medallas(lv), ayudas = V.filter((v) => v.aj.lento || v.aj.ventana).length, sinEne = V.filter((v) => !v.aj.enemigos).length;
+    const n = (r: string) => V.filter((v) => v.res === r).length, metas = V.filter((v) => v.res === 'meta' && !v.aj.ventana), mejor = metas.length ? Math.min(...metas.map((v) => v.t)) : 0;
+    const M = lv && medallas(lv), ayudas = V.filter((v) => v.aj.ventana).length, sinEne = V.filter((v) => !v.aj.enemigos).length;
     salida.push(`\n== ${k.replace('@', ' v')}${lv ? ` «${lv.name}» ${Math.round(lv.length)} m` : ''}${viejo ? ' (versión ya rehecha)' : ''} ==`);
     salida.push(`  vueltas ${V.length}: meta ${n('meta')}, reinicio ${n('reinicio')}, sin vidas ${n('perdida')}, abandono ${n('abandono')}${n('en curso') ? `, en curso ${n('en curso')}` : ''}; lo más lejos ${Math.max(...V.map((v) => v.s))} m${ayudas ? `; con ayudas ${ayudas}` : ''}${sinEne ? `; sin enemigos ${sinEne}` : ''}`);
     salida.push(`  mejor tiempo ${mejor ? reloj(mejor) : '—'}${M && !viejo ? ` (oro ${reloj(M[0])}, plata ${reloj(M[1])}, bronce ${reloj(M[2])})` : ''}`);

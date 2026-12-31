@@ -15,7 +15,7 @@ import { Passers, type P, type Passer } from './passers.ts';
 import { Mar } from './mar.ts';
 import { Medio } from './medio.ts';
 import { Rush } from './rush.ts';
-import { clamp, noiseBuffer } from './util.ts';
+import { clamp, noiseBuffer } from './util.ts'; import { aCompas, tempoDe } from '../run/ritmo.ts';
 import type { ShipParams } from './worklet.ts';
 
 export type { Volumes };
@@ -121,7 +121,7 @@ export class GameAudio {
   arches(list: readonly { s: number }[], s: number, v: number): void { if (!this.paused && this.ctx?.state === 'running') this.passers?.arches(list, s, v); }
 
   /** Al cargar un nivel. `chorros`, la geometría del agua que cae en la presa (si la hay); `via`, la calzada en el metro s. */
-  mapa(lv: Level, chorros: { attributes: Record<string, any> } | undefined, via: (s: number) => P): void { this.nivel = lv; const q = chorros?.attributes; this.bocas = q?.position && q.aJet ? bocas(q.position, q.aJet, lv.length, via) : []; this.avisos?.silencio(); if (this.graph) this.sirena.calla(this.graph); this.baja(); }
+  mapa(lv: Level, chorros: { attributes: Record<string, any> } | undefined, via: (s: number) => P): void { this.nivel = lv; this.compas = aCompas(lv); const q = chorros?.attributes; this.bocas = q?.position && q.aJet ? bocas(q.position, q.aJet, lv.length, via) : []; this.avisos?.silencio(); if (this.graph) this.sirena.calla(this.graph); this.baja(); }
   private baja(): void { this.mar?.suelta(); this.mar = this.nivel?.olas?.length && this.graph && this.baked ? new Mar(this.graph, this.baked, this.nivel) : null; this.descenso?.suelta(); this.descenso = this.nivel?.world === 7 && this.graph && this.baked ? new Descenso(this.graph, this.baked, this.nivel, this.bocas) : null; }
   private sirena = new Sirena();
   /** Cada fotograma de carrera. `cae`, metros por segundo que baja la calzada. */
@@ -197,6 +197,17 @@ export class GameAudio {
   }
 
   private pendingSimTime = 0;
+  /** Segundos de juego por segundo de verdad (run/ritmo.ts), y si el peligro del mapa va con la canción. */
+  private paso = 1; private compas = true;
+  private get tempo(): number { return tempoDe(this.paso, this.compas); }
+  /** Pulsos de la canción por cada pulso del reloj del juego: donde suena entera y el juego va al 85 %, las luces que laten van con ella. */
+  get latidos(): number { return this.tempo / this.paso; }
+  /** Cambia el ritmo a media carrera (desde los ajustes): la canción sigue por la misma nota, a otro tempo. */
+  private alPaso(paso: number): void {
+    if (paso === this.paso) return; this.paso = paso; const m = this.music; if (!m || !this.ctx || this.mode !== 'game') return;
+    const antes = m.stepSeconds; m.ponBpm(this.bpm * this.tempo); const now = this.paused ? this.pausedAt : this.ctx.currentTime;
+    this.origin = this.originTarget = now - (now - this.origin) * (m.stepSeconds / antes);
+  }
 
   private newMusic(song: number, bpm: number): void {
     const g = this.graph!;
@@ -219,15 +230,16 @@ export class GameAudio {
     this.music?.release(this.ctx.currentTime); this.music = null; this.beat = -1;
   }
 
-  startMusic(simTime: number): void {
+  /** `paso`: segundos de juego por segundo de verdad. */
+  startMusic(simTime: number, paso = this.paso): void {
     const wasMenu = this.mode === 'menu';
     this.mode = 'game'; this.aguarda = false;
-    this.pendingSimTime = simTime;
+    this.pendingSimTime = simTime; this.paso = paso;
     if (!this.ctx || !this.graph) return;
     if (wasMenu || !this.ambience) this.applyWorld();
-    this.newMusic(this.canta, this.bpm);
+    this.newMusic(this.canta, this.bpm * this.tempo);
     const now = this.ctx.currentTime;
-    this.origin = this.originTarget = now - simTime - this.latency();
+    this.origin = this.originTarget = now - simTime / paso - this.latency();
     this.pausedAt = this.paused ? now : 0;
     this.nextStep = Math.max(0, Math.ceil((now + 0.01 - this.origin) / this.music!.stepSeconds));
     if (this.music!.song.toca && simTime < 0.1 && this.nextStep > 0) this.music!.step(0, now + 0.005); // el primer golpe es la firma: aunque llegue un pelo tarde
@@ -259,16 +271,16 @@ export class GameAudio {
   crater(h: number, pan = 0): void { if (!this.paused && this.ctx?.state === 'running') this.medio?.crater(h, this.baked, pan); }
   /** Los grandes momentos (fx/remate.ts), cada fotograma: rumor, silencio, golpe y salida. */
   momento(r: typeof Rem): void { if (this.mode === 'game' && !this.paused && this.ctx?.state === 'running') this.remate?.lleva(r); }
-  syncMusic(simTime: number): void {
-    this.pendingSimTime = simTime;
+  syncMusic(simTime: number, paso = this.paso): void {
+    this.pendingSimTime = simTime; this.alPaso(paso);
     if (!this.ctx || !this.music || this.mode !== 'game' || this.paused) return;
-    const want = this.ctx.currentTime - simTime - this.latency();
+    const want = this.ctx.currentTime - simTime / paso - this.latency();
     const error = want - this.origin;
     if (Math.abs(error) > 0.6) {          // a jump in time: realign at once
       this.origin = this.originTarget = want;
       this.nextStep = Math.max(0, Math.ceil((this.ctx.currentTime + 0.05 - want) / this.music.stepSeconds));
       this.beat = -1;
-    } else if (Math.abs(error) > 0.04) this.originTarget = want;
+    } else if (Math.abs(error) > 0.012) this.originTarget = want;
   }
 
   setIntensity(x: number): void {

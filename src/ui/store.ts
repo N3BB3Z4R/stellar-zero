@@ -8,7 +8,7 @@ import type { Partida } from '../run/mods.ts';
 import { leeTrofeos, type Trofeos } from '../run/trofeos.ts';
 import { iniciales } from '../run/reto.ts'; import { type Dia, leeDia } from '../run/dia.ts';
 
-export interface Settings { lang: Lang; quality: 0 | 1 | 2 | 3 | 4 | -1; scale: number; gen: 0 | 1 | 2 /*no, sí, automático*/; motionBlur: number; shake: number; fov: number; bounceRing: boolean; /** Vibración del mando. */ vibra: boolean; wideWindow: boolean; slow: boolean; checkpoints: boolean; raiders: boolean; rev: number; ghost: boolean; /** Las tres con las que se firman los retos. */ iniciales?: string; colorblind: boolean; showFps: boolean; /** Entrar en cualquier mapa sin haber llegado a él. */ abreTodos: boolean; panel: 0 | 1 /*completo, compacto*/; volumes: { master: number; engine: number; music: number; fx: number }; keys: Record<'left' | 'right' | 'up' | 'down' | 'jump' | 'restart' | 'pause' | 'turbo' | 'warp', string[]>; /** Botones del mando, por su número. */ pad: Botones; /** El panel en pantallas de dedos, donde el compacto es el de serie. */ panelMovil: 0 | 1 }
+export interface Settings { lang: Lang; quality: 0 | 1 | 2 | 3 | 4 | -1; scale: number; gen: 0 | 1 | 2 /*no, sí, automático*/; motionBlur: number; shake: number; fov: number; bounceRing: boolean; /** Vibración del mando. */ vibra: boolean; wideWindow: boolean; /** Ritmo rápido, al 100 % (run/ritmo.ts). El `slow` de los guardados viejos no se lee: ir al 85 % ya es lo normal. */ rapido: boolean; checkpoints: boolean; raiders: boolean; rev: number; ghost: boolean; /** Las tres con las que se firman los retos. */ iniciales?: string; colorblind: boolean; showFps: boolean; /** Entrar en cualquier mapa sin haber llegado a él. */ abreTodos: boolean; panel: 0 | 1 /*completo, compacto*/; volumes: { master: number; engine: number; music: number; fx: number }; keys: Record<'left' | 'right' | 'up' | 'down' | 'jump' | 'restart' | 'pause' | 'turbo' | 'warp', string[]>; /** Botones del mando, por su número. */ pad: Botones; /** El panel en pantallas de dedos, donde el compacto es el de serie. */ panelMovil: 0 | 1 }
 export interface RunRecord { time: number; fuel: number; chain: number; shield: number; medal: 0 | 1 | 2 | 3 | 4; assisted: boolean; date: string; ghost?: number[]; /** versión del mapa en que se hizo (1 si falta) */ mapa?: number; /** el mapa se ha rehecho: solo queda la medalla */ retirada?: boolean }
 /** `abiertos`: ids de los mapas a los que se ha llegado. `unlocked` es la cuenta de antes, de cuando eran 21 en fila (0..unlocked-1): se sigue escribiendo por si se vuelve a una versión anterior. `medal`: 4 platino, 3 oro, 2 plata, 1 bronce. */
 /** Mejor partida de La Huida, una por ruta. Va aparte: ese modo no escribe `best` ni `unlocked`. */
@@ -19,7 +19,7 @@ const KEY = 'stellar-zero:store', VERSION = 1;
 
 export function defaultSettings(): Settings {
   return {
-    lang: LANG0, quality: -1, scale: 1, gen: 2, motionBlur: 0.35, shake: 0.7, fov: 1, bounceRing: true, wideWindow: false, slow: false,
+    lang: LANG0, quality: -1, scale: 1, gen: 2, motionBlur: 0.35, shake: 0.7, fov: 1, bounceRing: true, wideWindow: false, rapido: false,
     checkpoints: true, raiders: true, rev: 2, ghost: true, colorblind: false, showFps: false, vibra: true, abreTodos: false,
     panel: 0, panelMovil: 1, pad: botonesDeSerie(), volumes: { master: 0.8, engine: 0.8, music: 0.7, fx: 0.8 },
     keys: {
@@ -36,7 +36,7 @@ const bool = (v: unknown, d: boolean) => (typeof v === 'boolean' ? v : d);
 
 function readSettings(raw: unknown): Settings {
   const r = obj(raw), d = defaultSettings(), vol = obj(r.volumes), keys = obj(r.keys);
-  for (const k of ['bounceRing', 'vibra', 'wideWindow', 'slow', 'checkpoints', 'raiders', 'ghost', 'colorblind', 'showFps', 'abreTodos'] as const) d[k] = bool(r[k], d[k]);
+  for (const k of ['bounceRing', 'vibra', 'wideWindow', 'rapido', 'checkpoints', 'raiders', 'ghost', 'colorblind', 'showFps', 'abreTodos'] as const) d[k] = bool(r[k], d[k]);
   const old = r.rev !== d.rev; if (old) d.checkpoints = true; // ajustes de antes de que los puntos de control vinieran activados
   const ini = iniciales(r.iniciales); if (ini) d.iniciales = ini;
   d.lang = r.lang === 'es' || r.lang === 'en' ? r.lang : d.lang;

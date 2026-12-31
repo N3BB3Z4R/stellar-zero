@@ -1,11 +1,11 @@
 // Las caídas de un mapa suelto: qué pasa tras cada una y qué quita el platino. No tienen límite: se vuelve al último control con el reloj en marcha, y ese es todo el castigo. Solo cuentas: la vista y el juego preguntan aquí. En La Huida sí hay vidas, y las lleva huida.ts.
 /** Lo que se necesita saber de los ajustes. */
-export interface Reglas { checkpoints: boolean; raiders: boolean; slow: boolean; wideWindow: boolean }
+export interface Reglas { checkpoints: boolean; raiders: boolean; wideWindow: boolean }
 /** La vuelta en curso, desde la salida: caídas, cuántas van seguidas sin cruzar un control, si ha tenido alguna ayuda y si los enemigos no se han apagado en ningún momento. */
 export interface Vuelta { caidas: number; seguidas: number; ayudas: boolean; enemigos: boolean }
 export const nueva = (): Vuelta => ({ caidas: 0, seguidas: 0, ayudas: false, enemigos: true });
 /** Se mira durante toda la vuelta: quitar una ayuda o encender los enemigos a mitad no borra lo que ya se ha corrido. */
-export function vigila(c: Vuelta, S: Reglas): void { if (S.slow || S.wideWindow) c.ayudas = true; if (!S.raiders) c.enemigos = false; }
+export function vigila(c: Vuelta, S: Reglas): void { if (S.wideWindow) c.ayudas = true; if (!S.raiders) c.enemigos = false; }
 /** ¿Gana terreno la máquina con cada caída? Hace falta que la haya y un sitio al que volver. */
 export const apremia = (S: Reglas) => S.raiders && S.checkpoints;
 /** Tras una caída: al último control cruzado, las veces que haga falta y con el reloj en marcha. Si no hay ninguno al que volver, el mapa empieza otra vez, con el reloj a cero. */

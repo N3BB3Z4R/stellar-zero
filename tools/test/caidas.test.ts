@@ -2,7 +2,7 @@ import { test } from 'node:test'; import assert from 'node:assert/strict';
 import { LEVELS } from '../../src/levels/index.ts'; import { gates } from '../../src/render/street.ts'; import { aguanta, vuelta } from '../../src/run/vuelta.ts'; import { newState, step } from '../../src/sim/sim.ts';
 import { guardado } from '../bot/salidas.ts'; import { acerca, apremia, cayendo, decide, limpio, medallaDe, nueva, salta, vigila } from '../../src/run/caidas.ts';
 import { conserva } from '../../src/levels/medallas.ts'; import { sitio } from '../../src/run/caza.ts'; import { puntosDe } from '../../src/run/mods.ts'; import { falta, merecida } from '../../src/ui/cuenta.ts';
-const S = { checkpoints: true, raiders: true, slow: false, wideWindow: false };
+const S = { checkpoints: true, raiders: true, wideWindow: false };
 
 test('las caídas no tienen límite: al último control siempre; el mapa solo empieza otra vez si no hay ninguno al que volver', () => {
   for (const raiders of [true, false]) { assert.equal(decide({ ...S, raiders }, true), 'vuelve'); assert.equal(decide({ ...S, raiders }, false), 'empieza'); for (const hay of [true, false]) assert.equal(decide({ ...S, raiders, checkpoints: false }, hay), 'empieza'); }
@@ -11,7 +11,7 @@ test('las caídas no tienen límite: al último control siempre; el mapa solo em
 test('medallas: con caídas cuentan igual, el platino pide oro limpio y con enemigos, y las ayudas lo quitan todo', () => {
   const M = [60, 70, 80] as [number, number, number], con = (o: Partial<typeof S>, caidas = 0) => { const c = nueva(); vigila(c, { ...S, ...o }); vigila(c, S); c.caidas = caidas; return c; };
   assert.equal(medallaDe(59, M, con({})), 4); assert.equal(medallaDe(59, M, con({}, 1)), 3); assert.equal(medallaDe(59, M, con({ raiders: false })), 3); assert.equal(medallaDe(59, M, con({ checkpoints: false })), 4);
-  assert.equal(medallaDe(65, M, con({})), 2); assert.equal(medallaDe(75, M, con({}, 3)), 1); assert.equal(medallaDe(81, M, con({})), 0); for (const o of [{ slow: true }, { wideWindow: true }]) assert.equal(medallaDe(59, M, con(o)), 0);
+  assert.equal(medallaDe(65, M, con({})), 2); assert.equal(medallaDe(75, M, con({}, 3)), 1); assert.equal(medallaDe(81, M, con({})), 0); assert.equal(medallaDe(59, M, con({ wideWindow: true })), 0);
 });
 test('lo ganado no se pierde: el platino se conserva, vale los mismos puntos que el oro y las marcas viejas siguen', async () => {
   assert.equal(conserva(4, 1), 4); assert.equal(conserva(3, 4), 4); assert.equal(conserva(undefined, 2), 2); assert.equal(merecida(99, [60, 70, 80], 4), 4); assert.equal(falta(99, [60, 70, 80], 4), null);

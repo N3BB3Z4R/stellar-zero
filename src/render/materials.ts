@@ -63,6 +63,14 @@ const vetas = (wp: V, color: V, rug: V, ao: V): V => Fn(() => {
 const destello = (col: V): V => MOVIL ? destelloM(col, uLuz, uLuzC) : Fn(() => { const N: V = normalWorld, acc: V = vec3(0).toVar(); Loop({ start: int(0), end: int(4), type: 'int', condition: '<' }, ({ i }: V) => { const b: V = uLuz.element(i); If(b.w.greaterThan(0.05), () => { const v: V = b.xyz.sub(positionWorld).toVar(), l2: V = dot(v, v).add(4).toVar(); acc.addAssign(uLuzC.element(i).rgb.mul(b.w).mul(float(14).div(l2)).mul(max(dot(N, v).mul(inverseSqrt(l2)).mul(0.8).add(0.2), 0)).mul(l2.div(l2.add(2500)).oneMinus())); }); }); return col.mul(acc); })();
 /** Lo que separa una pieza del fondo: canto a contraluz con el color del cielo de detrás y rebote de la luz que sube de las nubes o del suelo. */
 const relieve = (col: V, ao: V, rug: V = float(0.6), mt: V = float(0)): V => { if (MOVIL) return relieveM(col, ao, rug, mt); const lus: V = smoothstep(0.75, 0.15, rug).toVar(), f = pow(abs(dot(normalize(normalView), positionViewDirection)).oneMinus().max(0), mix(float(3.2), float(5), lus)).mul(mix(float(0.42), float(1.15), lus)), s = max(dot(reflectVector, uSun), 0), b = clamp(normalWorld.y.mul(-0.5).add(0.5), 0, 1); return uFogSun.mul(pow(s, 2.5)).mul(2.2).add(uFogCol.mul(0.22)).mul(f).add(col.mul(uFogCol.mul(0.8).add(uFogSun.mul(0.3))).mul(b.mul(b))).mul(uCielo).mul(ao).add(cielo(reflectVector).mul(smoothstep(-0.3, 0.08, reflectVector.y).mul(0.85).add(0.15)).mul(mix(vec3(0.03), col, mt)).mul(lus.mul(lus)).mul(mt.mul(0.6).add(0.4)).mul(ao)); };
+/** Cuánto del brillo pone el tacto de la ranura y cuánto la textura: con el tacto mandando, la pieza entera brillaba igual, y eso era el plástico. */
+const RUG = MOVIL ? [0.6, 0.4] : [0.3, 0.7];
+/** Pintura sobre hierro: el tinte va solo donde queda pintura; lo saltado (a la escala de la textura y a otra seis veces menor) es hierro que refleja u óxido mate. `esP`: 1 si la capa es la pintada. En el móvil, el tinte entero, como siempre. */
+export const pintada = (s: { col: V; fino?: V }, tinte: V, mt: V, esP: V): { col: V; mt: V } => {
+  if (MOVIL || !s.fino) return { col: s.col.mul(tinte), mt };
+  const lum = dot(s.col, vec3(0.2126, 0.7152, 0.0722)), sana: V = smoothstep(0.26, 0.5, lum).toVar(), g = positionGeometry, zona = smoothstep(-0.02, 0.4, nz(vec3(g.x.add(g.z).mul(0.23), g.y.mul(0.19), 3))), chica: V = mix(float(1), smoothstep(0.17, 0.27, s.fino.b), zona).toVar() /* por zonas: repartidos por igual parecían lunares */, oxG = smoothstep(0.3, 0.6, s.col.r.sub(s.col.b).div(s.col.r.add(0.02))), oxF = smoothstep(0.5, 0.78, s.fino.g), w: V = mix(float(1), sana.mul(chica), esP).toVar(), ox: V = mix(oxG, oxF, sana).toVar();
+  return { col: mix(mix(s.col, mix(vec3(0.17, 0.165, 0.16), vec3(0.15, 0.05, 0.02), oxF), sana), s.col.mul(tinte), w), mt: mix(mix(float(0.85), float(0.05), ox), mt, w) };
+};
 /** Edad de una pieza: cantos comidos hasta el metal o la piedra viva, mugre en los huecos y chorretones por las caras verticales. */
 const edad = (o: { col: V; rug: V; mt: V; alt: V; ao: V; canto: V; azar: V; llora: V; isM: V; pint: V; h?: V }) => {
   if (MOVIL) return edadM(o);
@@ -70,8 +78,9 @@ const edad = (o: { col: V; rug: V; mt: V; alt: V; ao: V; canto: V; azar: V; llor
   const gasto = o.canto.mul(smoothstep(0.3, 0.62, o.alt.mul(0.5).add(z2.mul(0.55)))).toVar(), hueco = smoothstep(0.06, 0.8, o.ao).toVar(), llanto = smoothstep(0.5, 0.86, z).mul(pared).mul(smoothstep(0.25, 0.7, z2.add(0.12))).mul(o.llora).mul(gasto.oneMinus()).toVar(), m = o.isM.add(o.pint).min(1);
   let col: V = mix(o.col, mix(o.col.mul(1.75).add(0.02), vec3(0.6, 0.58, 0.55), m), gasto.mul(mix(float(0.55), float(0.85), m))); // canto: metal vivo en lo metálico, rotura clara en la piedra
   col = mix(col, mix(col.mul(vec3(0.42, 0.4, 0.38)), vec3(0.2, 0.075, 0.025).mul(o.alt.add(0.45)), m), llanto.mul(0.72));
-  col = col.mul(mix(vec3(0.2, 0.185, 0.17), vec3(1), hueco)); // mugre en los huecos
-  return { col, rug: mix(mix(mix(o.rug, float(0.9), hueco.oneMinus().mul(0.7)), float(0.88), llanto.mul(0.8)), mix(float(0.7), float(0.26), m), gasto), mt: mix(o.mt.mul(llanto.mul(0.85).oneMinus()).mul(hueco.mul(0.5).add(0.5)), float(1), gasto.mul(m)) };
+  const mac: V = nz(vec3(h.mul(0.057), g.y.mul(0.05), o.azar.mul(5))).toVar(); // manchas de muchos metros: ninguna chapa grande tiene un solo tono ni un solo brillo
+  col = col.mul(mix(vec3(0.2, 0.185, 0.17), vec3(1), hueco)).mul(mac.mul(0.2).add(z2.sub(0.5).mul(0.22)).add(1)); // mugre en los huecos
+  return { col, rug: mix(mix(mix(o.rug.mul(mac.mul(0.4).add(z2.sub(0.5).mul(0.35)).mul(m).add(1)), float(0.9), hueco.oneMinus().mul(0.7)), float(0.88), llanto.mul(0.8)), mix(float(0.7), float(0.26), m), gasto), mt: mix(o.mt.mul(llanto.mul(0.85).oneMinus()).mul(hueco.mul(0.5).add(0.5)), float(1), gasto.mul(m)) };
 };
 /** Reparte por los vértices la luz que les llega de los rótulos y bulbos de su propia pieza: color.a pasa de 1 hacia arriba (acento) o hacia abajo (línea). Se calcula una vez al cargar. */
 export const resplandor = (g: THREE.BufferGeometry): THREE.BufferGeometry => {
@@ -116,7 +125,7 @@ export class Materials {
     this.c.needsUpdate = this.n.needsUpdate = true;
   }
   /** Muestreo triplanar en espacio de la pieza, con relieve por gradiente de superficie (válido también en instancias). */
-  tri(slot: string | V, o: { tile?: number | V; pos?: V; nor?: V; bump?: V } = {}) {
+  tri(slot: string | V, o: { tile?: number | V; pos?: V; nor?: V; bump?: V; /** Relieve propio que se suma (gradiente en la pieza). */ mas?: V } = {}) {
     const L = typeof slot === 'string' ? SLOTS.indexOf(slot) : slot, pos: V = (o.pos ?? positionGeometry), nor: V = (o.nor ?? normalGeometry), k: V = o.tile !== undefined && typeof o.tile !== 'number' ? float(1).div(o.tile) : 1 / ((o.tile as number) ?? TILE[slot as string]);
     if (MOVIL) return triM(this, L, k, o);
     const p = pos.mul(k), an = abs(nor), w0 = pow(an, vec3(6)), w = w0.div(w0.x.add(w0.y).add(w0.z)).toVar();
@@ -126,10 +135,10 @@ export class Materials {
     const d = (u: V) => S(this.n, u).xy.mul(2).sub(1).negate();
     const dx = d(ux), dy = d(uy), dz = d(uz);
     const g = vec3(0, dx.y, dx.x).mul(w.x).add(vec3(dy.x, 0, dy.y).mul(w.y)).add(vec3(dz.x, dz.y, 0).mul(w.z)).mul(o.bump ?? 1);
-    // microrrelieve: a menos de 30 m entra la misma superficie a escala menor, con derivadas explícitas para no marcar costuras
-    const near = smoothstep(32, 7, positionView.z.negate()).toVar(), px = dFdx(p), py = dFdy(p), ax = step(0.5, w.x), az = step(0.5, w.z).mul(ax.oneMinus()), pickUv = (v: V) => mix(mix(v.xz, v.xy, az), v.zy, ax), DK = 5.7, ud = pickUv(p).mul(DK), S2 = (t: THREE.Texture) => texture(t, ud).grad(pickUv(px).mul(DK), pickUv(py).mul(DK)).depth(L);
-    const n2 = S2(this.n).xy.mul(2).sub(1).negate().mul(near).mul(0.75), h2 = S2(this.m).b, g2 = mix(mix(vec3(n2.x, 0, n2.y), vec3(n2.x, n2.y, 0), az), vec3(0, n2.y, n2.x), ax);
-    return { col: col.mul(mix(float(1), h2.mul(0.7).add(0.65), near.mul(0.7))).toVar(), orm: orm.toVar(), nrm: gradNormal(g.add(g2.mul(o.bump ?? 1)), pos) };
+    // microrrelieve: a menos de 95 m entra la misma superficie a escala menor, con derivadas explícitas para no marcar costuras
+    const near = smoothstep(95, 9, positionView.z.negate()).toVar(), px = dFdx(p), py = dFdy(p), ax = step(0.5, w.x), az = step(0.5, w.z).mul(ax.oneMinus()), pickUv = (v: V) => mix(mix(v.xz, v.xy, az), v.zy, ax), DK = 5.7, ud = pickUv(p).mul(DK), S2 = (t: THREE.Texture) => texture(t, ud).grad(pickUv(px).mul(DK), pickUv(py).mul(DK)).depth(L);
+    const n2 = S2(this.n).xy.mul(2).sub(1).negate().mul(near).mul(0.75), fino: V = S2(this.m).rgb.toVar(), h2 = fino.b, g2 = mix(mix(vec3(n2.x, 0, n2.y), vec3(n2.x, n2.y, 0), az), vec3(0, n2.y, n2.x), ax);
+    return { col: col.mul(mix(float(1), h2.mul(0.7).add(0.65), near.mul(0.7))).toVar(), orm: orm.toVar(), nrm: gradNormal(o.mas ? g.add(g2.mul(o.bump ?? 1)).add(o.mas) : g.add(g2.mul(o.bump ?? 1)), pos), fino: mix(vec3(1, 0.5, 1), fino, near).toVar() };
   }
   /** Material de pieza del kit según su ranura. */
   slot(slot: string, tint = 0xffffff, look?: WorldLook, extra: { tile?: number; key?: string; double?: boolean; weather?: boolean } = {}): THREE.MeshStandardNodeMaterial {
@@ -149,7 +158,7 @@ export class Materials {
     } else if (slot === 'rubber') { mat.colorNode = vec3(0.02).mul(vc.r); mat.roughnessNode = float(0.75); }
     else {
       const L: V = uniform(Math.max(0, SLOTS.indexOf(slot)), 'int'), s = this.tri(L, { tile: uniform(extra.tile ?? TILE[slot] ?? 4) }) /* como variables y no como números: así todas las superficies comparten sombreador */, ao = vc.r, edge = smoothstep(0.55, 0.95, vc.g), metal = METAL[slot] ?? 0, tc: V = (uTacto as V).element(L).toVar(), nrm: V = s.nrm, pint = slot === 'metal_painted' || slot === 'rust' ? 1 : 0;
-      const E = edad({ col: s.col.mul(uniform(new THREE.Color(tint))).mul(vc.b.mul(0.22).add(0.89)), rug: mix(tc.y, tc.x, smoothstep(0.3, 0.8, s.orm.b)).mul(0.6).add(s.orm.g.mul(0.4)), mt: uniform(pint ? 0.05 : metal), alt: s.orm.b, ao, canto: edge, azar: vc.b, llora: tc.z, isM: uniform(metal > 0.5 ? 1 : 0), pint: uniform(pint) }); let col: V = E.col, rough: V = E.rug, mt: V = E.mt;
+      const PT = pintada(s, uniform(new THREE.Color(tint)), uniform(pint ? 0.05 : metal), uniform(slot === 'metal_painted' ? 1 : 0)), E = edad({ col: PT.col.mul(vc.b.mul(0.22).add(0.89)), rug: mix(tc.y, tc.x, smoothstep(0.3, 0.8, s.orm.b)).mul(RUG[0]).add(s.orm.g.mul(RUG[1])), mt: PT.mt, alt: s.orm.b, ao, canto: edge, azar: vc.b, llora: tc.z, isM: uniform(metal > 0.5 ? 1 : 0), pint: uniform(pint) }); let col: V = E.col, rough: V = E.rug, mt: V = E.mt;
       if (look?.weather === 'snow' && slot !== 'ice') { const up = normalWorldUp(); const sn = smoothstep(0.55, 0.8, up.add(s.orm.b.mul(0.25)).sub(0.12)); col = mix(col, vec3(0.86, 0.9, 0.95), sn); rough = mix(rough, float(0.75), sn); mt = mt.mul(sn.oneMinus()); }
       if (look?.name === 'La Montaña Caída' && (slot === 'rock' || slot === 'sandstone')) { const g = smoothstep(0.72, 0.92, normalWorldUp().add(mx_noise_float(positionWorld.mul(0.12)).mul(0.25))); col = mix(col, vec3(0.16, 0.2, 0.05).mul(s.orm.b.add(0.5)), g.mul(0.8)); }
       if (look && look.wet > 0.5) { col = col.mul(0.65); rough = clamp(rough.mul(0.5), 0.08, 1); }
@@ -163,7 +172,7 @@ export class Materials {
   private kit(mat: THREE.MeshStandardNodeMaterial, key: string, tint: number, look?: WorldLook, raid = false, jefe = false) {
     const vc: V = attribute('color', 'vec4'), sl: V = attribute('aSlot', 'vec4'), L: V = int(sl.x.add(0.5)), kind = sl.w, s = this.tri(L, { tile: sl.y }), ao = vc.r, edge = smoothstep(0.55, 0.95, vc.g), clase: V = MOVIL ? varying(step(abs(vec4(kind).sub(vec4(1, 2, 3, 4))), vec4(0.25))) : null, is = (a: number): V => clase ? clase.element(a - 1) : step(abs(kind.sub(a)), 0.25); // la clase vale lo mismo en toda la cara: en el móvil, por vértice
     const tc: V = MOVIL ? varying(vec4((uTacto as V).element(L).xy, smoothstep(0.06, 0.8, ao), 0)) : (uTacto as V).element(L).toVar(), isM = step(0.5, sl.z), pint = step(0.05, sl.z).mul(isM.oneMinus());
-    const E = edad({ col: s.col.mul(uniform(new THREE.Color(raid ? 0xffffff : tint))).mul(vc.b.mul(0.22).add(0.89)), rug: mix(tc.y, tc.x, smoothstep(0.3, 0.8, s.orm.b)).mul(0.6).add(s.orm.g.mul(0.4)), mt: mix(sl.z, float(0.05), pint), alt: s.orm.b, ao, canto: edge, azar: vc.b, llora: tc.z, isM, pint, h: tc.z }); let col: V = E.col, rough: V = E.rug, mt: V = E.mt;
+    const PT = pintada(s, uniform(new THREE.Color(raid ? 0xffffff : tint)), mix(sl.z, float(0.05), pint), pint.mul(step(sl.z, 0.2))), E = edad({ col: PT.col.mul(vc.b.mul(0.22).add(0.89)), rug: mix(tc.y, tc.x, smoothstep(0.3, 0.8, s.orm.b)).mul(RUG[0]).add(s.orm.g.mul(RUG[1])), mt: PT.mt, alt: s.orm.b, ao, canto: edge, azar: vc.b, llora: tc.z, isM, pint, h: tc.z }); let col: V = E.col, rough: V = E.rug, mt: V = E.mt;
     const isIce = step(abs(sl.x.sub(SLOTS.indexOf('ice'))), 0.25), isRock = step(abs(sl.x.sub(SLOTS.indexOf('rock'))), 0.25).add(step(abs(sl.x.sub(SLOTS.indexOf('sandstone'))), 0.25)).min(1);
     if (look?.weather === 'snow') { const sn = smoothstep(0.55, 0.8, normalWorldUp().add(s.orm.b.mul(0.25)).sub(0.12)).mul(isIce.oneMinus()).mul(smoothstep(-0.05, 0.15, normalWorldGeometry.y)); /* por debajo no nieva */ col = mix(col, vec3(0.86, 0.9, 0.95), sn); rough = mix(rough, float(0.75), sn); mt = mt.mul(sn.oneMinus()); }
     if (look?.name === 'La Montaña Caída') { const g = smoothstep(0.72, 0.92, normalWorldUp().add(mx_noise_float(positionWorld.mul(0.12)).mul(0.25))).mul(isRock).mul(smoothstep(-0.05, 0.15, normalWorldGeometry.y)); /* ni por debajo hay musgo */ col = mix(col, vec3(0.16, 0.2, 0.05).mul(s.orm.b.add(0.5)), g.mul(0.8)); }
@@ -183,7 +192,7 @@ export class Materials {
     if (raid) despejaNave(mat);
     this.cache.set(key, mat); return mat;
   }
-  uvSet(slot: string, u: V) { if (MOVIL) return uvSetM(this, SLOTS.indexOf(slot), u); const L = SLOTS.indexOf(slot), S = (t: THREE.Texture) => texture(t, u).depth(L); const near = smoothstep(30, 6, positionView.z.negate()), u2 = u.mul(4.7), n2 = texture(this.n, u2).depth(L).xy.mul(2).sub(1).mul(near).mul(0.6), h2 = texture(this.m, u2).depth(L).b; return { col: S(this.c).rgb.mul(mix(float(1), h2.mul(0.7).add(0.65), near.mul(0.65))).toVar(), orm: S(this.m).rgb.toVar(), n: S(this.n).xyz.mul(2).sub(1).add(vec3(n2, 0)).toVar() }; }
+  uvSet(slot: string, u: V) { if (MOVIL) return uvSetM(this, SLOTS.indexOf(slot), u); const L = SLOTS.indexOf(slot), S = (t: THREE.Texture) => texture(t, u).depth(L); const near = smoothstep(80, 8, positionView.z.negate()), u2 = u.mul(4.7), n2 = texture(this.n, u2).depth(L).xy.mul(2).sub(1).mul(near).mul(0.6), h2 = texture(this.m, u2).depth(L).b; return { col: S(this.c).rgb.mul(mix(float(1), h2.mul(0.7).add(0.65), near.mul(0.65))).toVar(), orm: S(this.m).rgb.toVar(), n: S(this.n).xyz.mul(2).sub(1).add(vec3(n2, 0)).toVar() }; }
 
   /** Hexágonos de lado a lado 1: distancia a la junta más cercana y altura del centro de la casilla. */
   private hexes(p: V): V { const r = vec2(1, 1.7320508), m = r.mul(0.5), a = fract(p.div(r)).mul(r).sub(m), b = fract(p.sub(m).div(r)).mul(r).sub(m), g: V = mix(b, a, step(dot(a, a), dot(b, b))).toVar(), q = abs(g); return vec2(float(0.5).sub(max(q.x, q.x.mul(0.5).add(q.y.mul(0.8660254)))), p.y.sub(g.y)); }

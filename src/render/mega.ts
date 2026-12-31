@@ -4,7 +4,7 @@ import * as TSL from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Curve } from '../track/curve.ts';
 import type { Level } from '../sim/types.ts';
-import { type Materials, SLOTS, uAccent, uCanto, uLine, uRebote } from './materials.ts';
+import { type Materials, pintada, SLOTS, uAccent, uCanto, uLine, uRebote } from './materials.ts';
 import type { WorldLook } from './worlds.ts';
 import { casts } from './farshadow.ts';
 import { punto } from './luces.ts';
@@ -12,7 +12,7 @@ import { fbm, mulberry } from './geo.ts'; import { deGolpe, junta, type Trozos }
 import { uFogCol, uFogD, uFogSun, uSun, uZen } from './environment.ts';
 import { uHist, uVerde } from './pared.ts'; import { MOVIL } from './movil.ts'; import { nPropia, ruido } from './materiales-movil.ts'; import { haciaOjo } from './luz-movil.ts';
 import { escultura } from './esculturas.ts'; import { fuera } from './propio.ts';
-const { Fn, If, normalGeometry, normalWorldGeometry, varying, int, abs, attribute, cameraPosition, clamp, normalView, normalWorld, positionViewDirection, reflectVector, dot, exp, float, floor, fract, length, max, mix, mx_noise_float, normalize, output, positionGeometry, positionWorld, pow, sin, smoothstep, step, time, uniform, uv, vec2, vec3, vec4 } = TSL as any;
+const { Fn, If, normalGeometry, normalWorldGeometry, varying, int, abs, attribute, cameraPosition, clamp, normalView, normalWorld, positionViewDirection, reflectVector, dot, exp, float, floor, fract, length, max, mix, mx_noise_float, normalize, output, positionGeometry, positionView, positionWorld, pow, sin, smoothstep, step, time, uniform, uv, vec2, vec3, vec4 } = TSL as any;
 type V = any; type P3 = THREE.Vector3; const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 type Part = { slot: string; g: THREE.BufferGeometry; tint?: number };
 
@@ -49,10 +49,11 @@ export class Colossal {
   surface(): THREE.Material {
     const L = this.look, key = 'coloso|' + L.name; const hit = this.mats.cache.get(key); if (hit) return hit; const m = new THREE.MeshStandardNodeMaterial(); m.name = key; m.fog = false; if (MOVIL) { this.surfaceM(m); this.mats.cache.set(key, m); return m; }
     const vc: V = attribute('color', 'vec4'), sl: V = attribute('aSlot', 'vec4'), mo: V = attribute('aMore', 'vec4'), pos = positionGeometry, layer: V = int(sl.x.add(0.5)), kind = sl.w, is = (k: number): V => step(abs(kind.sub(k)), 0.25), lit = is(1).add(is(2)).add(is(3)).toVar();
-    const a: V = this.mats.tri(layer, { tile: sl.y }), b: V = this.mats.tri(layer, { tile: sl.y.mul(6.3) }), mac = mx_noise_float(pos.mul(0.017)).mul(0.5).add(0.5), drip = smoothstep(0.35, 0.9, mx_noise_float(vec3(pos.x.mul(0.11), pos.y.mul(0.012), pos.z.mul(0.11))).mul(0.5).add(0.5));
+    const pq = pos.div(max(mo.w, 1)), pg = fract(pq).sub(0.5), bisel = pg.sign().mul(smoothstep(0.468, 0.488, abs(pg))).mul(step(abs((TSL as any).normalGeometry), vec3(0.6))).mul(step(0.5, mo.w)).mul(smoothstep(420, 90, positionView.z.negate())).mul(0.55); // canto de cada paño: la junta coge la luz, no es una raya pintada
+    const a: V = this.mats.tri(layer, { tile: sl.y, mas: bisel }), b: V = this.mats.tri(layer, { tile: sl.y.mul(6.3) }), mac = mx_noise_float(pos.mul(0.017)).mul(0.5).add(0.5), drip = smoothstep(0.35, 0.9, mx_noise_float(vec3(pos.x.mul(0.11), pos.y.mul(0.012), pos.z.mul(0.11))).mul(0.5).add(0.5));
     const pan = max(mo.w, 1), has = step(0.5, mo.w), q = pos.div(pan), g = abs(fract(q).sub(0.5)), n: V = abs((TSL as any).normalGeometry), ln = smoothstep(0.485, 0.497, max(max(g.x.mul(n.x.lessThan(0.6)), g.y.mul(n.y.lessThan(0.6))), g.z.mul(n.z.lessThan(0.6)))), id = fract(sin(dot(floor(q), vec3(12.9, 78.2, 37.7))).mul(43758.5));
-    let c: V = a.col.mul(b.col.mul(1.6).add(0.25)).mul(mo.xyz).mul(mac.mul(0.6).add(0.65)).mul(vc.b.mul(0.35).add(0.8)); c = c.mul(mix(float(1), id.mul(0.35).add(0.78).mul(ln.mul(0.65).oneMinus()), has)); c = mix(c, c.mul(vec3(0.42, 0.3, 0.22)), drip.mul(mix(float(0.3), float(0.7), step(0.1, sl.z))));
-    c = mix(c, c.mul(1.5).add(0.03), smoothstep(0.55, 0.95, vc.g).mul(0.6)).mul(vc.r.mul(0.55).add(0.45)); m.aoNode = vc.r; m.colorNode = mix(c, vec3(0.02), lit); m.roughnessNode = mix(a.orm.g.add(id.sub(0.5).mul(0.25).mul(has)).clamp(0.25, 1), float(0.5), lit); m.metalnessNode = sl.z.mul(lit.oneMinus()); m.normalNode = a.nrm;
+    const esP = step(abs(sl.x.sub(SLOTS.indexOf('metal_painted'))), 0.25), PT = pintada(a, mo.xyz, mix(sl.z, float(0.05), esP), esP); let c: V = PT.col.mul(b.col.mul(1.6).add(0.25)).mul(mac.mul(0.6).add(0.65)).mul(vc.b.mul(0.35).add(0.8)); c = c.mul(mix(float(1), id.mul(0.35).add(0.78).mul(ln.mul(0.65).oneMinus()), has)); c = mix(c, c.mul(vec3(0.42, 0.3, 0.22)), drip.mul(mix(float(0.3), float(0.7), step(0.1, sl.z))));
+    c = mix(c, c.mul(1.5).add(0.03), smoothstep(0.55, 0.95, vc.g).mul(0.6)).mul(vc.r.mul(0.55).add(0.45)); m.aoNode = vc.r; m.colorNode = mix(c, vec3(0.02), lit); m.roughnessNode = mix(a.orm.g.add(id.sub(0.5).mul(0.25).mul(has)).add(mac.sub(0.5).mul(0.3).mul(step(0.1, sl.z))).clamp(0.2, 1), float(0.5), lit); m.metalnessNode = PT.mt.mul(lit.oneMinus()); m.normalNode = a.nrm;
     const blink = smoothstep(-0.2, 0.6, sin(time.mul(1.4).add(vc.b.mul(40)))).mul(0.7).add(0.5).mul(7), fire = sin(time.mul(1.7).add(pos.y.mul(0.05))).mul(0.15).add(1).mul(5); let em: V = uAccent.mul(blink).mul(is(1)).add(uLine.mul(blink).mul(is(2))).add(uniform(new THREE.Color(0xff5a14)).mul(fire).mul(is(3)));
     if (L.sunI <= 60) { const w = vec3(pos.x.add(pos.z), pos.y, 0).div(vec3(pan.mul(0.31), pan.mul(0.23), 1)), iw = fract(sin(dot(floor(w.xy), vec2(12.9, 78.2)).add(vc.b.mul(9))).mul(43758.5)), gw = abs(fract(w.xy).sub(0.5)), on = step(0.965, iw).mul(step(gw.x, 0.22)).mul(step(gw.y, 0.16)); em = em.add(mix(vec3(1, 0.62, 0.28), vec3(0.5, 0.85, 1), step(0.985, iw)).mul(on).mul(6).mul(has).mul(lit.oneMinus())); } // ventanas diminutas: son las que dicen cuánto mide esto
     { const f = pow(abs(dot(normalize(normalView), positionViewDirection)).oneMinus(), 4), s = max(dot(reflectVector, uSun), 0), b = clamp(normalWorld.y.mul(-0.5).add(0.5), 0, 1); em = em.add(uFogSun.mul(pow(s, 2.5)).mul(1.6).add(uFogCol.mul(uCanto)).mul(f).add(c.mul(uRebote).mul(uFogCol.mul(1.5).add(uFogSun.mul(0.6))).mul(b.mul(b).mul(0.9).add(0.2))).mul(vc.r).mul(step(abs(kind.sub(0.5)), 0.25))); } // rebote desde abajo y canto a contraluz: sin ellos, lo gigante era una mancha negra

@@ -241,7 +241,7 @@ export class Ui {
       segs.forEach((e, i) => e.addEventListener('click', ev => { ev.stopPropagation(); this.cb.sound('ok'); apply(i); }));
       show();
     };
-    type Flag = 'bounceRing' | 'vibra' | 'wideWindow' | 'slow' | 'checkpoints' | 'raiders' | 'ghost' | 'colorblind' | 'showFps' | 'abreTodos';
+    type Flag = 'bounceRing' | 'vibra' | 'wideWindow' | 'rapido' | 'checkpoints' | 'raiders' | 'ghost' | 'colorblind' | 'showFps' | 'abreTodos';
     const flag = (label: string, help: string, k: Flag, noMedal = false) =>
       choice(label + (noMedal ? `<b class="ec-tag">${T_.noMedal}</b>` : ''), help, [T_.no, T_.yes], () => +st[k], i => { st[k] = !!i; });
 
@@ -262,7 +262,7 @@ export class Ui {
       flag(...T_.colorblind, 'colorblind');
     } else if (tab === 2) {
       flag(...T_.wideWindow, 'wideWindow', true);
-      flag(...T_.slow, 'slow', true);
+      flag(...T_.rapido, 'rapido');
       flag(...T_.checkpoints, 'checkpoints'); flag(...T_.raiders, 'raiders'); flag(...T_.abreTodos, 'abreTodos');
     } else if (tab === 3) {
       for (const k of ['master', 'engine', 'music', 'fx'] as const) slider(T_.volumes[k], T_.volumeHelp, () => st.volumes[k], v => { st.volumes[k] = v; }, 0, 1, 0.1);

@@ -4,91 +4,96 @@
     "meanColorLinear": [
       0.1059,
       0.09,
-      0.0858
+      0.0855
     ],
-    "meanRoughness": 0.5645,
+    "meanRoughness": 0.6026,
     "hasAO": true,
     "hasHeight": true,
     "source": "MetalPlates013",
     "author": "Lennart Demes (ambientCG)",
     "url": "https://ambientcg.com/view?id=MetalPlates013",
-    "license": "CC0"
+    "license": "CC0",
+    "note": "wear, seams and relief added on top of the scan (tools/tex/mejora.py)"
   },
   {
     "slot": "metal_painted",
     "meanColorLinear": [
-      0.6805,
-      0.6778,
-      0.6751
+      0.6814,
+      0.6784,
+      0.6762
     ],
-    "meanRoughness": 0.2761,
+    "meanRoughness": 0.5864,
     "hasAO": true,
     "hasHeight": true,
     "source": "PaintedMetal012",
     "author": "Lennart Demes (ambientCG)",
     "url": "https://ambientcg.com/view?id=PaintedMetal012",
     "license": "CC0",
-    "note": "color desaturated 60%"
+    "note": "color desaturated 60%; wear, seams and relief added on top of the scan (tools/tex/mejora.py)"
   },
   {
     "slot": "rust",
     "meanColorLinear": [
-      0.2423,
+      0.2427,
       0.0695,
       0.0205
     ],
-    "meanRoughness": 0.8023,
+    "meanRoughness": 0.7903,
     "hasAO": true,
     "hasHeight": true,
     "source": "Rust007",
     "author": "Lennart Demes (ambientCG)",
     "url": "https://ambientcg.com/view?id=Rust007",
-    "license": "CC0"
+    "license": "CC0",
+    "note": "wear, seams and relief added on top of the scan (tools/tex/mejora.py)"
   },
   {
     "slot": "steel",
     "meanColorLinear": [
-      0.2886,
-      0.2992,
-      0.3139
+      0.2933,
+      0.2977,
+      0.3153
     ],
-    "meanRoughness": 0.4694,
+    "meanRoughness": 0.4114,
     "hasAO": false,
     "hasHeight": true,
     "source": "Metal009",
     "author": "Lennart Demes (ambientCG)",
     "url": "https://ambientcg.com/view?id=Metal009",
-    "license": "CC0"
+    "license": "CC0",
+    "note": "wear, seams and relief added on top of the scan (tools/tex/mejora.py)"
   },
   {
     "slot": "brass",
     "meanColorLinear": [
-      0.5609,
-      0.3128,
-      0.0823
+      0.5607,
+      0.3125,
+      0.0821
     ],
-    "meanRoughness": 0.1592,
+    "meanRoughness": 0.2437,
     "hasAO": false,
     "hasHeight": true,
     "source": "Metal007",
     "author": "Lennart Demes (ambientCG)",
     "url": "https://ambientcg.com/view?id=Metal007",
-    "license": "CC0"
+    "license": "CC0",
+    "note": "wear, seams and relief added on top of the scan (tools/tex/mejora.py)"
   },
   {
     "slot": "concrete",
     "meanColorLinear": [
-      0.1274,
-      0.1194,
+      0.1278,
+      0.12,
       0.1074
     ],
-    "meanRoughness": 0.6919,
+    "meanRoughness": 0.6653,
     "hasAO": true,
     "hasHeight": true,
     "source": "Concrete031",
     "author": "Lennart Demes (ambientCG)",
     "url": "https://ambientcg.com/view?id=Concrete031",
-    "license": "CC0"
+    "license": "CC0",
+    "note": "wear, seams and relief added on top of the scan (tools/tex/mejora.py)"
   },
   {
     "slot": "sandstone",
@@ -230,17 +235,18 @@
   {
     "slot": "grate",
     "meanColorLinear": [
-      0.1487,
-      0.1526,
-      0.1669
+      0.1366,
+      0.1343,
+      0.143
     ],
-    "meanRoughness": 0.4685,
+    "meanRoughness": 0.6011,
     "hasAO": true,
     "hasHeight": true,
     "source": "DiamondPlate008C",
     "author": "Lennart Demes (ambientCG)",
     "url": "https://ambientcg.com/view?id=DiamondPlate008C",
-    "license": "CC0"
+    "license": "CC0",
+    "note": "wear, seams and relief added on top of the scan (tools/tex/mejora.py)"
   },
   {
     "slot": "lava",
