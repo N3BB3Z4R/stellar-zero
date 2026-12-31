@@ -21,3 +21,9 @@ export interface Chapa { medal: 0 | 1 | 2 | 3; rush: boolean; tres: boolean; ala
 const sello = (r: RunRecord | undefined) => !!r && !r.assisted;
 export const chapaDe = (s: Guardado, id: string): Chapa => ({ medal: s.best[id]?.medal ?? 0, rush: sello(s.rush[id]), tres: sello(s.tres[id]), alas: s.alas.includes(id) });
 export const completa = (c: Chapa) => c.medal === 3 && c.rush && c.tres && c.alas;
+
+/** Acabar Rush sin caerse vale también por Three Lives: es lo mismo sin llegar a gastar una vida. Si no había marca suya o esta es mejor, se queda también ahí con su fantasma. */
+export function tambienTres(s: Guardado, id: string, r: RunRecord) { const t = s.tres[id]; if (!t || t.retirada || t.assisted || r.time < t.time) s.tres[id] = { ...r, medal: 0 }; }
+/** Las marcas de Rush de antes de esa regla no dicen si hubo caídas, pero su fantasma sí: guarda `s, x, y` cada décima, y al caer se para y vuelve al control. Si avanza siempre, no la hubo. Ante la duda (un caudillo que repite, un frenazo), que no. */
+export function avanzaSiempre(g: ArrayLike<number> | undefined): boolean { if (!g || g.length < 90) return false; for (let i = 33; i < g.length; i += 3) if (!(g[i]! > g[i - 3]!)) return false; return true; }
+export function repasa(s: Guardado) { for (const [id, r] of Object.entries(s.rush)) if (!r.assisted && !r.retirada && !s.tres[id] && avanzaSiempre(r.ghost)) tambienTres(s, id, r); }

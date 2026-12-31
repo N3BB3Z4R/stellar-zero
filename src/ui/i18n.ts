@@ -72,8 +72,8 @@ const es = {
   /** Los tres modos de un mapa y lo que dejan en su chapa (run/modos.ts). */
   modos: {
     titulo: 'Modo', nombre: ['Carrera', 'A tope', 'Tres vidas'] as string[],
-    que: ['Al 85 % de velocidad. Caer solo cuesta tiempo.', 'Velocidad entera y enemigos más duros. Caer solo cuesta tiempo.', 'Como «A tope», sin armas de caudillo. A la tercera caída vuelves a la salida.'] as string[],
-    cierre: (n: string) => `Termina «${n}» en este mapa para abrirlo.`, nuevo: (n: string) => `Se abre «${n}»`, juega: (n: string) => `Jugar «${n}»`,
+    que: ['Al 85 % de velocidad. Caer solo cuesta tiempo.', 'Velocidad entera y enemigos más duros. Sin caídas vale también por «Tres vidas».', 'Como «A tope», sin armas de caudillo. A la tercera caída vuelves a la salida.'] as string[],
+    cierre: (n: string) => `Termina «${n}» en este mapa para abrirlo.`, nuevo: (n: string) => `Se abre «${n}»`, juega: (n: string) => `Jugar «${n}»`, regala: (n: string) => `Sin caídas: «${n}» también es tuyo`,
     parte: { rush: 'Llamas', tres: 'Calavera', alas: 'Alas' }, como: { rush: 'por acabarlo', tres: 'por acabarlo', alas: 'sin caídas' }, faltan: ['', 'Acábalo y gana las llamas', 'Acábalo y gana la calavera'] as string[], ganado: ['', 'Llamas ganadas', 'Calavera ganada'] as string[],
     quedan: (n: number) => (n === 1 ? 'última vida' : `${n} vidas`), fin: 'Sin vidas: vuelves a la salida',
   },
@@ -227,8 +227,8 @@ const en: Dict = {
   medals: { none: 'No medal', bronze: 'Bronze', silver: 'Silver', gold: 'Gold' },
   modos: {
     titulo: 'Mode', nombre: ['Run', 'Rush', 'Three Lives'],
-    que: ['85% speed. Falling only costs you time.', 'Full speed and tougher enemies. Falling only costs you time.', 'Same as Rush, without warlord weapons. The third fall sends you back to the start.'],
-    cierre: n => `Finish ${n} on this map to unlock it.`, nuevo: n => `${n} unlocked`, juega: n => `Play ${n}`,
+    que: ['85% speed. Falling only costs you time.', 'Full speed and tougher enemies. No falls and it counts as Three Lives too.', 'Same as Rush, without warlord weapons. The third fall sends you back to the start.'],
+    cierre: n => `Finish ${n} on this map to unlock it.`, nuevo: n => `${n} unlocked`, juega: n => `Play ${n}`, regala: n => `No falls: ${n} earned too`,
     parte: { rush: 'Flames', tres: 'Skull', alas: 'Wings' }, como: { rush: 'for finishing', tres: 'for finishing', alas: 'no falls' }, faltan: ['', 'Finish it to earn the flames', 'Finish it to earn the skull'], ganado: ['', 'Flames earned', 'Skull earned'],
     quedan: n => (n === 1 ? 'last life' : `${n} lives`), fin: 'Out of lives: back to the start',
   },

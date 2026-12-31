@@ -64,7 +64,7 @@ Finishing a map opens the next one. In a hurry? *Settings → Assists → Unlock
 
 **Fall, retry, repeat.** There is no limit on falls: you are back at the last gate in under a second, with the clock still running. Lost time is the whole penalty.
 
-**Then make it harder.** Finish a track and *Rush* opens on it: full speed and tougher enemies. Finish that and you get *Three Lives*, where the third fall sends you back to the start line. Each one leaves its mark on that track's badge: the metal of your medal, flames, a skull, and wings for any run without a single fall.
+**Then make it harder.** Finish a track and *Rush* opens on it: full speed and tougher enemies. Finish that and you get *Three Lives*, where the third fall sends you back to the start line; clear Rush without falling once and you have earned both. Each one leaves its mark on that track's badge: the metal of your medal, flames, a skull, and wings for any run without a single fall.
 
 **Take the shortcuts.** A drone with a green panel marks a ramp to a faster, higher route. Miss it and you drop back onto the road. Three stripes on the panel mean you must bring your own speed.
 

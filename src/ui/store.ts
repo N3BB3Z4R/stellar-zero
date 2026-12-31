@@ -6,7 +6,7 @@ import { abreCadena, deAntes, VIAJE } from '../levels/viaje.ts';
 import { DE_CAUDILLO, leePartida, puntosDe } from '../run/mods.ts';
 import type { ModId, Partida } from '../run/mods.ts';
 import { leeTrofeos, type Trofeos } from '../run/trofeos.ts';
-import type { Modo } from '../run/modos.ts'; import { iniciales } from '../run/reto.ts'; import { type Dia, leeDia } from '../run/dia.ts';
+import { type Modo, repasa } from '../run/modos.ts'; import { iniciales } from '../run/reto.ts'; import { type Dia, leeDia } from '../run/dia.ts';
 
 export interface Settings { lang: Lang; quality: 0 | 1 | 2 | 3 | 4 | -1; scale: number; gen: 0 | 1 | 2 /*no, sí, automático*/; motionBlur: number; shake: number; fov: number; bounceRing: boolean; /** Vibración del mando. */ vibra: boolean; wideWindow: boolean; raiders: boolean; rev: number; ghost: boolean; /** Las tres con las que se firman los retos. */ iniciales?: string; colorblind: boolean; showFps: boolean; /** Entrar en cualquier mapa sin haber llegado a él. */ abreTodos: boolean; panel: 0 | 1 /*completo, compacto*/; volumes: { master: number; engine: number; music: number; fx: number }; keys: Record<'left' | 'right' | 'up' | 'down' | 'jump' | 'restart' | 'pause' | 'turbo' | 'warp', string[]>; /** Botones del mando, por su número. */ pad: Botones; /** El panel en pantallas de dedos, donde el compacto es el de serie. */ panelMovil: 0 | 1 }
 export interface RunRecord { time: number; fuel: number; chain: number; shield: number; medal: 0 | 1 | 2 | 3; assisted: boolean; date: string; ghost?: number[]; /** versión del mapa en que se hizo (1 si falta) */ mapa?: number; /** el mapa se ha rehecho: solo queda la medalla */ retirada?: boolean }
@@ -89,7 +89,8 @@ export function loadStore(): Store {
   const atajos: Record<string, number[]> = {}; for (const [id, v] of Object.entries(obj(raw.atajos))) if (Array.isArray(v)) { const n = v.filter((q): q is number => Number.isInteger(q) && q > 0 && q < 100); if (n.length) atajos[id] = [...new Set(n)]; }
   const unlocked = Math.floor(num(raw.unlocked, 1, 1, 999)), ya = Array.isArray(raw.abiertos) ? raw.abiertos.filter((q): q is string => typeof q === 'string') : null;
   const abiertos = abreCadena([...(ya ?? []), ...deAntes(unlocked, ya ? [] : Object.keys(best))]); // con la lista ya escrita, los récords no abren nada: puede haber uno de un reto en un mapa cerrado
-  return { settings, best, rush: lee(raw.rush), tres: lee(raw.tres), alas: [...alas], modo: raw.modo === 1 || raw.modo === 2 ? raw.modo : 0, unlocked, abiertos, huida: leeHuida(raw.huida), huidaLarga: leeHuida(raw.huidaLarga), viaje: leeHuida(raw.viaje), dia: leeDia(raw.dia), partida: leePartida(raw.partida), atajos, trofeos: leeTrofeos(raw.trofeos), baraja: leeBaraja(raw, puntosDe(best)) };
+  const rush = lee(raw.rush), tres = lee(raw.tres); repasa({ best, rush, tres, alas: [] });
+  return { settings, best, rush, tres, alas: [...alas], modo: raw.modo === 1 || raw.modo === 2 ? raw.modo : 0, unlocked, abiertos, huida: leeHuida(raw.huida), huidaLarga: leeHuida(raw.huidaLarga), viaje: leeHuida(raw.viaje), dia: leeDia(raw.dia), partida: leePartida(raw.partida), atajos, trofeos: leeTrofeos(raw.trofeos), baraja: leeBaraja(raw, puntosDe(best)) };
 }
 
 /** Al ensayar un tramo suelto (`?nivel=1&en=4200`, solo en local) no se guardan tiempos, medallas ni desbloqueos; los ajustes, sí. */

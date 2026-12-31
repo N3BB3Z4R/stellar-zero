@@ -83,13 +83,13 @@ export class Tropieza {
   private rayo(lv: Level, st: State): number {
     const T = this.T, D = this.Q.copy(this.B).sub(this.A), l = D.length(); if (l < 1e-3 || l > 60) return 2; const largo = 1 + 1.6 / l; let mejor = 1e9; this.cual = -1;
     for (let g = 0; g < this.nG; g++) {
-      this.N.copy(this.matriz(this.gM[g]!, this.gI[g]!)).invert();
+      this.N.copy(this.matriz(this.gM[g]!, this.gI[g]!)); if (!(Math.abs(this.N.determinant()) > 1e-18)) continue; /* se ha roto mientras caíamos: encogida a cero no tiene inversa, y la nave acababa en NaN */ this.N.invert();
       for (let ala = -1; ala <= 1; ala++) {
         const a = this.a.copy(this.A).addScaledVector(this.R, ala * 1.3).applyMatrix4(this.N), b = this.b.copy(this.B).addScaledVector(this.R, ala * 1.3).applyMatrix4(this.N), dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
         for (let i = this.gA[g]! * 9, z = this.gA[g + 1]! * 9; i < z; i += 9) {
           const px = T[i]!, py = T[i + 1]!, pz = T[i + 2]!, ex = T[i + 3]! - px, ey = T[i + 4]! - py, ez = T[i + 5]! - pz, fx = T[i + 6]! - px, fy = T[i + 7]! - py, fz = T[i + 8]! - pz, hx = dy * fz - dz * fy, hy = dz * fx - dx * fz, hz = dx * fy - dy * fx, det = ex * hx + ey * hy + ez * hz; if (det === 0) continue;
           const v = 1 / det, sx = a.x - px, sy = a.y - py, sz = a.z - pz, m = (sx * hx + sy * hy + sz * hz) * v; if (m < 0 || m > 1) continue; const qx = sy * ez - sz * ey, qy = sz * ex - sx * ez, qz = sx * ey - sy * ex, n = (dx * qx + dy * qy + dz * qz) * v; if (n < 0 || m + n > 1) continue;
-          const t = (fx * qx + fy * qy + fz * qz) * v; if (t < 0 || t > largo || t >= mejor || this.calzada(lv, st, Math.min(1, t), g, i)) continue; mejor = t; this.cual = g; this.cara = i;
+          const t = (fx * qx + fy * qy + fz * qz) * v; if (!(t >= 0 && t <= largo && t < mejor) || this.calzada(lv, st, Math.min(1, t), g, i)) continue; mejor = t; this.cual = g; this.cara = i;
         }
       }
     }
