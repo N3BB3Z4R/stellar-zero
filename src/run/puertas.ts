@@ -8,7 +8,7 @@ import { dibujo } from './dibujos.ts';
 import { TIPO, type ModId, type Tipo } from './mods.ts';
 import type { Sitio } from './sitios.ts';
 type V = any; type Curva = { at(s: number, x: number, y: number, o: Float64Array | number[], f?: boolean): unknown };
-const COLOR: Record<Tipo, string> = { arma: '#ff7a3c', casco: '#5fd3ff', motor: '#ffcf4a', rara: '#cf8bff', fusion: '#b8f4ff' }, ALTO = 9, PW = 720, PH = 460, PM = 11.5, HM = (PM * PH) / PW;
+const COLOR: Record<Tipo, string> = { arma: '#ff7a3c', casco: '#5fd3ff', motor: '#ffcf4a', alas: '#7be08a', rara: '#cf8bff', fusion: '#b8f4ff' }, ALTO = 9, PW = 720, PH = 460, PM = 11.5, HM = (PM * PH) / PW;
 const ESTILO = '.n{fill:#22343c;stroke:#ece6d8;stroke-width:1.6}.n.s{fill:none;opacity:.7}.e{fill:#b3201a;stroke:#ffb09c;stroke-width:1.2}.k{fill:#06131a;stroke:#ece6d8;stroke-width:1}.t{stroke:#ece6d8;stroke-width:1;opacity:.55}.a{stroke:var(--c);stroke-width:3.8}.r{stroke:var(--c);stroke-width:5}.h{stroke:var(--c);stroke-width:1;opacity:.6}.f{fill:var(--c)}.c{fill:#fff6e0}.g{fill:var(--c);opacity:.5}.g2{fill:var(--c);opacity:.28}.g3{fill:var(--c);opacity:.14}';
 export interface Puerta extends Sitio { ids: [ModId, ModId]; tomada: boolean }
 interface Obra { q: Puerta; g: THREE.Group; holo: THREE.Mesh[]; tex: THREE.CanvasTexture; ve: V[]; sueltos: { dispose(): void }[] }

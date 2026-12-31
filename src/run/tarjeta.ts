@@ -15,7 +15,7 @@ import { type DatosFin, fin } from './pantallas.ts';
 import { copia } from './pantallasReto.ts';
 import { TR } from './textosReto.ts';
 
-const W = 1200, H = 630, COND = '"Bahnschrift", "Segoe UI Variable Display", "Roboto Condensed", "Arial Narrow", sans-serif', TINTE = { arma: '#ff7a3c', casco: '#5fd3ff', motor: '#ffcf4a', rara: '#cf8bff', fusion: '#b8f4ff' } as const;
+const W = 1200, H = 630, COND = '"Bahnschrift", "Segoe UI Variable Display", "Roboto Condensed", "Arial Narrow", sans-serif', TINTE = { arma: '#ff7a3c', casco: '#5fd3ff', motor: '#ffcf4a', alas: '#7be08a', rara: '#cf8bff', fusion: '#b8f4ff' } as const;
 
 /** «Reto del día · 29 dic». */
 export const nombreDia = (fecha: string) => `${TR().dia} · ${rotuloDia(fecha, getLang())}`;

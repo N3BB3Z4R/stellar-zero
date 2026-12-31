@@ -38,7 +38,7 @@ import { chapuzon, salpica } from './fx/salpicon.ts'; import { rem, remates } fr
 import { lookOf, type WorldLook } from './render/worlds.ts';
 import { igualaLuces, soltarLuces } from './render/luces.ts';
 import { recetas } from './render/recetas.ts';
-import { nuevas, puntosDe } from './run/mods.ts';
+import { nuevas, puntosDe, type ModId } from './run/mods.ts'; import { barajaDe } from './run/trofeos.ts';
 import { blockOffset, cloneState, newState, step } from './sim/sim.ts';
 import { T } from './sim/tuning.ts'; import { honda } from './sim/nieve.ts';
 import type { Input, Level, SimEvent, State } from './sim/types.ts';
@@ -103,9 +103,11 @@ export class Game {
   /** Lo del nivel anterior. Se suelta cuando el nuevo ya está compilado: así reaprovecha los sombreadores y no se quedan guardados sus objetos. */
   private lomo: Lomo | null = null; private mar: Mar | null = null; private tubo: Tubos | null = null; private crater: Crateres | null = null; cortina: Cortina | null = null; /** las tres cascadas de sombra, en el próximo fotograma */ private sombras = false; private convoy: Convoy | null = null; private ramas: Ramas | null = null; huellas: Huellas | null = null; private grave: THREE.Object3D[] = []; /** Piezas que se reutilizan al volver a un mundo: no se desmontan. */ private keepers = new Set<THREE.Object3D>();
   private bury(...roots: (THREE.Object3D | null | undefined)[]) { for (const r of roots) if (r) { r.traverse((o) => { this.grave.push(o); }); r.removeFromParent(); } }
+  /** Armas que un caudillo acaba de abrir para La Huida, hasta que el resultado lo cuenta. */
+  private piezasNuevas: ModId[] = [];
   /** El caudillo ha caído: su arma es tuya. Se apunta ya; el golpe, el sonido y el aviso, cuando llega a la cola. */
   private trofeo(n: number) {
-    if (this.mode !== 'run' || !this.ui.trofeo(n)) return; const h = this.huida; h?.trofeo(n);
+    const G = this.store, antes = barajaDe(G.trofeos, G.baraja); if (this.mode !== 'run' || !this.ui.trofeo(n)) return; const h = this.huida; h?.trofeo(n); if (!h) this.piezasNuevas.push(...barajaDe(G.trofeos, G.baraja).filter((m) => !antes.includes(m)));
     this.ship.trofeo.vuela(() => { this.ui.toast(L.trofeo(L.trofeos[n]!), 'good'); const arma = this.arsenal.gana(n); if (arma) this.ui.toast(arma, 'good'); this.audio.event({ t: 'suelda' }); this.audio.event({ t: 'ram', pan: 0, dist: 7 }); this.shake += 0.45; const p = this.ship.trofeo.sitio(); this.parts?.emit({ p, n: 220, v: v3(this.b[9], this.b[10], this.b[11]).multiplyScalar(this.st.v * 0.95), vel: 6, spread: 0.12, color: new THREE.Color(5, 9, 12), size: 0.035, life: 0.6, grav: 14, drag: 0.8, stretch: 0.03 }); });
   }
   private async purge() {
@@ -313,10 +315,10 @@ export class Game {
   private finish() {
     diario.cierra('meta');
     if (this.huida) { this.huida.meta(); return; }
-    this.mode = 'done'; this.deadT = 0; const st = this.st, G = this.store, id = this.lv.id, M = marcas(G, this.modo), chapaAntes = chapaDe(G, id), sube = (this.modo + 1) as Modo, cerrado = this.modo < 2 && !modoAbierto(G, id, sube), m = this.medals(), as = this.vd.ayudas, medal = this.modo ? 0 : medallaDe(st.t, m, this.vd), vieja = M[id], old = vigente(vieja), rec = !old || (old.assisted && !as) || (old.assisted === as && st.t < old.time), puntos = puntosDe(this.store.best);
+    this.mode = 'done'; this.deadT = 0; const st = this.st, G = this.store, id = this.lv.id, M = marcas(G, this.modo), chapaAntes = chapaDe(G, id), sube = (this.modo + 1) as Modo, cerrado = this.modo < 2 && !modoAbierto(G, id, sube), m = this.medals(), as = this.vd.ayudas, medal = this.modo ? 0 : medallaDe(st.t, m, this.vd), vieja = M[id], old = vigente(vieja), rec = !old || (old.assisted && !as) || (old.assisted === as && st.t < old.time), puntos = puntosDe(this.store.best), ganadas = this.piezasNuevas.splice(0);
     if (limpia(this.vd) && !G.alas.includes(id)) G.alas.push(id);
     if (rec) M[id] = { time: st.t, fuel: st.fuel, chain: st.best, shield: st.shield, medal: conserva(vieja?.medal, medal), assisted: as, mapa: rev(this.lv.id), date: new Date().toISOString(), ghost: this.rec.map((x) => Math.round(x * 100) / 100) } as RunRecord; else if (old && medal > old.medal) old.medal = medal; // más lento que tu marca, pero dentro del tiempo a batir: la medalla cuenta
-    if (!this.rival || this.store.abiertos.includes(this.lv.id)) /* un reto en un mapa cerrado no abre los demás */ { this.store.abiertos = alAcabar(this.store.abiertos, this.lv.id); if (this.levelIndex < 20 && !enObras(this.lv.id)) this.store.unlocked = Math.max(this.store.unlocked, this.levelIndex + 2); } saveStore(this.store); this.audio.event({ t: 'finish' }); this.llegada!.cierra(() => { if (this.mode !== 'done') return; { const R = new Replay(this.rec.slice(), this.lv.length, this.instante.momento); this.replay = R.ok ? R : null; this.rompe?.reset(); } this.ui.hudVisible(false); const ver = () => this.ui.showResult({ reto, levelIndex: this.levelIndex, modo: this.modo, chapa: chapaDe(G, id), chapaAntes, limpia: limpia(this.vd), abre: cerrado ? sube : undefined, time: st.t, fuel: st.fuel, chain: st.best, shield: st.shield, medal, caidas: this.vd.caidas, medals: m, record: rec, assisted: as, prevBest: old?.time, foto: this.instante.foto, piezas: nuevas(puntos, puntosDe(this.store.best)) }), reto = ficha(this, st.t, as, rec, ver); ver(); });
+    if (!this.rival || this.store.abiertos.includes(this.lv.id)) /* un reto en un mapa cerrado no abre los demás */ { this.store.abiertos = alAcabar(this.store.abiertos, this.lv.id); if (this.levelIndex < 20 && !enObras(this.lv.id)) this.store.unlocked = Math.max(this.store.unlocked, this.levelIndex + 2); } saveStore(this.store); this.audio.event({ t: 'finish' }); this.llegada!.cierra(() => { if (this.mode !== 'done') return; { const R = new Replay(this.rec.slice(), this.lv.length, this.instante.momento); this.replay = R.ok ? R : null; this.rompe?.reset(); } this.ui.hudVisible(false); const ver = () => this.ui.showResult({ reto, levelIndex: this.levelIndex, modo: this.modo, chapa: chapaDe(G, id), chapaAntes, limpia: limpia(this.vd), abre: cerrado ? sube : undefined, time: st.t, fuel: st.fuel, chain: st.best, shield: st.shield, medal, caidas: this.vd.caidas, medals: m, record: rec, assisted: as, prevBest: old?.time, foto: this.instante.foto, piezas: [...ganadas, ...nuevas(puntos, puntosDe(this.store.best))] }), reto = ficha(this, st.t, as, rec, ver); ver(); });
   }
 
   /** Fotogramas generados: se calcula uno de cada dos. En automático, solo si la pantalla pasa de 100 Hz (se mide con el 20 % de intervalos más cortos). */

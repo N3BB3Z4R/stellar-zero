@@ -3,8 +3,8 @@ import { LANG0, setLang } from './i18n.ts';
 import type { Lang } from './i18n.ts';
 import { rev } from '../levels/rev.ts';
 import { abreCadena, deAntes, VIAJE } from '../levels/viaje.ts';
-import { leePartida } from '../run/mods.ts';
-import type { Partida } from '../run/mods.ts';
+import { DE_CAUDILLO, leePartida, puntosDe } from '../run/mods.ts';
+import type { ModId, Partida } from '../run/mods.ts';
 import { leeTrofeos, type Trofeos } from '../run/trofeos.ts';
 import type { Modo } from '../run/modos.ts'; import { iniciales } from '../run/reto.ts'; import { type Dia, leeDia } from '../run/dia.ts';
 
@@ -13,7 +13,7 @@ export interface RunRecord { time: number; fuel: number; chain: number; shield: 
 /** `abiertos`: ids de los mapas a los que se ha llegado. `unlocked` es la cuenta de antes, de cuando eran 21 en fila (0..unlocked-1): se sigue escribiendo por si se vuelve a una versión anterior. `medal`: 3 oro, 2 plata, 1 bronce; el 4 de antes, el platino, se lee como oro y alas. */
 /** Mejor partida de La Huida, una por ruta. Va aparte: ese modo no escribe `best` ni `unlocked`. */
 export interface HuidaRecord { mapas: number; derribos: number; tiempo: number; mejoras: number; completa: boolean; fecha: string; /** mapas que tenía el viaje entero cuando se hizo */ de?: number }
-export interface Store { settings: Settings; /** Marcas de Run, por mapa. */ best: Record<string, RunRecord>; /** Las de Rush y las de Three Lives (run/modos.ts). */ rush: Record<string, RunRecord>; tres: Record<string, RunRecord>; /** Mapas acabados alguna vez sin caerse. */ alas: string[]; /** El último modo elegido. */ modo: Modo; unlocked: number; abiertos: string[]; huida?: HuidaRecord; /** la completa de cuando eran 21 mapas */ huidaLarga?: HuidaRecord; /** el viaje entero */ viaje?: HuidaRecord; /** Reto del día: la mejor y los días jugados. */ dia?: Dia; /** La Huida a medias, guardada al entrar en el taller. */ partida?: Partida; /** Atajos encontrados en cada nivel, por su número. */ atajos?: Record<string, number[]>; /** Armas de los caudillos vencidos y la que cuelga de la nave. */ trofeos: Trofeos }
+export interface Store { settings: Settings; /** Marcas de Run, por mapa. */ best: Record<string, RunRecord>; /** Las de Rush y las de Three Lives (run/modos.ts). */ rush: Record<string, RunRecord>; tres: Record<string, RunRecord>; /** Mapas acabados alguna vez sin caerse. */ alas: string[]; /** El último modo elegido. */ modo: Modo; unlocked: number; abiertos: string[]; huida?: HuidaRecord; /** la completa de cuando eran 21 mapas */ huidaLarga?: HuidaRecord; /** el viaje entero */ viaje?: HuidaRecord; /** Reto del día: la mejor y los días jugados. */ dia?: Dia; /** La Huida a medias, guardada al entrar en el taller. */ partida?: Partida; /** Atajos encontrados en cada nivel, por su número. */ atajos?: Record<string, number[]>; /** Armas de los caudillos vencidos y la que cuelga de la nave. */ trofeos: Trofeos; /** Armas de caudillo que La Huida da por abiertas sin haberlas ganado. */ baraja: ModId[] }
 
 const KEY = 'stellar-zero:store', VERSION = 1;
 
@@ -69,6 +69,9 @@ function leeHuida(raw: unknown): HuidaRecord | undefined {
   return { mapas: num(h.mapas, 0, 0, VIAJE.length), derribos: num(h.derribos, 0, 0, 1e5), tiempo: num(h.tiempo, 0, 0, 1e6), mejoras: num(h.mejoras, 0, 0, 99), completa: bool(h.completa, false), fecha: typeof h.fecha === 'string' ? h.fecha : '', ...(typeof h.de === 'number' ? { de: num(h.de, 21, 1, VIAJE.length) } : {}) };
 }
 
+/** Las armas de caudillo que se dan por abiertas en La Huida. Quien ya la había jugado cuando salían sin ganarlas las conserva; el cañón pedía entonces un punto de medalla. */
+export const leeBaraja = (raw: Obj, puntos: number): ModId[] => (Array.isArray(raw.baraja) ? DE_CAUDILLO.filter((m) => (raw.baraja as unknown[]).includes(m)) : raw.huida || raw.huidaLarga || raw.viaje || raw.dia || raw.partida ? DE_CAUDILLO.filter((m) => m !== 'canon' || puntos > 0) : []);
+
 /** La marca que vale para el mapa de ahora. */
 export const vigente = (r: RunRecord | undefined) => (r?.retirada ? undefined : r);
 /** ¿Se puede entrar en ese mapa? */
@@ -86,14 +89,14 @@ export function loadStore(): Store {
   const atajos: Record<string, number[]> = {}; for (const [id, v] of Object.entries(obj(raw.atajos))) if (Array.isArray(v)) { const n = v.filter((q): q is number => Number.isInteger(q) && q > 0 && q < 100); if (n.length) atajos[id] = [...new Set(n)]; }
   const unlocked = Math.floor(num(raw.unlocked, 1, 1, 999)), ya = Array.isArray(raw.abiertos) ? raw.abiertos.filter((q): q is string => typeof q === 'string') : null;
   const abiertos = abreCadena([...(ya ?? []), ...deAntes(unlocked, ya ? [] : Object.keys(best))]); // con la lista ya escrita, los récords no abren nada: puede haber uno de un reto en un mapa cerrado
-  return { settings, best, rush: lee(raw.rush), tres: lee(raw.tres), alas: [...alas], modo: raw.modo === 1 || raw.modo === 2 ? raw.modo : 0, unlocked, abiertos, huida: leeHuida(raw.huida), huidaLarga: leeHuida(raw.huidaLarga), viaje: leeHuida(raw.viaje), dia: leeDia(raw.dia), partida: leePartida(raw.partida), atajos, trofeos: leeTrofeos(raw.trofeos) };
+  return { settings, best, rush: lee(raw.rush), tres: lee(raw.tres), alas: [...alas], modo: raw.modo === 1 || raw.modo === 2 ? raw.modo : 0, unlocked, abiertos, huida: leeHuida(raw.huida), huidaLarga: leeHuida(raw.huidaLarga), viaje: leeHuida(raw.viaje), dia: leeDia(raw.dia), partida: leePartida(raw.partida), atajos, trofeos: leeTrofeos(raw.trofeos), baraja: leeBaraja(raw, puntosDe(best)) };
 }
 
 /** Al ensayar un tramo suelto (`?nivel=1&en=4200`, solo en local) no se guardan tiempos, medallas ni desbloqueos; los ajustes, sí. */
 export const ensayo = { on: false };
 export function saveStore(s: Store): void {
   if (ensayo.on) { const g = loadStore(); g.settings = s.settings; s = g; }
-  const put = (de: (m: Store['best']) => Store['best']) => localStorage.setItem(KEY, JSON.stringify({ v: VERSION, settings: s.settings, best: de(s.best), rush: de(s.rush), tres: de(s.tres), alas: s.alas, modo: s.modo, unlocked: s.unlocked, abiertos: s.abiertos, huida: s.huida, huidaLarga: s.huidaLarga, viaje: s.viaje, dia: s.dia, partida: s.partida, atajos: s.atajos, trofeos: s.trofeos }));
+  const put = (de: (m: Store['best']) => Store['best']) => localStorage.setItem(KEY, JSON.stringify({ v: VERSION, settings: s.settings, best: de(s.best), rush: de(s.rush), tres: de(s.tres), alas: s.alas, modo: s.modo, unlocked: s.unlocked, abiertos: s.abiertos, huida: s.huida, huidaLarga: s.huidaLarga, viaje: s.viaje, dia: s.dia, partida: s.partida, atajos: s.atajos, trofeos: s.trofeos, baraja: s.baraja }));
   try { put((m) => m); } catch {
     // sin espacio: se sacrifican los fantasmas antes que los récords
     try { put((m) => Object.fromEntries(Object.entries(m).map(([k, r]) => [k, { ...r, ghost: undefined }]))); } catch { /* almacenamiento no disponible */ }

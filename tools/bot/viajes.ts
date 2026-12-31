@@ -13,7 +13,7 @@ else {
   let mal = 0;
   for (const { larga, l } of rutas) {
     const r = dado(l[0]! + l.length * 31 + l[3]!), e: Equipo = {}; let hechos = 0, t = 0, sin = 0;
-    for (const [k, n] of l.entries()) { const m = T.get(n)!; if (!m.t) break; hechos++; t += m.t; if (k < l.length - 1) { const c = cartasDe(e, r, [], MODS); if (!c.length) sin++; else { const id = c[0]!; e[id] = Math.min(maximo(id), (e[id] ?? 0) + 1); } } }
+    for (const [k, n] of l.entries()) { const m = T.get(n)!; if (!m.t) break; hechos++; t += m.t; if (k < l.length - 1) { const c = cartasDe(e, r, [], MODS); if (!c.length) sin++; else { const id = c[Math.floor(r() * c.length)]!; e[id] = Math.min(maximo(id), (e[id] ?? 0) + 1); } } }
     const p = (k: number) => k / (l.length - 1); if (hechos < l.length || sin) mal++;
     console.log(`${larga ? 'viaje ' : 'rápida'} ${hechos}/${l.length}${hechos < l.length ? ' MAL en ' + parada(l[hechos]!)!.id : ''}  corriendo ${(t / 60).toFixed(1)} min (se anuncian ${minutos(l.length)})  mejoras ${Object.values(e).reduce((a, b) => a + (b ?? 0), 0)}${sin ? `, ${sin} talleres vacíos` : ''}  cambios de cartas ${tiradas(l.length)}  ${larga ? '' : l.map((n) => parada(n)!.id).join(' ')}`);
     if (larga) for (const k of [0, 5, 10, 15, l.length - 1]) console.log(`   mapa ${String(k + 1).padStart(2)} ${parada(l[k]!)!.id.padEnd(5)} presión ${acoso(p(k), 0, true).toFixed(1)} (con 21: ${acoso(Math.min(1, k / 20), 0, true).toFixed(1)})  aguante ${dureza(p(k), true).toFixed(2)} (con 21: ${dureza(Math.min(1, k / 20), true).toFixed(2)})`);

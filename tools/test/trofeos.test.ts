@@ -1,11 +1,11 @@
 // Los trofeos: guardar y leer, guardados de antes y lo que dan en La Huida.
 import { test } from 'node:test'; import assert from 'node:assert/strict';
-import { ARMA, TROFEOS, alterna, arsenalDe, botin, gana, leeTrofeos, premio } from '../../src/run/trofeos.ts';
-import { CABEN, DURA, MODS, TIPO, leePartida, maximo, type Equipo } from '../../src/run/mods.ts';
+import { ARMA, TROFEOS, alterna, arsenalDe, barajaDe, botin, deQuien, gana, leeTrofeos, premio } from '../../src/run/trofeos.ts';
+import { CABEN, DE_CAUDILLO, DURA, MODS, TIPO, leePartida, maximo, type Equipo } from '../../src/run/mods.ts';
 import { MUNDOS } from '../../src/levels/viaje.ts';
 import { L, setLang } from '../../src/ui/i18n.ts';
 const caja = new Map<string, string>(); (globalThis as any).localStorage = { getItem: (k: string) => caja.get(k) ?? null, setItem: (k: string, v: string) => void caja.set(k, v) };
-const { loadStore, saveStore } = await import('../../src/ui/store.ts'), K = 'stellar-zero:store';
+const { leeBaraja, loadStore, saveStore } = await import('../../src/ui/store.ts'), K = 'stellar-zero:store';
 
 test('se gana, se lleva, y sigue tras guardar y leer', () => {
   caja.clear(); const s = loadStore(); assert.deepEqual(s.trofeos, { tengo: [], lleva: null });
@@ -37,3 +37,8 @@ test('el escudo de propina viaja en la partida y las de antes siguen valiendo', 
   assert.ok(leePartida(p)); assert.equal(leePartida(p)!.regalo, undefined); assert.equal(leePartida(JSON.parse(JSON.stringify({ ...p, regalo: 25 })))!.regalo, 25); assert.equal(leePartida({ ...p, regalo: 'x' })!.regalo, undefined);
 });
 test('cada trofeo tiene nombre en los dos idiomas', () => { for (const l of ['es', 'en'] as const) { setLang(l); assert.equal(L.trofeos.length, TROFEOS); assert.equal(new Set(L.trofeos).size, TROFEOS); assert.ok(L.trofeo(L.trofeos[0]!).length < 48); } });
+test('las armas de caudillo entran en la baraja al vencer a cualquiera de los suyos, y quien ya jugaba a La Huida no las pierde', () => {
+  const v = (...tengo: number[]) => ({ tengo, lleva: null }); assert.deepEqual(barajaDe(v(), []), []); assert.deepEqual(barajaDe(v(1, 2, 3), []), []); assert.deepEqual(barajaDe(v(12), []), ['drones']); assert.deepEqual(barajaDe(v(0, 4), ['arco']), ['drones', 'arco', 'canon']);
+  assert.deepEqual(DE_CAUDILLO.map((m) => MUNDOS.indexOf(deQuien(m)) + 1), [1, 4, 6]); // en qué mundos del menú se ganan
+  assert.deepEqual(leeBaraja({}, 9), []); assert.deepEqual(leeBaraja({ huida: {} }, 0), ['drones', 'arco']); assert.deepEqual(leeBaraja({ dia: {} }, 1), ['drones', 'arco', 'canon']); assert.deepEqual(leeBaraja({ huida: {}, baraja: [] }, 9), []); assert.deepEqual(leeBaraja({ baraja: ['canon', 'x', 3] }, 0), ['canon']);
+});

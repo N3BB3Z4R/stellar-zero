@@ -1,10 +1,10 @@
-// Catálogo de mejoras de La Huida: qué hay, qué da cada nivel y qué tres se ofrecen en el taller.
+// Catálogo de mejoras de La Huida: qué hay, a qué ámbito de la nave pertenece, qué da cada nivel y qué cartas se ofrecen en el taller.
 import type { Kit } from './fisica.ts';
 import { esDia } from './dia.ts'; import { parada, VIAJE } from '../levels/viaje.ts';
 import { CUENTA, FUSION, FUSIONES, type FusionId, cuadra, dentro, esFusion, funde, mitad, posible } from './fusion.ts';
 
 export type ModId = 'enjambre' | 'lanza' | 'arco' | 'minas' | 'drones' | 'onda' | 'canon' | 'burbuja' | 'cable' | 'ariete' | 'repuesto' | 'warp' | 'salto' | 'turbina' | 'iman' | 'deposito' | 'quillas' | 'muelles' | 'furia' | 'cadena' | FusionId;
-export type Tipo = 'arma' | 'casco' | 'motor' | 'rara' | 'fusion';
+export type Tipo = 'arma' | 'casco' | 'motor' | 'alas' | 'rara' | 'fusion';
 export type Equipo = Partial<Record<ModId, number>>;
 /** Cifras por nivel (la 0 es no tenerla). Las leen los textos, las armas y la física: así el cartel nunca miente. */
 export const CIFRAS = {
@@ -16,17 +16,24 @@ export const CIFRAS = {
 } as const satisfies Record<ModId, readonly number[]>;
 /** Derribos que pide cada carga del warp. */
 export const CARGA = [0, 8, 6, 4] as const;
-export const TIPO: Record<ModId, Tipo> = { enjambre: 'arma', lanza: 'arma', arco: 'arma', minas: 'arma', drones: 'arma', onda: 'arma', canon: 'arma', burbuja: 'casco', cable: 'casco', ariete: 'casco', repuesto: 'casco', warp: 'motor', salto: 'motor', turbina: 'motor', iman: 'motor', deposito: 'motor', quillas: 'motor', muelles: 'motor', furia: 'rara', cadena: 'rara', juicio: 'fusion', tormenta: 'fusion', cometa: 'fusion' };
+export const TIPO: Record<ModId, Tipo> = { enjambre: 'arma', lanza: 'arma', arco: 'arma', minas: 'arma', drones: 'arma', onda: 'arma', canon: 'arma', furia: 'rara', cadena: 'rara', burbuja: 'casco', cable: 'casco', ariete: 'casco', repuesto: 'casco', warp: 'motor', turbina: 'motor', iman: 'motor', deposito: 'motor', salto: 'alas', quillas: 'alas', muelles: 'alas', juicio: 'fusion', tormenta: 'fusion', cometa: 'fusion' };
+/** Los cuatro sitios de la nave donde se monta algo, en el orden en que se enseñan siempre. Las raras cuentan como armas y una fusión, como la primera de sus dos piezas. */
+export const AMBITOS = ['arma', 'casco', 'motor', 'alas'] as const; export type Ambito = typeof AMBITOS[number];
+export const ambito = (m: ModId): Ambito => { const t = TIPO[m]; return t === 'rara' ? 'arma' : t === 'fusion' ? ambito(FUSION[m as FusionId][0]) : t; };
+const porAmbito = (l: ModId[]) => l.sort((a, b) => AMBITOS.indexOf(ambito(a)) - AMBITOS.indexOf(ambito(b)));
 /** Las que se cogen sueltas; y todas, con las fusiones, para enseñar lo que se lleva. */
 export const MODS = (Object.keys(TIPO) as ModId[]).filter((m) => !esFusion(m)), TODAS: readonly ModId[] = [...FUSIONES, ...MODS];
-/** Puntos de medalla (bronce 1, plata 2, oro 3; 126 en los 42 mapas) con los que cada pieza empieza a salir en el taller. Las doce que no están aquí salen desde el primer día. Abrir una da variedad, no ventaja: hay más donde elegir, no más que llevarse. */
-export const ABRE: Partial<Record<ModId, number>> = { canon: 1, ariete: 3, muelles: 6, deposito: 10, furia: 15, quillas: 21, repuesto: 28, cadena: 36 };
+/** Puntos de medalla (bronce 1, plata 2, oro 3; 126 en los 42 mapas) con los que cada pieza empieza a salir en el taller. Las diez que no están aquí ni en `DE_CAUDILLO` salen desde el primer día. Abrir una da variedad, no ventaja: hay más donde elegir, no más que llevarse. */
+export const ABRE: Partial<Record<ModId, number>> = { muelles: 1, ariete: 3, deposito: 10, furia: 15, quillas: 21, repuesto: 28, cadena: 36 };
+/** Las tres armas que no salen hasta vencer a un caudillo que las lleve, en cualquier sitio: las de los mundos 1, 4 y 6 del menú. */
+export const DE_CAUDILLO: readonly ModId[] = ['drones', 'arco', 'canon'];
 export const puntosDe = (best: Record<string, { medal: number }>) => Object.values(best).reduce((a, r) => a + r.medal, 0); // solo las de Run: los sellos y las alas son honor
-export const abiertas = (puntos: number): ModId[] => MODS.filter((m) => (ABRE[m] ?? 0) <= puntos);
-/** La próxima pieza y los puntos que faltan, o null si ya están todas. */
+/** Las que pueden salir. `ganadas`: las de caudillo que ya se tienen (`barajaDe`, en trofeos.ts). */
+export const abiertas = (puntos: number, ganadas: readonly ModId[]): ModId[] => MODS.filter((m) => (DE_CAUDILLO.includes(m) ? ganadas.includes(m) : (ABRE[m] ?? 0) <= puntos));
+/** La próxima pieza que abren las medallas y los puntos que faltan, o null si ya están todas. */
 export const proxima = (puntos: number) => { const m = MODS.filter((q) => (ABRE[q] ?? 0) > puntos).sort((a, b) => ABRE[a]! - ABRE[b]!)[0]; return m ? { id: m, faltan: ABRE[m]! - puntos } : null; };
 /** Las que se abren al pasar de `a` a `b` puntos. */
-export const nuevas = (a: number, b: number) => abiertas(b).filter((m) => (ABRE[m] ?? 0) > a);
+export const nuevas = (a: number, b: number) => MODS.filter((m) => (ABRE[m] ?? 0) > a && ABRE[m]! <= b);
 /** Lo que pesa cada pieza en cada tamaño: un punto acorta el vuelo un 0,8 %. Las alas, al revés. */
 export const PESO: Partial<Record<ModId, readonly number[]>> = { enjambre: [0, 1, 2, 3], lanza: [0, 1, 2, 3], minas: [0, 1, 2, 3], onda: [0, 2, 3, 4], canon: [0, 1, 2, 3], ariete: [0, 2, 3, 4], turbina: [0, 1, 2, 3], salto: [0, -2, -3, -4], quillas: [0, 1, 2, 3], /* la mitad que sus dos piezas juntas */ juicio: [0, 3], tormenta: [0, 2], cometa: [0, 3.5] };
 /** Lo que el arco gasta de más y lo que la burbuja quita de agarre, en tanto por ciento. */
@@ -60,12 +67,12 @@ export function kitDe(e: Equipo): Kit {
 const gusta = (e: Equipo, m: ModId) => (mitad(e, m) ? 2.6 : nivel(e, m) ? 1.7 : 1);
 /** Las cartas del taller: si hay fusión posible, una es la suya, en el centro; las demás, normales. */
 export function cartasDe(e: Equipo, r: () => number, fuera: readonly ModId[] = [], hay: readonly ModId[] = MODS, n = 3, paso = 1): ModId[] { const f = posible(e), l = oferta(e, r, fuera, hay, f ? n - 1 : n, paso); if (f) l.splice(1, 0, f); return l; }
-/** Tres cartas distintas. Nunca las tres del mismo tipo, siempre un arma hasta tener dos, lo que ya llevas sale algo más y las raras, de una en una y menos de la mitad. `fuera`: las que se acaban de rechazar. `paso`: tamaños que sube la elegida; mientras haya bastantes, solo salen las que tienen sitio para todos. `hay`: las que ya han abierto las medallas. */
+/** Tres cartas, cada una de un ámbito mientras quede dónde elegir (con cuatro, una de cada) y siempre en el mismo orden: así se elige a qué parte de la nave se le echa mano. Siempre un arma hasta tener dos, lo que ya llevas sale algo más y las raras, de una en una y menos de la mitad. `fuera`: las que se acaban de rechazar. `paso`: tamaños que sube la elegida; mientras haya bastantes, solo salen las que tienen sitio para todos. `hay`: las que ya están abiertas. */
 export function oferta(e: Equipo, r: () => number, fuera: readonly ModId[] = [], hay: readonly ModId[] = MODS, n = 3, paso = 1): ModId[] {
-  const caben = hay.filter((m) => nivel(e, m) < maximo(m) && !dentro(e, m)), amplias = caben.filter((m) => maximo(m) - nivel(e, m) >= Math.min(paso, maximo(m))), libres = amplias.length >= n ? amplias : caben, saca = (de: ModId[]) => { const p = de.map((m) => gusta(e, m) * (TIPO[m] === 'rara' ? 0.45 : 1) * (fuera.includes(m) ? 0.12 : 1)); let z = r() * p.reduce((a, b) => a + b, 0); for (let i = 0; i < de.length; i++) { z -= p[i]!; if (z <= 0) return de[i]!; } return de[de.length - 1]!; };
+  const caben = hay.filter((m) => nivel(e, m) < maximo(m) && !dentro(e, m)), amplias = caben.filter((m) => maximo(m) - nivel(e, m) >= Math.min(paso, maximo(m))), libres = amplias.length >= n ? amplias : caben, saca = (de: ModId[]) => { const p = de.map((m) => gusta(e, m) * (TIPO[m] === 'rara' ? 0.8 : 1) * (fuera.includes(m) ? 0.12 : 1)); let z = r() * p.reduce((a, b) => a + b, 0); for (let i = 0; i < de.length; i++) { z -= p[i]!; if (z <= 0) return de[i]!; } return de[de.length - 1]!; };
   const armas = MODS.filter((m) => TIPO[m] === 'arma' && efecto(e, m)).length, out: ModId[] = [];
-  for (let k = 0; k < n; k++) { let de = libres.filter((m) => !out.includes(m) && !(TIPO[m] === 'rara' && out.some((o) => TIPO[o] === 'rara'))); const q = k === 0 && armas < 2 ? de.filter((m) => TIPO[m] === 'arma') : k === 1 && !out.some((m) => TIPO[m] !== 'arma') ? de.filter((m) => TIPO[m] !== 'arma') : k === 2 && TIPO[out[0]!] === TIPO[out[1]!] ? de.filter((m) => TIPO[m] !== TIPO[out[0]!]) : de; if (q.length) de = q; if (de.length) out.push(saca(de)); }
-  for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [out[i], out[j]] = [out[j]!, out[i]!]; } return out;
+  for (let k = 0; k < n; k++) { let de = libres.filter((m) => !out.includes(m) && !(TIPO[m] === 'rara' && out.some((o) => TIPO[o] === 'rara'))); const q = k === 0 && armas < 2 ? de.filter((m) => TIPO[m] === 'arma') : de.filter((m) => !out.some((o) => ambito(o) === ambito(m))); if (q.length) de = q; if (de.length) out.push(saca(de)); }
+  return porAmbito(out);
 }
 /** Vidas al salir y las que caben. Con el tope, en la ruta completa se sigue teniendo algo que perder en el mapa 15; sin él, quien no muera llegaría al último con 23. */
 export const VIDAS = 3, CABEN = 5;
@@ -87,10 +94,10 @@ export const sube = (precio: number, tardo: number, t: number) => Math.ceil(prec
 export function candidata(e: Equipo, orden: readonly ModId[], fuera: readonly ModId[] = []): ModId | null {
   let r: ModId | null = null, n = 99; for (let i = orden.length - 1; i >= 0; i--) { const m = orden[i]!, k = nivel(e, m); if (!k || m === 'repuesto' || k >= maximo(m) || (fuera.includes(m) && k + 1 >= maximo(m))) continue; if (k < n) { n = k; r = m; } } return r;
 }
-/** Lo que se ofrece en una puerta: dos distintas; `armas`, las dos armas. Ninguna es de las que se gastan al cogerlas. */
+/** Lo que se ofrece en una puerta: dos, de ámbitos distintos; `armas`, las dos armas. Ninguna es de las que se gastan al cogerlas. */
 export function pareja(e: Equipo, r: () => number, armas = false, hay: readonly ModId[] = MODS): ModId[] {
   const libres = hay.filter((m) => m !== 'repuesto' && nivel(e, m) < maximo(m) && !dentro(e, m) && (!armas || TIPO[m] === 'arma')), out: ModId[] = [];
-  for (let k = 0; k < 2; k++) { let de = libres.filter((m) => !out.includes(m)); if (k && !armas) { const q = de.filter((m) => TIPO[m] !== TIPO[out[0]!]); if (q.length) de = q; } if (!de.length) break; const p = de.map((m) => gusta(e, m) * (TIPO[m] === 'rara' ? 0.45 : 1)); let z = r() * p.reduce((a, b) => a + b, 0), i = 0; while (i < de.length - 1 && (z -= p[i]!) > 0) i++; out.push(de[i]!); }
+  for (let k = 0; k < 2; k++) { let de = libres.filter((m) => !out.includes(m)); if (k && !armas) { const q = de.filter((m) => ambito(m) !== ambito(out[0]!)); if (q.length) de = q; } if (!de.length) break; const p = de.map((m) => gusta(e, m) * (TIPO[m] === 'rara' ? 0.45 : 1)); let z = r() * p.reduce((a, b) => a + b, 0), i = 0; while (i < de.length - 1 && (z -= p[i]!) > 0) i++; out.push(de[i]!); }
   return out;
 }
 /** La salida dura: cartas del taller siguiente, tamaños que sube la elegida y escudo de propina si solo le queda uno; y lo que cuesta el mapa siguiente: aguante de más, ataques y m/s de la Cosechadora. */

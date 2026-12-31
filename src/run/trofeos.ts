@@ -1,6 +1,6 @@
 // Los trofeos: el arma de cada caudillo vencido. Aquí, las cuentas: cuáles se tienen, cuál se lleva y qué da en La Huida. Cómo cuelga de la nave, en render/trofeo.ts; su dibujo, en ui/trofeos.ts.
-import { DURA, CABEN, MODS, TIPO, maximo, nivel, type Equipo, type ModId } from './mods.ts';
-import { dentro } from './fusion.ts';
+import { DURA, CABEN, DE_CAUDILLO, MODS, TIPO, maximo, nivel, type Equipo, type ModId } from './mods.ts';
+import { dentro } from './fusion.ts'; import { MUNDOS } from '../levels/viaje.ts';
 
 /** Un caudillo por mundo. */
 export const TROFEOS = 14;
@@ -20,6 +20,10 @@ export function alterna(t: Trofeos, n: number): boolean { if (!t.tengo.includes(
 export const ARMA: readonly ModId[] = ['drones', 'minas', 'onda', 'lanza', 'canon', 'arco', 'onda', 'lanza', 'minas', 'canon', 'enjambre', 'arco', 'drones', 'enjambre'];
 /** Las armas que se llevan en los mapas sueltos: un tamaño por cada caudillo vencido. */
 export function arsenalDe(t: Trofeos): Equipo { const e: Equipo = {}; for (const n of t.tengo) { const m = ARMA[n]; if (m) e[m] = nivel(e, m) + 1; } return e; }
+/** Las armas de caudillo que ya pueden salir en La Huida: las ganadas y las de `ya`, que se dieron por abiertas a quien jugaba antes de que hubiera que ganarlas. */
+export const barajaDe = (t: Trofeos, ya: readonly ModId[]): ModId[] => DE_CAUDILLO.filter((m) => ya.includes(m) || t.tengo.some((n) => ARMA[n] === m));
+/** El primer mundo del viaje cuyo caudillo lleva esa arma. */
+export const deQuien = (m: ModId) => MUNDOS.find((w) => ARMA[w] === m) ?? 0;
 /** La que crece de verdad: la suya o, si está al máximo, metida en una fusión o sin abrir, la siguiente que quepa. Null si no cabe ninguna. */
 export function premio(e: Equipo, n: number, hay: readonly ModId[]): ModId | null {
   const armas: ModId[] = MODS.filter((m) => TIPO[m] === 'arma'), i = Math.max(0, armas.indexOf(ARMA[n]!));

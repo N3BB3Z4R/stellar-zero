@@ -76,6 +76,8 @@ Finishing a map opens the next one. In a hurry? *Settings → Assists → Unlock
 
 Every world ends in a duel at full speed against the warlord who runs it: the Coral Queen, Icejaw, Don Blackout, Captain Undertow, King Toll, Granny Blizzard and eight more. Dodge what they throw, grab the glowing cores to charge your guns, and use the place against them: drop the arch, the ladle or the whole skyscraper on their heads.
 
+Beat one and you keep their weapon. It is bolted to your ship and fires by itself on every track, and the next warlord who carries the same kind makes it bigger. They clear raiders out of your way; they never touch your time, and warlords shrug them off.
+
 Win and you tear off a piece of their machine. It hangs from a chain behind your ship for as long as you like.
 
 <p align="center"><img src="docs/warlord.jpg" alt="A duel at full speed against Machete Joe, the warlord of the jungle" width="80%"></p>
@@ -84,7 +86,7 @@ Win and you tear off a piece of their machine. It hangs from a chain behind your
 
 Three lives, one more for every safe exit (up to five), and a Harvester in a hurry: a bite costs you a quarter of your shield and, with no shield left, a life. Take the **quick route**, seven maps from seven worlds, different every time, or the **whole journey**, every map back to back, which you can leave at any workshop and pick up another day. Each keeps its own best run.
 
-The ship grows as you go. Wrecks spill **scrap** that flies to you, and when the bar fills, one of your parts is welded a size bigger in the middle of the race. **Gates** hang two parts over the road, and you keep the one you fly through. In the **workshop** between maps you pick one of three. There are twenty parts, among them a heat lance, a rotary cannon, arc lightning, escort drones, a battering ram and a warp that takes you through walls. Twelve of them grow in three sizes, you can see every one of them bolted onto the ship, and the heavy ones shorten your jumps. Two maxed parts can fuse into something worse.
+The ship grows as you go. Wrecks spill **scrap** that flies to you, and when the bar fills, one of your parts is welded a size bigger in the middle of the race. **Gates** hang two parts over the road, and you keep the one you fly through. In the **workshop** between maps you pick one of three, each from a different family: **weapon**, **hull**, **engine**, or **wings and skids**. There are twenty parts, among them a heat lance, a rotary cannon, arc lightning, escort drones, a battering ram and a warp that takes you through walls. Twelve of them grow in three sizes, you can see every one of them bolted onto the ship, and the heavy ones shorten your jumps. Two maxed parts can fuse into something worse. You start with half of them: medals open the rest, and three have to be taken from their warlords.
 
 Each finish has two exits. Left is safe and gives you a life. Right is hard: a double card, and a meaner map.
 
