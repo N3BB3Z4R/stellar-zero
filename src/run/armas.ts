@@ -72,7 +72,8 @@ export class Armas {
   destello() { this.uG.value = 1; }
   private aro(c: Marco, r: number, d: number, col: RGB, frente = false, quieto = false) { const q = this.ar.reduce((a, b) => (b.t / b.d > a.t / a.d ? b : a)); q.t = 0; q.d = d; q.r = r; q.c = col; q.frente = frente; q.quieto = quieto ? c.p.clone().addScaledVector(c.U, 0.8) : null; }
   private salva(n: number, dano = 6) { this.cola.n = Math.min(18, this.cola.n + n); this.cola.dano = dano; this.espera = 4; }
-  private pega(r: Blanco, k: number) { this.m.raiders.golpea(r, k, this.ultimo!); }
+  /** Parte del daño que notan los enemigos con nombre propio: toda en La Huida, poca en los mapas. */ rey = 1;
+  private pega(r: Blanco, k: number) { this.m.raiders.golpea(r, r.k === 'boss' ? k * this.rey : k, this.ultimo!); }
   private pan(p: P3, c: Marco) { return clamp(p.clone().sub(c.p).dot(c.R) / 14, -1, 1); }
 
   /** Suelo firme bajo (s, x), con sus bordes. */

@@ -8,7 +8,7 @@ import { enObras, MUNDOS } from '../levels/viaje.ts';
 import { DIFICULTAD } from '../levels/dificultad.ts';
 import { estampa } from './estampas.ts';
 import { SIGNALS } from './senales.ts';
-import { trofeo } from './trofeos.ts';
+import { trofeo } from './trofeos.ts'; import { ARMA, arsenalDe } from '../run/trofeos.ts'; import { nivel } from '../run/mods.ts';
 import { chapaDe, completa, marcas as delModo, modoAbierto, MODOS, modoPara } from '../run/modos.ts';
 import type { Modo } from '../run/modos.ts';
 import { medio } from './entrada.ts';
@@ -94,7 +94,7 @@ export function viaje(p: Prestado): Mando {
   /** El arma del caudillo del mundo, sobre la ficha de su tercer mapa: el dibujo si es tuya (se pone y se quita) o su silueta. */
   function vitrina(): void {
     const t = store.trofeos, c = MUNDOS[w]!, mia = t.tengo.includes(c), puesta = mia && t.lleva === c; tro.hidden = !L.trofeos[c]; tro.disabled = !mia; tro.className = `v-tro${mia ? ' mia' : ''}${puesta ? ' puesta' : ''}${tro.classList.contains('on') ? ' on' : ''}`;
-    const que = mia ? L.trofeos[c] ?? '' : T.trofeo.falta, pie = mia ? (puesta ? T.trofeo.lleva : T.trofeo.pon) : ''; tro.innerHTML = `<span class="dib">${trofeo(c, !mia)}${mia ? '' : '<i>?</i>'}</span><span class="rotu"><b>${que}</b>${pie ? `<small>${pie}</small>` : ''}</span>`; tro.setAttribute('aria-label', pie ? `${que}. ${pie}` : que); tro.title = que; tro.setAttribute('aria-pressed', String(puesta));
+    const m = ARMA[c]!, arma = L.run.mods[m][0], que = mia ? L.trofeos[c] ?? '' : T.trofeo.falta(arma, nivel(arsenalDe(t), m) > 0), pie = mia ? (puesta ? T.trofeo.lleva : T.trofeo.pon) : ''; tro.innerHTML = `<span class="dib">${trofeo(c, !mia)}${mia ? '' : '<i>?</i>'}</span><span class="rotu"><b>${que}</b>${pie ? `<em>${T.trofeo.arma(arma)}</em><small>${pie}</small>` : ''}</span>`; tro.setAttribute('aria-label', pie ? `${que}. ${T.trofeo.arma(arma)}. ${pie}` : que); tro.title = que; tro.setAttribute('aria-pressed', String(puesta));
   }
   /** Marca la ficha elegida y pide ver su mapa de fondo; la partida espera a que se pare la mano. */
   function elige(j: number): void {

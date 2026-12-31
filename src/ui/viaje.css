@@ -110,7 +110,8 @@
 .v-tro .dib { position: relative; display: block; width: 4.2em; height: 4.2em; flex: none; } .v-tro .dib i { position: absolute; inset: 0; display: grid; place-items: center; padding-top: .3em; font: 700 2em var(--cond); font-style: normal; color: var(--bone); }
 .tro-dib { width: 100%; height: 100%; display: block; } .tro-dib .a { fill: #cfc8ba; } .tro-dib .b { fill: var(--sig); } .tro-dib .c { fill: #1b2a31; } .tro-dib .r { stroke: #cfc8ba; }
 .tro-dib.sil .a, .tro-dib.sil .b, .tro-dib.sil .c { fill: #34474f; } .tro-dib.sil .r { stroke: #34474f; }
-.v-tro .rotu { display: flex; flex-direction: column; max-width: 15em; } .v-tro .rotu b { font-size: 1.25em; font-weight: 600; line-height: 1.15; } .v-tro:not(.mia) .rotu b { font-size: 1.05em; font-weight: 400; } .v-tro small { font-size: 1.05em; color: var(--dim); } .v-tro.puesta small { color: var(--sig); }
+.v-tro .rotu { display: flex; flex-direction: column; max-width: 15em; } .v-tro .rotu b { font-size: 1.25em; font-weight: 600; line-height: 1.15; } .v-tro:not(.mia) .rotu b { font-size: 1.05em; font-weight: 400; } .v-tro em { font-style: normal; font-size: 1.05em; line-height: 1.2; }
+.v-tro small { font-size: 1.05em; color: var(--dim); } .v-tro.puesta small { color: var(--sig); }
 @media (max-width: 960px) { .v-tro .rotu { display: none; } .ec .v-tro { padding: 0 .8em; } .v-maq { zoom: .8; } }
 @media (max-width: 700px) { .ec .v-tro { height: 4em; padding: 0 .5em; } .v-tro .dib { width: 3.2em; height: 3.2em; } .v-mundo { padding-right: 6.4em; } .v-pasa { gap: .6em; } .v-pasa span { white-space: nowrap; } .v-pasa em { display: none; } @media (max-width: 385px) { .v-pasa small { display: none; } } .v-par em { font-size: .82em; } }
 /* Móvil en vertical: lo que sobra de alto se quita de los textos, nunca de los mundos */

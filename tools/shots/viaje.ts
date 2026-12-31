@@ -11,7 +11,7 @@ export function partida(como: string, lang: string) {
 if (process.argv[1]!.endsWith('viaje.ts')) {
   const t = tam.split(' ').map((x) => x.split('x').map(Number)), b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-unsafe-webgpu', '--ignore-gpu-blocklist', '--mute-audio'] }), p = await b.newPage({ viewport: { width: t[0]![0]!, height: t[0]![1]! } });
   p.on('pageerror', (e) => console.log('ERR', e.message)); p.on('console', (m) => { if (m.type() === 'error') console.log('CONSOLA', m.text().slice(0, 200)); });
-  await p.addInitScript((s) => localStorage.setItem('stellar-zero:store', s), JSON.stringify(partida(como, lang)));
+  await p.addInitScript((s) => localStorage.setItem('stellar-zero:store', s), JSON.stringify({ ...partida(como, lang), ...(como === 'llena' || como === 'media' ? { trofeos: { tengo: [0, 1, 2, 8], lleva: 1 } } : {}) }));
   await p.goto(`http://localhost:${port}/?q=1`); await p.waitForFunction(() => (window as any).__ec?.mode === 'menu' && (window as any).__ec.pipe, undefined, { timeout: 60000 }); await p.waitForTimeout(1500);
   await p.evaluate(([n, f]) => { if (n === 'todos') n = '0'; const u = (window as any).__ec.ui, lv = n === '' ? null : u.levels.find((l: any) => l.id === n || l.index === +n!); if (lv) u.current = lv; u.showLevelSelect(lv?.world); if (f >= '3') u.act('down'); if (f === '4' && document.querySelector('.v-modo.on')) u.act('down'); if (f === '1') u.act('up'); }, [nivel, fila]);
   await p.waitForTimeout(+nap);

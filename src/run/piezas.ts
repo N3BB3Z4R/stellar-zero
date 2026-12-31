@@ -33,6 +33,9 @@ const PINTA: Record<string, { capa?: string; c: number[]; pintado?: number; luz?
 const LADOS: ModId[] = ['turbina', 'salto', 'arco', 'drones', 'burbuja', 'ariete', 'quillas', 'minas', 'tormenta', 'cometa']; // las que, en su tamaño mayor, asoman del ancho que choca
 const LEJOS = [0, 0.5, 1, 1.6];
 
+/** Las armas en un mapa suelto: hacia qué punto del casco se encogen (derecha, arriba, atrás) y cuánto miden la primera vez y la segunda. */
+const CHICA: Partial<Record<Id, [number, number, number, number, number]>> = { enjambre: [0, 0.6, -0.5, 0.8, 0.95], lanza: [0, 0.6, -0.2, 0.75, 0.9], arco: [0, 0.5, 0.3, 0.75, 0.9], minas: [0, 0.7, 0.8, 0.5, 0.62], drones: [1.6, 0.6, -0.1, 0.72, 0.88], onda: [0, 0.4, 0.9, 0.5, 0.62], canon: [-0.9, 0.6, -0.2, 0.8, 0.95] };
+
 /** Fusión en marcha: segundos en los que la luz las junta, la nueva toca la nave y se acaba. */
 const JUNTA = 0.95, CAE = 1.2, ACABA = 1.55;
 interface Fundida { id: FusionId; e: Equipo; t: number; fase: 0 | 1 | 2 | 3; avisa(q: 'luz' | 'golpe' | 'fin', p: THREE.Vector3): void }
@@ -100,7 +103,7 @@ export class Piezas {
   }
   /** Rehace la lista de triángulos: solo lo que se lleva puesto. */
   private reparte() {
-    if (!this.malla || !this.fuego) return; const mf = this.mira && esFusion(this.mira) ? this.mira : null, lleva = (id: Id, tam: string) => { let n = id === 'armazon' ? this.arma : nivel(this.e, id); if (id !== 'armazon') { if (mf && FUSION[mf].includes(id)) n = 0; /* si la fusión no trae modelo, se ven las dos de las que sale */ const f = dentro(this.e, id) ?? (mf && FUSION[mf].includes(id) ? mf : null); if (f && !this.sitios.has(f + '1')) n = 3; } if (id === this.mira) n = Math.min(maximo(id), n + 1); return n > 0 && tam.includes(String(Math.min(3, n))); };
+    if (!this.malla || !this.fuego) return; const mf = this.mira && esFusion(this.mira) ? this.mira : null, lleva = (id: Id, tam: string) => { let n = id === 'armazon' ? this.arma : nivel(this.e, id); if (id !== 'armazon') { if (mf && FUSION[mf].includes(id)) n = 0; /* si la fusión no trae modelo, se ven las dos de las que sale */ const f = dentro(this.e, id) ?? (mf && FUSION[mf].includes(id) ? mf : null); if (f && !this.sitios.has(f + '1')) n = 3; } if (id === this.mira) n = Math.min(maximo(id), n + 1); if (this.mapa) n = Math.min(1, n); return n > 0 && tam.includes(String(Math.min(3, n))); };
     let a = 0, b = 0; const I = this.malla.geometry.index!, J = this.fuego.geometry.index!; for (const t of this.tramos) if (lleva(t.id, t.tam)) { if (t.llama) { (J.array as Uint32Array).set(this.todosF.subarray(t.ini, t.ini + t.n), b); b += t.n; } else { (I.array as Uint32Array).set(this.todos.subarray(t.ini, t.ini + t.n), a); a += t.n; } }
     // con nada puesto queda un triángulo vacío: la malla se dibuja igual y su sombreador se compila al cargar
     if (!a) { I.array.fill(0, 0, 3); a = 3; } if (!b) { J.array.fill(0, 0, 3); b = 3; } I.clearUpdateRanges(); J.clearUpdateRanges(); I.addUpdateRange(0, a); J.addUpdateRange(0, b); I.needsUpdate = J.needsUpdate = true; this.malla.geometry.setDrawRange(0, a); this.fuego.geometry.setDrawRange(0, b);
@@ -108,8 +111,11 @@ export class Piezas {
     let suma = 0; for (const id of new Set(this.partes.map((p) => p.id))) if (id !== 'armazon') suma += esFusion(id) ? nivel(this.e, id) * CUENTA : Math.min(3, nivel(this.e, id)); this.brillo = 1 - 0.62 * C((suma - 4) / 24, 0, 1);
     for (const p of this.partes) p.on = [...p.tam].some((c) => lleva(p.id, c));
   }
+  /** En los mapas sueltos (`mapa`), la nave sigue siendo la nuestra: sin armazón, siempre el modelo menor de cada arma y encogido hacia donde se apoya. */
+  mapa = false; private encoge = new Map<Id, THREE.Matrix4>();
+  private mide() { this.encoge.clear(); if (!this.mapa) return; for (const id of Object.keys(CHICA) as ModId[]) { const n = nivel(this.e, id); if (!n) continue; const [x, y, z, k1, k2] = CHICA[id]!, k = n > 1 ? k2 : k1; this.encoge.set(id, new THREE.Matrix4().makeScale(k, k, k).setPosition(x * (1 - k), y * (1 - k), z * (1 - k))); } }
   /** Lo que se lleva puesto y, en el taller, la pieza de la carta que se mira, ya con el tamaño que tendría. */
-  pon(e: Equipo, mira: ModId | null = null) { if (this.fus) return; this.e = { ...e }; this.mira = mira; const n = armazonDe(e); if (n > this.arma) this.flash.set('armazon', 0.6); this.arma = n; this.reparte(); }
+  pon(e: Equipo, mira: ModId | null = null) { if (this.fus) return; this.e = { ...e }; this.mira = mira; const n = this.mapa ? 0 : armazonDe(e); this.mide(); if (n > this.arma) this.flash.set('armazon', 0.6); this.arma = n; this.reparte(); }
   /** Pieza recién soldada: cae en su sitio al rojo blanco y se enfría en 0,6 s. */
   suelda(id: ModId) { this.flash.set(id, 0.6); }
   /** Costillas, chapas y luces que envuelven el casco según lo que se lleva sumado. */
@@ -164,7 +170,7 @@ export class Piezas {
       }
       luz *= this.brillo; if (id === 'minas') luz *= 0.6; if (id === 'onda') luz *= 0.45 + 1.5 * golpe; else if (id === 'turbina' || id === 'cometa') luz *= 0.6 + carga * 0.7 + turbo; else if (id === 'arco' || id === 'tormenta') luz *= 0.5 + (Math.sin(t * 61 + p.f) > 0.2 ? 1.2 : 0.4); else if (id === 'lanza') { const c = (t * 0.45) % 1; rojo = c > 0.55 ? (1 - (c - 0.55) / 0.45) * 0.9 : c * 0.25; luz *= 0.5 + c * 1.3; } else if (id === 'canon') rojo = this.tiro * 0.5; else if (id === 'furia') luz *= 0.6 + turbo * 2.4;
       p.m.compose(P, Q, p.esc); if (p.padre) p.m.premultiply(p.padre.m);
-      const f = Math.max(0, (this.flash.get(id) ?? 0) / 0.6), s0 = f > 0 ? f * f * (3 - 2 * f) : 0; let sol = s0; ML.copy(p.m); if (sol > 0 && !this.fus) ML.premultiply(MC.makeTranslation(0, f * f * f * 0.9 + Math.sin(f * 34) * 0.05 * f, 0)); if (p.lado < 0) espeja(ML); if (this.fus) sol = Math.max(sol, this.suelta(id, ML)); p.w.copy(ML); p.luz = luz; p.sol = sol; p.rojo = rojo;
+      const f = Math.max(0, (this.flash.get(id) ?? 0) / 0.6), s0 = f > 0 ? f * f * (3 - 2 * f) : 0; let sol = s0; ML.copy(p.m); const en = this.encoge.get(id); if (en) ML.premultiply(en); if (sol > 0 && !this.fus) ML.premultiply(MC.makeTranslation(0, f * f * f * 0.9 + Math.sin(f * 34) * 0.05 * f, 0)); if (p.lado < 0) espeja(ML); if (this.fus) sol = Math.max(sol, this.suelta(id, ML)); p.w.copy(ML); p.luz = luz; p.sol = sol; p.rojo = rojo;
     }
   }
   /** Tras colocar la nave: matriz de cada pieza respecto a la raíz, pegada a su ancla (las alas flexan). */

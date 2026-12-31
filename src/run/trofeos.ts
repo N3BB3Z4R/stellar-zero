@@ -16,8 +16,10 @@ export function gana(t: Trofeos, n: number): boolean { if (!vale(n)) return fals
 /** Lo pone o, si ya se llevaba, lo quita. */
 export function alterna(t: Trofeos, n: number): boolean { if (!t.tengo.includes(n)) return false; t.lleva = t.lleva === n ? null : n; return true; }
 
-/** El arma que crece al vencer a cada caudillo, por mundos: la que más se parece a la suya. */
-export const ARMA: readonly ModId[] = ['drones', 'minas', 'onda', 'lanza', 'canon', 'arco', 'onda', 'lanza', 'minas', 'canon', 'onda', 'lanza', 'enjambre', 'lanza'];
+/** El arma de cada caudillo, por mundos: la que más se parece a la suya. Dos caudillos por arma y, en el orden del viaje, los siete primeros dan cada uno la suya; los otros siete las hacen crecer. */
+export const ARMA: readonly ModId[] = ['drones', 'minas', 'onda', 'lanza', 'canon', 'arco', 'onda', 'lanza', 'minas', 'canon', 'enjambre', 'arco', 'drones', 'enjambre'];
+/** Las armas que se llevan en los mapas sueltos: un tamaño por cada caudillo vencido. */
+export function arsenalDe(t: Trofeos): Equipo { const e: Equipo = {}; for (const n of t.tengo) { const m = ARMA[n]; if (m) e[m] = nivel(e, m) + 1; } return e; }
 /** La que crece de verdad: la suya o, si está al máximo, metida en una fusión o sin abrir, la siguiente que quepa. Null si no cabe ninguna. */
 export function premio(e: Equipo, n: number, hay: readonly ModId[]): ModId | null {
   const armas: ModId[] = MODS.filter((m) => TIPO[m] === 'arma'), i = Math.max(0, armas.indexOf(ARMA[n]!));
