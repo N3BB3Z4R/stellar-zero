@@ -21,7 +21,7 @@ export const TIPO: Record<ModId, Tipo> = { enjambre: 'arma', lanza: 'arma', arco
 export const MODS = (Object.keys(TIPO) as ModId[]).filter((m) => !esFusion(m)), TODAS: readonly ModId[] = [...FUSIONES, ...MODS];
 /** Puntos de medalla (bronce 1, plata 2, oro 3; 126 en los 42 mapas) con los que cada pieza empieza a salir en el taller. Las doce que no están aquí salen desde el primer día. Abrir una da variedad, no ventaja: hay más donde elegir, no más que llevarse. */
 export const ABRE: Partial<Record<ModId, number>> = { canon: 1, ariete: 3, muelles: 6, deposito: 10, furia: 15, quillas: 21, repuesto: 28, cadena: 36 };
-export const puntosDe = (best: Record<string, { medal: number }>) => Object.values(best).reduce((a, r) => a + Math.min(3, r.medal), 0); // el platino es honor: vale lo que el oro
+export const puntosDe = (best: Record<string, { medal: number }>) => Object.values(best).reduce((a, r) => a + r.medal, 0); // solo las de Run: los sellos y las alas son honor
 export const abiertas = (puntos: number): ModId[] => MODS.filter((m) => (ABRE[m] ?? 0) <= puntos);
 /** La próxima pieza y los puntos que faltan, o null si ya están todas. */
 export const proxima = (puntos: number) => { const m = MODS.filter((q) => (ABRE[q] ?? 0) > puntos).sort((a, b) => ABRE[a]! - ABRE[b]!)[0]; return m ? { id: m, faltan: ABRE[m]! - puntos } : null; };

@@ -13,7 +13,7 @@ await p.addInitScript(() => {
 for (const [lv, suyo] of A[2]!.split(' ').map((q) => q.split(':'))) {
   const t0 = Date.now(); await p.goto(`http://localhost:${arg('port', process.env.PUERTO ?? '5206')}/${arg('ruta')}?q=${arg('q', '2')}&nivel=${lv}&auto=${v}&off=${arg('off')}${arg('ver') ? '&ver=' + arg('ver') : ''}`); await p.waitForFunction(() => (window as any).__ready && (window as any).__ec?.mode === 'run', undefined, { timeout: 90000, polling: 100 }); const carga = ((Date.now() - t0) / 1000).toFixed(0);
   await p.evaluate(async ([v, x, desde, fija, js, sinui]) => {
-    const w = window as any, g = w.__ec; w.__fija(7); await new Promise((r) => setTimeout(r, 60)); if (sinui) (document.getElementById('ui') as HTMLElement).style.display = 'none'; g.store.settings.checkpoints = false; g.cp = null; g.start(true); g.ui.hideAll(); g.time = 0; g.pipe.parts.aa._jitterIndex = 0; if (js) new Function('g', js)(g);
+    const w = window as any, g = w.__ec; w.__fija(7); await new Promise((r) => setTimeout(r, 60)); if (sinui) (document.getElementById('ui') as HTMLElement).style.display = 'none'; g.cp = null; g.start(true); g.ui.hideAll(); g.time = 0; g.pipe.parts.aa._jitterIndex = 0; if (js) new Function('g', js)(g);
     if (fija) { g.pilot = (st: any) => { st.v = v; st.thr = Math.min(110, v); st.turbo = v > 112; st.dead = 0; st.fuel = 80; st.x = x; st.vx = 0; }; } if (desde) { g.st.s = desde; g.prev.s = desde; }
   }, [v, +arg('x', '0'), +arg('desde', '0'), A.includes('--fija'), arg('js'), A.includes('--sinui')] as const);
   for (const m of (suyo ?? A[3]!).split(',').map(Number)) {

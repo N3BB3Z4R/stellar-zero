@@ -1,4 +1,4 @@
-// Las caídas de un mapa suelto, que no tienen límite: antes del primer control el reloj vuelve a cero; después, seis seguidas y siempre al mismo control; al cruzar el siguiente la máquina se aleja; y quien va despacio también vuelve al último. Con «meta», llegada limpia a tiempo de oro (platino). node tools/shots/caidas.ts <nivel> [caidas|meta|fantasma|reglas|huida|menu] [es|en] → out/ca_<nivel>_*.jpg
+// Las caídas de un mapa suelto, que no tienen límite: antes del primer control el reloj vuelve a cero; después, seis seguidas y siempre al mismo control; al cruzar el siguiente la máquina se aleja; y quien va despacio también vuelve al último. Con «meta», llegada limpia a tiempo de oro (oro y alas). node tools/shots/caidas.ts <nivel> [caidas|meta|fantasma|reglas|huida|menu] [es|en] → out/ca_<nivel>_*.jpg
 import { chromium } from 'playwright-core';
 const [lv = '0', que = 'caidas', lang = 'es'] = process.argv.slice(2), b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-unsafe-webgpu', '--ignore-gpu-blocklist', '--mute-audio'] }), p = await b.newPage({ locale: lang === 'es' ? 'es-ES' : 'en-GB', viewport: { width: +(process.env.ANCHO ?? 1600), height: +(process.env.ALTO ?? 900) } }), seen = new Set<string>();
 p.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') seen.add(m.text().slice(0, 400)); }); p.on('pageerror', (e) => seen.add('[excepción] ' + e.message + (e.stack ?? '').slice(0, 300)));
@@ -19,11 +19,11 @@ if (que === 'caidas') {
   await pon(`__ec.lento = true`); await hasta(`__ec.cazado || __ec.cpN > 2`, 40000); { const a = await ve(); await foto('cazado'); await hasta(`__ec.mode === 'run' && !__ec.cazado`, 20000); const d = await ve(); es('por ir despacio te caza, y vuelves al control 2', a.cazado && d.cp === 2 && d.t > a.t && d.n === 7, [a, d]); }
   console.log(mal ? `${mal} MAL` : 'todo bien');
 } else if (que === 'meta') {
-  await hasta('__ec.st.t > 1'); await pon(`__ec.st.s = __ec.prev.s = __ec.lv.length - 1500`); await hasta(`__ec.mode === 'done'`, 60000); await hasta(`!!document.querySelector('.ec-result')`, 30000); await p.waitForTimeout(1500); await foto('platino');
+  await hasta('__ec.st.t > 1'); await pon(`__ec.st.s = __ec.prev.s = __ec.lv.length - 1500`); await hasta(`__ec.mode === 'done'`, 60000); await hasta(`!!document.querySelector('.ec-result')`, 30000); await p.waitForTimeout(1500); await foto('alas');
   console.log(await pon(`JSON.stringify({ ...__ec.store.best[__ec.lv.id], ghost: undefined })`)); await pon('__ec.ui.quit()'); await p.waitForTimeout(1500); await foto('selector');
 }
 if (que === 'reglas' || que === 'huida') { // sin enemigos, sin puntos de control, y La Huida: qué queda tras cada caída
-  for (const [r, c] of que === 'huida' ? [[true, true]] : [[false, true], [true, false]]) { await pon(`(() => { const g = __ec; g.store.settings.raiders = ${r}; g.store.settings.checkpoints = ${c}; if (!g.huida) { g.cp = null; g.start(); } })()`); console.log(que, 'enemigos', r, 'puntos', c);
+  for (const [r, c] of que === 'huida' ? [[true, true]] : [[false, true], [true, false]]) { await pon(`(() => { const g = __ec; g.store.settings.raiders = ${r}; if (!g.huida) { g.cp = null; g.start(); } })()`); console.log(que, 'enemigos', r, 'puntos', c);
     for (let i = 0; i < (que === 'huida' ? 2 : 5); i++) { await hasta('__ec.st.s > 260'); await pon('__ec.cae = true'); await hasta(`__ec.mode === 'dead'`); await pon('__ec.cae = false'); await di('muere'); await hasta(`__ec.mode === 'run'`); await di('vuelve'); console.log('  tablero a la vista', await pon(`!document.querySelector('.ec-hud:not(.ensayo) .caidas').hidden`), 'vidas de La Huida', await pon('__ec.huida?.vidas')); } await foto(`${que}_${r}_${c}`); }
 }
 if (que === 'fantasma') { // una caída, llegada, repetición sin caídas y otra vuelta contra ese fantasma

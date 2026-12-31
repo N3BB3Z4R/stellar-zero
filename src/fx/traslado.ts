@@ -30,5 +30,5 @@ export function cruza(g: Game, ds: number, dy: number) {
   g['raiders']?.guion?.jefe?.cruza(T, R3, st); g.cortina!.cruza(ds, dy); g['hunter']?.retrocede(ds, st.s); if (g.huida) g.huida['s0'] += ds; velocidad(ds);
   // el decorado y la pista de la fase 2, enteros otra vez
   g['act']?.reset(st.s); g['freight']?.reset(st.s); g['rompe']?.reset(); pista(g); g.track!['turn'] = 0; g['sombras'] = true;
-  const arco = entrada(g); if (arco) { g['cpN'] = arco.n; if (g.store.settings.checkpoints || g.huida) g.cp = alCruzar(st, arco, g.lv.perfil ? 95 : 75); g['lamps']?.passed(arco.n, true); g.ui.marks(g.store.settings.checkpoints || g.huida ? g.env!.arches.filter((a) => a.n).map((a) => a.s / g.lv.length) : [], arco.n); }
+  const arco = entrada(g); if (arco) { g['cpN'] = arco.n; g.cp = alCruzar(st, arco, g.lv.perfil ? 95 : 75); g['lamps']?.passed(arco.n, true); g.ui.marks(g.env!.arches.filter((a) => a.n).map((a) => a.s / g.lv.length), arco.n); }
 }

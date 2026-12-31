@@ -64,9 +64,11 @@ Finishing a map opens the next one. In a hurry? *Settings → Assists → Unlock
 
 **Fall, retry, repeat.** There is no limit on falls: you are back at the last gate in under a second, with the clock still running. Lost time is the whole penalty.
 
+**Then make it harder.** Finish a track and *Rush* opens on it: full speed and tougher enemies. Finish that and you get *Three Lives*, where the third fall sends you back to the start line. Each one leaves its mark on that track's badge: the metal of your medal, flames, a skull, and wings for any run without a single fall.
+
 **Take the shortcuts.** A drone with a green panel marks a ramp to a faster, higher route. Miss it and you drop back onto the road. Three stripes on the panel mean you must bring your own speed.
 
-**Beat yourself, then your friends.** Your best run races next to you as a ghost. Each track has bronze, silver and gold times, worked out from what that track demands, and platinum for a gold run with raiders on and not a single fall. When a run makes you proud, *Challenge* puts it in a link: whoever opens it races your ghost, with no account and no server involved.
+**Beat yourself, then your friends.** Your best run races next to you as a ghost. Each track has bronze, silver and gold times, worked out from what that track demands. When a run makes you proud, *Challenge* puts it in a link: whoever opens it races your ghost, with no account and no server involved.
 
 <p align="center"><img src="docs/forge.jpg" alt="Star Forge: a running firefight between two fields of lava" width="49%"> <img src="docs/city.jpg" alt="Storm City: a wall of water folds over the road" width="49%"></p>
 

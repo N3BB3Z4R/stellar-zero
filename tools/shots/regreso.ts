@@ -9,7 +9,7 @@ for (const [n, c] of L) {
   if (!primero) await p.evaluate(async (k) => { const g = (window as any).__ec; g.st.s = 300; Object.assign(g.prev, g.st); await g.play(k); }, n);
   const ok = await p.waitForFunction((k) => { const g = (window as any).__ec; return (window as any).__ready && g?.mode === 'run' && g.levelIndex === k && !g.espera; }, n, { timeout: 240000, polling: 200 }).then(() => true, () => false); if (!ok) { console.log(`${n}: no arrancó`); mal++; break; } primero = false;
   const r = await p.evaluate(async (c) => {
-    const g = (window as any).__ec, raf = () => new Promise<number>((q) => requestAnimationFrame(q)), a = g.env.arches.find((q: any) => q.n === c), sale: any[] = []; g.store.settings.checkpoints = true; g.store.settings.vidas = false;
+    const g = (window as any).__ec, raf = () => new Promise<number>((q) => requestAnimationFrame(q)), a = g.env.arches.find((q: any) => q.n === c), sale: any[] = []; g.store.settings.vidas = false;
     const R = g.regresa.bind(g); let T: number[] = []; g.regresa = (t: number, ms: number) => { const t0 = performance.now(), q = R(t, ms); T.push(performance.now() - t0); return q; };
     for (let k = 0; k < 4; k++) {
       let q = 0; g.pilot = (st: any) => { if (q++ === 0) { st.dead = 0; st.s = a.s - 6; st.v = st.thr = 60; st.y = a.y; st.x = (a.x0 + a.x1) / 2; st.vy = 0; st.mode = 0; } st.fuel = 80; st.shield = 100; return { dir: 0, jump: false, thr: 0 }; };

@@ -6,21 +6,21 @@ import { abreCadena, deAntes, VIAJE } from '../levels/viaje.ts';
 import { leePartida } from '../run/mods.ts';
 import type { Partida } from '../run/mods.ts';
 import { leeTrofeos, type Trofeos } from '../run/trofeos.ts';
-import { iniciales } from '../run/reto.ts'; import { type Dia, leeDia } from '../run/dia.ts';
+import type { Modo } from '../run/modos.ts'; import { iniciales } from '../run/reto.ts'; import { type Dia, leeDia } from '../run/dia.ts';
 
-export interface Settings { lang: Lang; quality: 0 | 1 | 2 | 3 | 4 | -1; scale: number; gen: 0 | 1 | 2 /*no, sí, automático*/; motionBlur: number; shake: number; fov: number; bounceRing: boolean; /** Vibración del mando. */ vibra: boolean; wideWindow: boolean; /** Ritmo rápido, al 100 % (run/ritmo.ts). El `slow` de los guardados viejos no se lee: ir al 85 % ya es lo normal. */ rapido: boolean; checkpoints: boolean; raiders: boolean; rev: number; ghost: boolean; /** Las tres con las que se firman los retos. */ iniciales?: string; colorblind: boolean; showFps: boolean; /** Entrar en cualquier mapa sin haber llegado a él. */ abreTodos: boolean; panel: 0 | 1 /*completo, compacto*/; volumes: { master: number; engine: number; music: number; fx: number }; keys: Record<'left' | 'right' | 'up' | 'down' | 'jump' | 'restart' | 'pause' | 'turbo' | 'warp', string[]>; /** Botones del mando, por su número. */ pad: Botones; /** El panel en pantallas de dedos, donde el compacto es el de serie. */ panelMovil: 0 | 1 }
-export interface RunRecord { time: number; fuel: number; chain: number; shield: number; medal: 0 | 1 | 2 | 3 | 4; assisted: boolean; date: string; ghost?: number[]; /** versión del mapa en que se hizo (1 si falta) */ mapa?: number; /** el mapa se ha rehecho: solo queda la medalla */ retirada?: boolean }
-/** `abiertos`: ids de los mapas a los que se ha llegado. `unlocked` es la cuenta de antes, de cuando eran 21 en fila (0..unlocked-1): se sigue escribiendo por si se vuelve a una versión anterior. `medal`: 4 platino, 3 oro, 2 plata, 1 bronce. */
+export interface Settings { lang: Lang; quality: 0 | 1 | 2 | 3 | 4 | -1; scale: number; gen: 0 | 1 | 2 /*no, sí, automático*/; motionBlur: number; shake: number; fov: number; bounceRing: boolean; /** Vibración del mando. */ vibra: boolean; wideWindow: boolean; raiders: boolean; rev: number; ghost: boolean; /** Las tres con las que se firman los retos. */ iniciales?: string; colorblind: boolean; showFps: boolean; /** Entrar en cualquier mapa sin haber llegado a él. */ abreTodos: boolean; panel: 0 | 1 /*completo, compacto*/; volumes: { master: number; engine: number; music: number; fx: number }; keys: Record<'left' | 'right' | 'up' | 'down' | 'jump' | 'restart' | 'pause' | 'turbo' | 'warp', string[]>; /** Botones del mando, por su número. */ pad: Botones; /** El panel en pantallas de dedos, donde el compacto es el de serie. */ panelMovil: 0 | 1 }
+export interface RunRecord { time: number; fuel: number; chain: number; shield: number; medal: 0 | 1 | 2 | 3; assisted: boolean; date: string; ghost?: number[]; /** versión del mapa en que se hizo (1 si falta) */ mapa?: number; /** el mapa se ha rehecho: solo queda la medalla */ retirada?: boolean }
+/** `abiertos`: ids de los mapas a los que se ha llegado. `unlocked` es la cuenta de antes, de cuando eran 21 en fila (0..unlocked-1): se sigue escribiendo por si se vuelve a una versión anterior. `medal`: 3 oro, 2 plata, 1 bronce; el 4 de antes, el platino, se lee como oro y alas. */
 /** Mejor partida de La Huida, una por ruta. Va aparte: ese modo no escribe `best` ni `unlocked`. */
 export interface HuidaRecord { mapas: number; derribos: number; tiempo: number; mejoras: number; completa: boolean; fecha: string; /** mapas que tenía el viaje entero cuando se hizo */ de?: number }
-export interface Store { settings: Settings; best: Record<string, RunRecord>; unlocked: number; abiertos: string[]; huida?: HuidaRecord; /** la completa de cuando eran 21 mapas */ huidaLarga?: HuidaRecord; /** el viaje entero */ viaje?: HuidaRecord; /** Reto del día: la mejor y los días jugados. */ dia?: Dia; /** La Huida a medias, guardada al entrar en el taller. */ partida?: Partida; /** Atajos encontrados en cada nivel, por su número. */ atajos?: Record<string, number[]>; /** Armas de los caudillos vencidos y la que cuelga de la nave. */ trofeos: Trofeos }
+export interface Store { settings: Settings; /** Marcas de Run, por mapa. */ best: Record<string, RunRecord>; /** Las de Rush y las de Three Lives (run/modos.ts). */ rush: Record<string, RunRecord>; tres: Record<string, RunRecord>; /** Mapas acabados alguna vez sin caerse. */ alas: string[]; /** El último modo elegido. */ modo: Modo; unlocked: number; abiertos: string[]; huida?: HuidaRecord; /** la completa de cuando eran 21 mapas */ huidaLarga?: HuidaRecord; /** el viaje entero */ viaje?: HuidaRecord; /** Reto del día: la mejor y los días jugados. */ dia?: Dia; /** La Huida a medias, guardada al entrar en el taller. */ partida?: Partida; /** Atajos encontrados en cada nivel, por su número. */ atajos?: Record<string, number[]>; /** Armas de los caudillos vencidos y la que cuelga de la nave. */ trofeos: Trofeos }
 
 const KEY = 'stellar-zero:store', VERSION = 1;
 
 export function defaultSettings(): Settings {
   return {
-    lang: LANG0, quality: -1, scale: 1, gen: 2, motionBlur: 0.35, shake: 0.7, fov: 1, bounceRing: true, wideWindow: false, rapido: false,
-    checkpoints: true, raiders: true, rev: 2, ghost: true, colorblind: false, showFps: false, vibra: true, abreTodos: false,
+    lang: LANG0, quality: -1, scale: 1, gen: 2, motionBlur: 0.35, shake: 0.7, fov: 1, bounceRing: true, wideWindow: false,
+    raiders: true, rev: 2, ghost: true, colorblind: false, showFps: false, vibra: true, abreTodos: false,
     panel: 0, panelMovil: 1, pad: botonesDeSerie(), volumes: { master: 0.8, engine: 0.8, music: 0.7, fx: 0.8 },
     keys: {
       left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'], up: ['ArrowUp', 'KeyW'], down: ['ArrowDown', 'KeyS'],
@@ -36,8 +36,8 @@ const bool = (v: unknown, d: boolean) => (typeof v === 'boolean' ? v : d);
 
 function readSettings(raw: unknown): Settings {
   const r = obj(raw), d = defaultSettings(), vol = obj(r.volumes), keys = obj(r.keys);
-  for (const k of ['bounceRing', 'vibra', 'wideWindow', 'rapido', 'checkpoints', 'raiders', 'ghost', 'colorblind', 'showFps', 'abreTodos'] as const) d[k] = bool(r[k], d[k]);
-  const old = r.rev !== d.rev; if (old) d.checkpoints = true; // ajustes de antes de que los puntos de control vinieran activados
+  for (const k of ['bounceRing', 'vibra', 'wideWindow', 'raiders', 'ghost', 'colorblind', 'showFps', 'abreTodos'] as const) d[k] = bool(r[k], d[k]);
+  const old = r.rev !== d.rev;
   const ini = iniciales(r.iniciales); if (ini) d.iniciales = ini;
   d.lang = r.lang === 'es' || r.lang === 'en' ? r.lang : d.lang;
   d.quality = [-1, 0, 1, 2, 3, 4].includes(r.quality as number) ? r.quality as Settings['quality'] : d.quality;
@@ -57,7 +57,7 @@ function readRecord(id: string, raw: unknown): RunRecord | null {
   if (typeof r.time !== 'number' || !(r.time > 0)) return null;
   const rec: RunRecord = {
     time: r.time, fuel: num(r.fuel, 0, 0, 1e4), chain: num(r.chain, 0, 0, 1e4), shield: num(r.shield, 0, 0, 100),
-    medal: Math.round(num(r.medal, 0, 0, 4)) as RunRecord['medal'], assisted: bool(r.assisted, false), date: typeof r.date === 'string' ? r.date : '',
+    medal: Math.min(3, Math.round(num(r.medal, 0, 0, 4))) as RunRecord['medal'], assisted: bool(r.assisted, false), date: typeof r.date === 'string' ? r.date : '',
   };
   if (Array.isArray(r.ghost) && r.ghost.every(n => typeof n === 'number' && Number.isFinite(n))) rec.ghost = r.ghost as number[];
   const m = num(r.mapa, 1, 1, 999); if (m > 1) rec.mapa = m; if (m !== rev(id)) { rec.retirada = true; delete rec.ghost; }
@@ -76,8 +76,9 @@ export const abierto = (s: Store, id: string) => s.settings.abreTodos || s.abier
 export function loadStore(): Store {
   let raw: Obj = {};
   try { const p = obj(JSON.parse(localStorage.getItem(KEY) ?? 'null')); if (p.v === VERSION) raw = p; } catch { /* datos corruptos o sin acceso: se parte de cero */ }
-  const best: Store['best'] = {};
-  for (const [id, v] of Object.entries(obj(raw.best))) { const r = readRecord(id, v); if (r) best[id] = r; }
+  const lee = (v: unknown) => { const o: Store['best'] = {}; for (const [id, q] of Object.entries(obj(v))) { const r = readRecord(id, q); if (r) o[id] = r; } return o; };
+  const best = lee(raw.best), alas = new Set(Array.isArray(raw.alas) ? raw.alas.filter((q): q is string => typeof q === 'string') : []);
+  for (const [id, v] of Object.entries(obj(raw.best))) if (best[id] && obj(v).medal === 4) alas.add(id); // los platinos ganados antes
   const settings = readSettings(raw.settings);
   const forced = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('lang') : null;
   if (forced === 'es' || forced === 'en') settings.lang = forced;
@@ -85,16 +86,16 @@ export function loadStore(): Store {
   const atajos: Record<string, number[]> = {}; for (const [id, v] of Object.entries(obj(raw.atajos))) if (Array.isArray(v)) { const n = v.filter((q): q is number => Number.isInteger(q) && q > 0 && q < 100); if (n.length) atajos[id] = [...new Set(n)]; }
   const unlocked = Math.floor(num(raw.unlocked, 1, 1, 999)), ya = Array.isArray(raw.abiertos) ? raw.abiertos.filter((q): q is string => typeof q === 'string') : null;
   const abiertos = abreCadena([...(ya ?? []), ...deAntes(unlocked, ya ? [] : Object.keys(best))]); // con la lista ya escrita, los récords no abren nada: puede haber uno de un reto en un mapa cerrado
-  return { settings, best, unlocked, abiertos, huida: leeHuida(raw.huida), huidaLarga: leeHuida(raw.huidaLarga), viaje: leeHuida(raw.viaje), dia: leeDia(raw.dia), partida: leePartida(raw.partida), atajos, trofeos: leeTrofeos(raw.trofeos) };
+  return { settings, best, rush: lee(raw.rush), tres: lee(raw.tres), alas: [...alas], modo: raw.modo === 1 || raw.modo === 2 ? raw.modo : 0, unlocked, abiertos, huida: leeHuida(raw.huida), huidaLarga: leeHuida(raw.huidaLarga), viaje: leeHuida(raw.viaje), dia: leeDia(raw.dia), partida: leePartida(raw.partida), atajos, trofeos: leeTrofeos(raw.trofeos) };
 }
 
 /** Al ensayar un tramo suelto (`?nivel=1&en=4200`, solo en local) no se guardan tiempos, medallas ni desbloqueos; los ajustes, sí. */
 export const ensayo = { on: false };
 export function saveStore(s: Store): void {
   if (ensayo.on) { const g = loadStore(); g.settings = s.settings; s = g; }
-  const put = (best: Store['best']) => localStorage.setItem(KEY, JSON.stringify({ v: VERSION, settings: s.settings, best, unlocked: s.unlocked, abiertos: s.abiertos, huida: s.huida, huidaLarga: s.huidaLarga, viaje: s.viaje, dia: s.dia, partida: s.partida, atajos: s.atajos, trofeos: s.trofeos }));
-  try { put(s.best); } catch {
+  const put = (de: (m: Store['best']) => Store['best']) => localStorage.setItem(KEY, JSON.stringify({ v: VERSION, settings: s.settings, best: de(s.best), rush: de(s.rush), tres: de(s.tres), alas: s.alas, modo: s.modo, unlocked: s.unlocked, abiertos: s.abiertos, huida: s.huida, huidaLarga: s.huidaLarga, viaje: s.viaje, dia: s.dia, partida: s.partida, atajos: s.atajos, trofeos: s.trofeos }));
+  try { put((m) => m); } catch {
     // sin espacio: se sacrifican los fantasmas antes que los récords
-    try { put(Object.fromEntries(Object.entries(s.best).map(([k, r]) => [k, { ...r, ghost: undefined }]))); } catch { /* almacenamiento no disponible */ }
+    try { put((m) => Object.fromEntries(Object.entries(m).map(([k, r]) => [k, { ...r, ghost: undefined }]))); } catch { /* almacenamiento no disponible */ }
   }
 }

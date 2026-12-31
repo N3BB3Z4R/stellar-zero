@@ -30,4 +30,4 @@ const MEDIA = [97, 80, 62] as const;
 export function medallas(lv: Level): [number, number, number] { let m = hechas.get(lv); if (!m) hechas.set(lv, (m = lv.perfil ? [lv.length / MEDIA[0], lv.length / MEDIA[1], lv.length / MEDIA[2]] : [crucero(lv, RITMO.oro) - premio(lv) / 2, crucero(lv, RITMO.plata) * 1.02, crucero(lv, RITMO.bronce) * 1.03])); return m; }
 const hechas = new WeakMap<Level, [number, number, number]>();
 /** Una medalla ganada no se pierde: si cambian los tiempos a batir, se queda la mejor. */
-export const conserva = (ganada: number | undefined, nueva: number) => Math.max(ganada ?? 0, nueva) as 0 | 1 | 2 | 3 | 4;
+export const conserva = (ganada: number | undefined, nueva: number) => Math.max(ganada ?? 0, nueva) as 0 | 1 | 2 | 3;

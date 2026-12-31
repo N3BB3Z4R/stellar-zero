@@ -2,7 +2,7 @@
 import * as THREE from 'three/webgpu';
 import type { Game } from '../game.ts';
 import { uFantasma } from '../render/ship.ts';
-import type { Reto } from './reto.ts';
+import type { Reto } from './reto.ts'; import { marcas } from './modos.ts';
 
 const MIO = new THREE.Color(0x9fd8ff), SUYO = new THREE.Color(1.6, 0.16, 1.45);
 export class Rival {
@@ -18,5 +18,5 @@ export class Rival {
   }
   fuera() { this.e.remove(); this.g.ui.ensayo = ''; this.g.rival = null; uFantasma.value.copy(MIO); }
 }
-/** Contra quién se corre esta vuelta: el del reto manda; si no, tu mejor vuelta. */
-export function contrario(g: Game): number[] | undefined { const G = g.rival?.ghost; uFantasma.value.copy(G ? SUYO : MIO); return G ?? (g.store.settings.ghost && !g.huida ? g.store.best[g.lv.id]?.ghost : undefined); }
+/** Contra quién se corre esta vuelta: el del reto manda; si no, tu mejor vuelta en este modo. */
+export function contrario(g: Game): number[] | undefined { const G = g.rival?.ghost; uFantasma.value.copy(G ? SUYO : MIO); return G ?? (g.store.settings.ghost && !g.huida ? marcas(g.store, g.modo)[g.lv.id]?.ghost : undefined); }

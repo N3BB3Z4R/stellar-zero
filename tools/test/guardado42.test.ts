@@ -9,7 +9,7 @@ test('guardado antiguo: tiempos, medallas, fantasmas, atajos, récords y partida
   caja.set('stellar-zero:store', JSON.stringify({ v: 1, unlocked: 21, settings: { lang: 'es' }, best, atajos: { w1l1: [1], w5l2: [1] }, huida: corta, huidaLarga: larga, partida }));
   let s = loadStore();
   for (let vuelta = 0; vuelta < 2; vuelta++) {
-    assert.equal(s.settings.lang, 'es'); for (const id of ids) { const a = s.best[id]!, b = best[id]!; assert.deepEqual([a.time, a.ghost], [b.time, b.ghost], id); assert.ok(a.medal >= b.medal, id); assert.ok(s.abiertos.includes(id), id); }
+    assert.equal(s.settings.lang, 'es'); for (const id of ids) { const a = s.best[id]!, b = best[id]!; assert.deepEqual([a.time, a.ghost], [b.time, b.ghost], id); assert.equal(a.medal, Math.min(3, b.medal), id); assert.equal(s.alas.includes(id), b.medal === 4, `${id}: el platino de antes, oro y alas`); assert.ok(s.abiertos.includes(id), id); }
     assert.deepEqual(s.atajos, { w1l1: [1], w5l2: [1] }); assert.deepEqual(s.huidaLarga, larga); assert.deepEqual(s.huida, corta); assert.equal(s.viaje, undefined); assert.equal(s.partida?.tramo, 9); assert.equal(s.partida?.ruta, undefined);
     s.viaje = undefined; saveStore(s); s = loadStore();
   }

@@ -1,5 +1,8 @@
 /* Las caídas de la vuelta en un mapa suelto, en el borde del monitor trasero: solo la cuenta, sin amenaza. */
 .ec-hud .caidas { position: absolute; right: 1em; top: 70%; translate: 0 -100%; padding: .15em .8em .1em; font: 700 1.3em/1.2 var(--cond); font-stretch: 75%; white-space: nowrap; color: #ffd9b8; background: rgb(6 19 26 / .82); border-bottom: 3px solid #ffb38a; transform-origin: 100% 100%; }
 .ec-hud .caidas[hidden] { display: none; }
+/* Three Lives: una vida, un rombo */
+.ec-hud .caidas.vidas { display: flex; align-items: center; gap: .5em; padding: .35em .8em .3em; border-bottom-color: #f4efe2; color: #f4efe2; } .ec-hud .caidas.vidas[hidden] { display: none; } .ec-hud .caidas i { width: .72em; height: .72em; rotate: 45deg; border: 2px solid rgb(244 239 226 / .5); } .ec-hud .caidas i.si { background: #f4efe2; border-color: #f4efe2; }
+.ec-hud .caidas.ultima { border-bottom-color: #ff5a2a; } .ec-hud .caidas.ultima i.si { background: #ff5a2a; border-color: #ff5a2a; }
 .ec-hud .caidas.pop { animation: ec-ya 420ms cubic-bezier(.2, .9, .2, 1); }
 @media (prefers-reduced-motion: reduce) { .ec-hud .caidas.pop { animation: none; } }

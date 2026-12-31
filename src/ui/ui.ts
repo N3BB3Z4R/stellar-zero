@@ -1,8 +1,8 @@
 /** Interfaz DOM de Stellar Zero: menús, resultados y HUD mínimo. */
 import './ui.css';
-import { ATAJO, COSECHADORA, medal, NAVE_LADO, wordmark } from './art.ts';
+import { ATAJO, chapa, COSECHADORA, medal, NAVE_LADO, pieza, wordmark } from './art.ts';
 import { Cuenta, falta } from './cuenta.ts';
-import { alterna, gana } from '../run/trofeos.ts';
+import { alterna, gana } from '../run/trofeos.ts'; import { modoPara } from '../run/modos.ts'; import type { Chapa, Modo } from '../run/modos.ts';
 import { attackDiagram, crestDiagram, diagonalDiagram, driftDiagram, fuelDiagram, gateDiagram, harvesterDiagram, jumpDiagram, reboundDiagram, scrapDiagram, shieldDiagram, workshopDiagram } from './howto.ts';
 import type { Diagram } from './howto.ts';
 import { T } from '../sim/tuning.ts';
@@ -10,8 +10,8 @@ import { getLang, L, levelHint, levelName, setLang } from './i18n.ts';
 import { abierto, defaultSettings, saveStore, vigente } from './store.ts';
 import type { Settings, Store } from './store.ts';
 
-export interface RunResult { /** Veredicto y botón de los retos por enlace. */ reto?: FichaReto; levelIndex: number; time: number; fuel: number; chain: number; shield: number; medal: 0 | 1 | 2 | 3 | 4; /** Veces que se ha caído en la vuelta. */ caidas: number; medals: [number, number, number]; record: boolean; assisted: boolean; prevBest?: number; /** La del gran momento de esta vuelta. */ foto?: Foto | null; /** Las que esta medalla abre en La Huida. */ piezas?: ModId[] }
-export interface UiCallbacks { photo(): void; play(levelIndex: number): void; resume(): void; restart(): void; quit(): void; settings(s: Settings): void; preview(levelIndex: number): void; /** Se ha puesto o quitado un trofeo. */ trofeo(): void; /** Pantalla de entrada de La Huida. */ huida(): void; sound(k: 'move' | 'ok' | 'back'): void; firstGesture(): void }
+export interface RunResult { /** Veredicto y botón de los retos por enlace. */ reto?: FichaReto; levelIndex: number; time: number; fuel: number; chain: number; shield: number; medal: 0 | 1 | 2 | 3; modo: Modo; /** La chapa del mapa como queda y como estaba. */ chapa: Chapa; chapaAntes: Chapa; /** Sin caídas y sin ayudas. */ limpia: boolean; /** Modo que esta vuelta acaba de abrir. */ abre?: Modo; /** Veces que se ha caído en la vuelta. */ caidas: number; medals: [number, number, number]; record: boolean; assisted: boolean; prevBest?: number; /** La del gran momento de esta vuelta. */ foto?: Foto | null; /** Las que esta medalla abre en La Huida. */ piezas?: ModId[] }
+export interface UiCallbacks { photo(): void; play(levelIndex: number, modo?: Modo): void; resume(): void; restart(): void; quit(): void; settings(s: Settings): void; preview(levelIndex: number): void; /** Se ha puesto o quitado un trofeo. */ trofeo(): void; /** Pantalla de entrada de La Huida. */ huida(): void; sound(k: 'move' | 'ok' | 'back'): void; firstGesture(): void }
 /** `sections` (opcional): metros donde empieza cada tramo, para las marcas de la línea de progreso. */
 /** `index`: número fijo del mapa (`TODOS`); `world`, índice de código de su mundo. La lista de la interfaz va en el orden del viaje, tres por mundo. */
 export interface LevelInfo { index: number; world: number; id: string; name: string; hint: string; length: number; sections?: number[]; /** Tiempos de oro, plata y bronce. */ medals?: [number, number, number]; /** Cuántos atajos tiene. */ atajos?: number; /** Primer consejo del mapa: en la entrada sale en vez de `hint`. */ aviso?: string }
@@ -162,7 +162,7 @@ export class Ui {
     s.innerHTML = `<div class="ec-title">${wordmark()}<nav class="ec-menu"></nav></div><p class="ec-pista" role="status"></p>${this.legend(L.legend.choose, '')}`; this.conMando();
     const nav = this.q('.ec-menu');
     this.menu(nav, [
-      [played ? L.menu.resume : L.menu.start, lv ? `${numeroDe(lv.world)}·${this.levels.indexOf(lv) % 3 + 1}  ${levelName(lv.id, lv.name)}` : '', () => this.play(i)],
+      [played ? L.menu.resume : L.menu.start, lv ? `${numeroDe(lv.world)}·${this.levels.indexOf(lv) % 3 + 1}  ${levelName(lv.id, lv.name)}` : '', () => this.play(i, lv ? modoPara(this.store, lv.id, this.store.modo) : 0)],
       [L.run.title, this.recordHuida(), () => this.cb.huida()],
       [L.menu.levels, '', () => this.showLevelSelect()],
       [L.menu.settings, '', () => this.showSettings('title')],
@@ -174,7 +174,7 @@ export class Ui {
   showLevelSelect(world?: number): void {
     const s = this.open('levels'), cur = this.current, en = world === undefined || !cur || !this.nivel(cur.index) ? this.sigue() : cur.index; // al volver de un nivel, en él: ya está montado
     this.onBack = () => this.showTitle();
-    const v = viaje({ s, store: this.store, levels: this.levels, en, sigue: this.sigue(), banda: bandaHuida(this.recordHuida()), quieto: this.reduced.matches, item: (e, it, paso) => this.item(e, it, paso), foco: (e, son) => this.focusEl(e, son), volver: () => this.showTitle(), huida: () => this.cb.huida(), juega: i => this.play(i), niega: e => this.deny(e), mira: i => this.cb.preview(i), tinta: w => this.setWorld(w), suena: () => this.cb.sound('move'), sucio: () => { this.sucio = true; }, trofeo: n => { if (alterna(this.store.trofeos, n)) { this.sucio = true; this.guarda(); this.cb.trofeo(); } }, queda: lv => this.queda(lv), vistos: lv => this.vistos(lv), todos: esLocal(location.hostname) ? () => { const st = this.store.settings; st.abreTodos = !st.abreTodos; saveStore(this.store); } : undefined });
+    const v = viaje({ s, store: this.store, levels: this.levels, en, sigue: this.sigue(), banda: bandaHuida(this.recordHuida()), quieto: this.reduced.matches, item: (e, it, paso) => this.item(e, it, paso), foco: (e, son) => this.focusEl(e, son), volver: () => this.showTitle(), huida: () => this.cb.huida(), juega: (i, m) => this.play(i, m), niega: e => this.deny(e), mira: i => this.cb.preview(i), tinta: w => this.setWorld(w), suena: () => this.cb.sound('move'), sucio: () => { this.sucio = true; }, trofeo: n => { if (alterna(this.store.trofeos, n)) { this.sucio = true; this.guarda(); this.cb.trofeo(); } }, queda: lv => this.queda(lv), vistos: lv => this.vistos(lv), todos: esLocal(location.hostname) ? () => { const st = this.store.settings; st.abreTodos = !st.abreTodos; saveStore(this.store); } : undefined });
     this.grid = v.filas; this.onTab = v.pestana; this.mueve = v.mueve; v.empieza();
   }
 
@@ -241,7 +241,7 @@ export class Ui {
       segs.forEach((e, i) => e.addEventListener('click', ev => { ev.stopPropagation(); this.cb.sound('ok'); apply(i); }));
       show();
     };
-    type Flag = 'bounceRing' | 'vibra' | 'wideWindow' | 'rapido' | 'checkpoints' | 'raiders' | 'ghost' | 'colorblind' | 'showFps' | 'abreTodos';
+    type Flag = 'bounceRing' | 'vibra' | 'wideWindow' | 'raiders' | 'ghost' | 'colorblind' | 'showFps' | 'abreTodos';
     const flag = (label: string, help: string, k: Flag, noMedal = false) =>
       choice(label + (noMedal ? `<b class="ec-tag">${T_.noMedal}</b>` : ''), help, [T_.no, T_.yes], () => +st[k], i => { st[k] = !!i; });
 
@@ -262,8 +262,7 @@ export class Ui {
       flag(...T_.colorblind, 'colorblind');
     } else if (tab === 2) {
       flag(...T_.wideWindow, 'wideWindow', true);
-      flag(...T_.rapido, 'rapido');
-      flag(...T_.checkpoints, 'checkpoints'); flag(...T_.raiders, 'raiders'); flag(...T_.abreTodos, 'abreTodos');
+      flag(...T_.raiders, 'raiders', true); flag(...T_.abreTodos, 'abreTodos');
     } else if (tab === 3) {
       for (const k of ['master', 'engine', 'music', 'fx'] as const) slider(T_.volumes[k], T_.volumeHelp, () => st.volumes[k], v => { st.volumes[k] = v; }, 0, 1, 0.1);
     } else {
@@ -333,23 +332,26 @@ export class Ui {
     if (lv) { this.current = lv; this.setWorld(lv.world); }
     this.lockUntil = performance.now() + 600; // que un salto apurado no pulse ningún botón
     const names = [L.medals.gold, L.medals.silver, L.medals.bronze], R = L.result;
-    const cuts = `<li class="${r.medal === 4 ? 'got top' : ''}">${medal(r.medal === 4 ? 4 : 0)}<span>${L.medals.platinum}</span><small>${R.platino}</small></li>` + r.medals.map((t, i) => {
+    const MM = L.modos, sello = r.modo === 1 ? 'rush' : r.modo === 2 ? 'tres' : null, fila = (k: 'rush' | 'tres' | 'alas', got: boolean) => `<li class="${got ? 'got' : ''}${got && k === sello ? ' top' : ''}">${pieza(k)}<span>${MM.parte[k]}</span><small>${MM.como[k]}</small></li>`;
+    const cuts = (sello ? fila(sello, !r.assisted) : '') + fila('alas', r.limpia) + (sello ? '' : r.medals.map((t, i) => {
       const got = !r.assisted && r.time <= t;
       return `<li class="${got ? 'got' : ''}${!r.assisted && r.medal === 3 - i ? ' top' : ''}">${medal(got ? 3 - i : 0)}<span>${names[i]}</span><b>${clock(t)}</b></li>`;
-    }).join('');
+    }).join(''));
     const d = r.prevBest !== undefined ? r.time - r.prevBest : null;
     const stat = (label: string, value: string, goal: string, got?: boolean) =>
       `<div class="stat${got ? ' got' : ''}"><dt>${label}</dt><dd>${value}</dd><small>${got === undefined ? '' : got ? '◆ ' : '◇ '}${goal}</small></div>`;
     const K = this.cuenta, hay = lv?.atajos ?? 0, van = K.atajos.size;
     s.innerHTML = `<div class="ec-rep"><i></i>${L.replay}</div><div class="ec-side ec-result">
-      <div class="meta">${lv ? `<span>${L.levels.world(numeroDe(lv.world))}</span><span>${esc(levelName(lv.id, lv.name))}</span>` : ''}<span>${R.finish}</span></div>
-      <div class="time">${clock(r.time)}</div>
-      <div class="tags">${r.record ? `<b class="rec">${R.record}</b>` : ''}${d !== null ? `<span class="${d <= 0 ? 'bien' : 'mal'}">${R.versus(`<b>${delta(d)}</b>`)}</span>` : ''}${r.assisted ? `<b class="ec-tag">${R.assisted}</b>` : ''}</div>
+      <div class="meta">${lv ? `<span>${L.levels.world(numeroDe(lv.world))}</span><span>${esc(levelName(lv.id, lv.name))}</span>` : ''}<span>${sello ? MM.nombre[r.modo] : R.finish}</span></div>
+      <div class="marca"><div class="time">${clock(r.time)}</div>${chapa(r.chapa, 'grande', r.chapaAntes)}</div>
+      <div class="tags">${r.record ? `<b class="rec">${R.record}</b>` : ''}${d !== null ? `<span class="${d <= 0 ? 'bien' : 'mal'}">${R.versus(`<b>${delta(d)}</b>`)}</span>` : ''}${r.assisted ? `<b class="ec-tag">${R.assisted}</b>` : ''}${r.abre ? `<b class="abre">${pieza(r.abre === 1 ? 'rush' : 'tres')}${MM.nuevo(MM.nombre[r.abre]!)}</b>` : ''}</div>
       ${r.reto?.html ?? ''}<ul class="cuts">${cuts}</ul>${avisoPiezas(r.piezas ?? [])}${K.cerca === undefined ? '' : this.caza(Math.max(1, Math.round(K.cerca)))}
       <dl class="stats">${stat(R.tank, String(Math.round(r.fuel)), R.tankGoal, r.fuel >= 25)}${stat(R.chain, '×' + r.chain, R.chainGoal, r.chain >= 3)}${stat(R.shield, L.pct(Math.round(r.shield)), R.shieldGoal, r.shield >= T.shield)}${stat(R.caidas, String(r.caidas), R.caidasMeta, r.caidas === 0)}${stat(R.derribos, String(K.derribos), R.derribosDe)}${hay ? stat(R.atajos, L.levels.deAtajos(van, hay), van >= hay ? R.atajosTodos : R.atajosFaltan(hay - van), van >= hay) : ''}</dl>
       <nav class="ec-menu row"></nav>${r.reto?.boton ? '<p class="rt-copia" role="status"></p>' : ''}</div>${this.legend(L.legend.choose, L.legend.levels)}`;
     const list: [string, string, () => void][] = [[R.again, '', () => this.restart()], [L.menu.levels, '', () => this.quit()]];
-    if (r.reto?.boton) list.splice(r.reto.html ? 0 : 1, 0, r.reto.boton); if (next && abierto(this.store, next.id)) list.unshift([R.next, '', () => this.play(next.n)]);
+    if (r.reto?.boton) list.splice(r.reto.html ? 0 : 1, 0, r.reto.boton);
+    const sube = r.abre ?? (r.reto?.html ? undefined : r.modo === 0 && !r.chapa.rush ? 1 : r.modo === 1 && !r.chapa.tres ? 2 : undefined); if (sube && lv && modoPara(this.store, lv.id, sube) === sube) list.unshift([MM.juega(MM.nombre[sube]!), '', () => this.play(r.levelIndex, sube)]); // el escalón que le falta a este mapa
+    if (next && abierto(this.store, next.id)) list.unshift([R.next, '', () => this.play(next.n, modoPara(this.store, next.id, r.modo))]);
     this.onBack = () => this.quit();
     this.menu(this.q('.ec-menu'), list, true);
     if (r.foto) { const b = revela(this.q('.ec-result'), r.foto, lv ? levelName(lv.id, lv.name) : '', lv?.id ?? ''); this.item(b.boton, { ok: b.guarda }); this.grid[0]!.push(b.boton); }
@@ -394,7 +396,7 @@ export class Ui {
   }
   /** El cartel de la salida y la barra del turbo. */ salida!: Salida;
   private tablero!: Tablero;
-  /** Caídas de la vuelta en un mapa suelto. Con `golpe`, acaba de haber una. */ caidas(n: number, golpe = false): void { this.tablero.pon(n, golpe); }
+  /** Caídas de la vuelta en un mapa suelto. Con `golpe`, acaba de haber una. */ caidas(n: number, golpe = false, quedan?: number): void { this.tablero.pon(n, golpe, quedan); }
 
   /** Tramos que exigen velocidad: el aviso sale bajo la brújula y se pone verde al alcanzarla. */
   private sprints: { s0: number; e: number; s1: number; v: number }[] = [];
@@ -470,11 +472,11 @@ export class Ui {
     e.setAttribute('aria-hidden', 'true'); u.root.classList.add('previa'); setTimeout(() => { u.root.classList.remove('previa'); e.remove(); }, 800);
   }
 
-  death(kind: 'choque' | 'caida' | 'vacio' | 'cazado', progress: number, attempts: number): void {
+  death(kind: 'choque' | 'caida' | 'vacio' | 'cazado', progress: number, nota = ''): void {
     const p = Math.min(1, Math.max(0, progress));
-    this.deathEl.innerHTML = `<b>${L.death[kind]}</b><div class="line"><i style="left:${p * 100}%"></i></div><span>${L.pct(Math.round(p * 100))}</span>${attempts ? `<span>${L.hud.attempt(attempts)}</span>` : ''}`;
+    this.deathEl.innerHTML = `<b>${L.death[kind]}</b><div class="line"><i style="left:${p * 100}%"></i></div><span>${L.pct(Math.round(p * 100))}</span>${nota ? `<span class="nota">${nota}</span>` : ''}`; this.deathEl.classList.toggle('larga', !!nota);
     this.hud.cab.death = p;
-    this.flash(this.deathEl, 460);
+    this.flash(this.deathEl, nota ? 1500 : 460);
   }
 
   private flash(e: HTMLElement, ms: number): void {
@@ -671,7 +673,7 @@ export class Ui {
     if (changed && this.screen === 'settings') this.showSettings(this.from, 0, 2);
   }
   private deny(e: HTMLElement): void { e.classList.remove('deny'); void e.offsetWidth; e.classList.add('deny'); }
-  private play(i: number): void { const lv = this.nivel(i); if (!lv) return; this.current = lv; this.hideAll(); this.cb.play(i); }
+  private play(i: number, modo: Modo = 0): void { const lv = this.nivel(i); if (!lv) return; this.current = lv; this.hideAll(); this.cb.play(i, modo); }
   private restart(): void { this.hideAll(); this.cb.restart(); }
   private quit(): void { if (!this.enHuida) this.showLevelSelect(this.current?.world); this.cb.quit(); }
 }

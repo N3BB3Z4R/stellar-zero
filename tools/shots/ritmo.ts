@@ -7,11 +7,11 @@ const donde = () => p.evaluate(() => { const g = (window as any).__ec; return `m
 if (await p.evaluate(() => (window as any).__ec.mode === 'pause')) await p.evaluate(() => (window as any).__ec.resume()); await p.keyboard.down('ArrowUp'); await p.waitForFunction(() => (window as any).__ec.mode === 'run', undefined, { timeout: 15000 }).catch(async () => console.log('NO SALE', await donde()));
 // sin robot, que iría al 100 %: se la lleva en volandas por el centro para que no muera, con las vidas llenas
 await p.evaluate(() => { let y = 0; const g = (window as any).__ec, f = () => { if (g.huida && g.huida.vidas > 0) g.huida.vidas = 3; const st = g.st; if (g.mode === 'run') { const b = g.lv.blocks.find((q: any) => q.role === 'floor' && q.s0 <= st.s && q.s1 > st.s && (q.x0 + q.x1) / 2 < 12 && q.x1 > 0); if (b) y += (b.y0 - y) * 0.1; st.y = y + 2.2; st.x = st.vx = st.vy = 0; st.mode = 1; st.fuel = 90; st.shield = 100; } requestAnimationFrame(f); }; f(); });
-const mide = async (rapido: boolean, s: number) => {
-  await p.evaluate((r) => { (window as any).__ec.store.settings.rapido = r; }, rapido);
+const mide = async (rush: boolean, s: number) => {
+  await p.evaluate((r) => { (window as any).__ec.modo = r ? 1 : 0; }, rush);
   const n = Math.ceil(s / 5); for (let k = 0; k < n; k++) {
     const r = await p.evaluate(() => new Promise<string>((ok) => { const g = (window as any).__ec; let t0 = 0, s0 = 0, n = 0, u = 0, cuenta = 0, juego = 0, paradas = 0, vueltas = g.attempts; const E: number[] = []; const paso = (t: number) => { if (!t0) t0 = t; if (u && g.st.t > s0) juego += g.st.t - s0; s0 = g.st.t; const a = g.audio; if (g.mode === 'run' && a.music && a.ctx.state === 'running' && a.tempo === a.paso) E.push(a.ctx.currentTime - a.latency() - a.origin - (g.st.t + g.acc) / a.paso); if (u && g.mode !== 'done') cuenta += Math.min((t - u) / 1000, 0.1); u = t; n++; if (g.mode !== 'run') paradas++; if (t - (t0 || t) < 5000 && n < 1500) requestAnimationFrame(paso); else ok(JSON.stringify({ modo: g.mode, s: Math.round(g.st.s), ritmo: +(juego / ((t - t0) / 1000)).toFixed(3), contado: +(juego / cuenta).toFixed(3), fps: Math.round((n * 1000) / (t - t0)), bpm: a.music?.bpm, compas: a.compas, audio: a.ctx?.state, desfaseMinMedMax: E.length ? [Math.min(...E), E.sort((x, y) => x - y)[E.length >> 1]!, Math.max(...E)].map((x) => Math.round(x * 1000)) : null, fueraDeCarrera: paradas, vueltas: g.attempts - vueltas, t: +g.st.t.toFixed(1), huida: g.huida ? [g.huida.fase, g.huida.vidas] : null })); }; requestAnimationFrame(paso); }));
-    console.log(rapido ? 'rápido' : 'normal', r);
+    console.log(rush ? 'Rush' : 'Run', r);
   }
 };
 if (que === 'huida') await mide(false, +seg); else { await mide(false, +seg / 2); await mide(true, +seg / 2); }

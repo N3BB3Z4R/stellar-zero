@@ -1,25 +1,28 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict';
 import { LEVELS } from '../../src/levels/index.ts'; import { gates } from '../../src/render/street.ts'; import { aguanta, vuelta } from '../../src/run/vuelta.ts'; import { newState, step } from '../../src/sim/sim.ts';
-import { guardado } from '../bot/salidas.ts'; import { acerca, apremia, cayendo, decide, limpio, medallaDe, nueva, salta, vigila } from '../../src/run/caidas.ts';
+import { guardado } from '../bot/salidas.ts'; import { acerca, cayendo, decide, limpia, limpio, medallaDe, nueva, quedan, salta, vigila } from '../../src/run/caidas.ts';
 import { conserva } from '../../src/levels/medallas.ts'; import { sitio } from '../../src/run/caza.ts'; import { puntosDe } from '../../src/run/mods.ts'; import { falta, merecida } from '../../src/ui/cuenta.ts';
-const S = { checkpoints: true, raiders: true, wideWindow: false };
+const S = { raiders: true, wideWindow: false }, trasCaer = (n: number) => { const c = nueva(); c.caidas = n; return c; };
 
-test('las caídas no tienen límite: al último control siempre; el mapa solo empieza otra vez si no hay ninguno al que volver', () => {
-  for (const raiders of [true, false]) { assert.equal(decide({ ...S, raiders }, true), 'vuelve'); assert.equal(decide({ ...S, raiders }, false), 'empieza'); for (const hay of [true, false]) assert.equal(decide({ ...S, raiders, checkpoints: false }, hay), 'empieza'); }
-  assert.deepEqual([apremia(S), apremia({ ...S, raiders: false }), apremia({ ...S, checkpoints: false })], [true, false, false]);
+test('en Run y Rush las caídas no tienen límite: al último control siempre; el mapa solo empieza otra vez si no hay ninguno al que volver', () => {
+  for (const m of [0, 1] as const) for (const n of [1, 3, 40]) { assert.equal(decide(m, trasCaer(n), true), 'vuelve'); assert.equal(decide(m, trasCaer(n), false), 'empieza'); assert.equal(quedan(m, trasCaer(n)), undefined); }
 });
-test('medallas: con caídas cuentan igual, el platino pide oro limpio y con enemigos, y las ayudas lo quitan todo', () => {
+test('en Three Lives la tercera caída devuelve a la salida', () => {
+  assert.deepEqual([0, 1, 2, 3, 4].map((n) => quedan(2, trasCaer(n))), [3, 2, 1, 0, 0]); assert.deepEqual([1, 2, 3].map((n) => decide(2, trasCaer(n), true)), ['vuelve', 'vuelve', 'empieza']); assert.equal(decide(2, trasCaer(1), false), 'empieza');
+});
+test('medallas: con caídas cuentan igual; las alas piden no caerse, a cualquier tiempo; las ayudas lo quitan todo', () => {
   const M = [60, 70, 80] as [number, number, number], con = (o: Partial<typeof S>, caidas = 0) => { const c = nueva(); vigila(c, { ...S, ...o }); vigila(c, S); c.caidas = caidas; return c; };
-  assert.equal(medallaDe(59, M, con({})), 4); assert.equal(medallaDe(59, M, con({}, 1)), 3); assert.equal(medallaDe(59, M, con({ raiders: false })), 3); assert.equal(medallaDe(59, M, con({ checkpoints: false })), 4);
+  assert.equal(medallaDe(59, M, con({})), 3); assert.equal(medallaDe(59, M, con({}, 9)), 3); assert.equal(medallaDe(59, M, con({ raiders: false })), 0);
+  assert.deepEqual([con({}), con({}, 1), con({ raiders: false }), con({ wideWindow: true })].map(limpia), [true, false, false, false]);
   assert.equal(medallaDe(65, M, con({})), 2); assert.equal(medallaDe(75, M, con({}, 3)), 1); assert.equal(medallaDe(81, M, con({})), 0); assert.equal(medallaDe(59, M, con({ wideWindow: true })), 0);
 });
-test('lo ganado no se pierde: el platino se conserva, vale los mismos puntos que el oro y las marcas viejas siguen', async () => {
-  assert.equal(conserva(4, 1), 4); assert.equal(conserva(3, 4), 4); assert.equal(conserva(undefined, 2), 2); assert.equal(merecida(99, [60, 70, 80], 4), 4); assert.equal(falta(99, [60, 70, 80], 4), null);
-  assert.equal(puntosDe({ a: { medal: 4 }, b: { medal: 3 }, c: { medal: 1 } }), 7);
+test('lo ganado no se pierde: el platino de antes se lee como oro y alas, y las marcas viejas siguen', async () => {
+  assert.equal(conserva(3, 1), 3); assert.equal(conserva(undefined, 2), 2); assert.equal(merecida(99, [60, 70, 80], 3), 3); assert.equal(falta(99, [60, 70, 80], 3), null);
+  assert.equal(puntosDe({ a: { medal: 3 }, b: { medal: 3 }, c: { medal: 1 } }), 7);
   const G = globalThis as unknown as { localStorage: unknown }, mem = new Map<string, string>(); G.localStorage = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v), removeItem: (k: string) => void mem.delete(k) };
-  const { loadStore, saveStore } = await import('../../src/ui/store.ts'), s = loadStore(), id = LEVELS[0]!().id, otro = LEVELS[1]!().id; assert.equal(s.settings.checkpoints, true, 'puntos de control, de serie');
-  s.best[id] = { time: 50, fuel: 9, chain: 1, shield: 25, medal: 4, assisted: false, date: '' }; s.best[otro] = { time: 70, fuel: 9, chain: 1, shield: 25, medal: 2, assisted: true, date: '' }; saveStore(s); const r = loadStore();
-  assert.equal(r.best[id]!.medal, 4); assert.equal(r.best[otro]!.medal, 2); assert.equal(r.best[otro]!.assisted, true);
+  const { loadStore, saveStore } = await import('../../src/ui/store.ts'), s = loadStore(), id = LEVELS[0]!().id, otro = LEVELS[1]!().id;
+  s.best[id] = { time: 50, fuel: 9, chain: 1, shield: 25, medal: 4 as 3, assisted: false, date: '' }; s.best[otro] = { time: 70, fuel: 9, chain: 1, shield: 25, medal: 2, assisted: true, date: '' }; saveStore(s); const r = loadStore();
+  assert.equal(r.best[id]!.medal, 3); assert.deepEqual(r.alas, [id]); saveStore(r); assert.deepEqual([loadStore().best[id]!.medal, loadStore().alas], [3, [id]]); assert.equal(r.best[otro]!.medal, 2); assert.equal(r.best[otro]!.assisted, true);
 });
 test('la máquina se acerca con cada caída seguida, nunca más que a quien va despacio, y a partir de la tercera ya no', () => {
   for (const v of [30, 45, 60, 75, 90]) { const d = [0, 1, 2, 3].map((n) => acerca(sitio(v), n)); assert.equal(d[0], sitio(v)); for (let i = 1; i < 4; i++) assert.ok(d[i]! <= d[i - 1]! && d[i]! >= 26, `${v}: ${d}`); for (const n of [4, 40]) assert.equal(acerca(sitio(v), n), d[3]); } assert.ok(acerca(sitio(75), 3) < 60);

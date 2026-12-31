@@ -1,21 +1,23 @@
-// Las caídas de un mapa suelto: qué pasa tras cada una y qué quita el platino. No tienen límite: se vuelve al último control con el reloj en marcha, y ese es todo el castigo. Solo cuentas: la vista y el juego preguntan aquí. En La Huida sí hay vidas, y las lleva huida.ts.
+// Las caídas de un mapa suelto: qué pasa tras cada una y qué quita las alas de su chapa. En Run y en Rush no tienen límite: se vuelve al último control con el reloj en marcha, y ese es todo el castigo. En Three Lives, la tercera devuelve a la salida. Solo cuentas: la vista y el juego preguntan aquí. En La Huida las vidas las lleva huida.ts.
+import { type Modo, VIDAS } from './modos.ts';
 /** Lo que se necesita saber de los ajustes. */
-export interface Reglas { checkpoints: boolean; raiders: boolean; wideWindow: boolean }
-/** La vuelta en curso, desde la salida: caídas, cuántas van seguidas sin cruzar un control, si ha tenido alguna ayuda y si los enemigos no se han apagado en ningún momento. */
-export interface Vuelta { caidas: number; seguidas: number; ayudas: boolean; enemigos: boolean }
-export const nueva = (): Vuelta => ({ caidas: 0, seguidas: 0, ayudas: false, enemigos: true });
-/** Se mira durante toda la vuelta: quitar una ayuda o encender los enemigos a mitad no borra lo que ya se ha corrido. */
-export function vigila(c: Vuelta, S: Reglas): void { if (S.wideWindow) c.ayudas = true; if (!S.raiders) c.enemigos = false; }
-/** ¿Gana terreno la máquina con cada caída? Hace falta que la haya y un sitio al que volver. */
-export const apremia = (S: Reglas) => S.raiders && S.checkpoints;
-/** Tras una caída: al último control cruzado, las veces que haga falta y con el reloj en marcha. Si no hay ninguno al que volver, el mapa empieza otra vez, con el reloj a cero. */
-export const decide = (S: Reglas, hayControl: boolean): 'vuelve' | 'empieza' => (S.checkpoints && hayControl ? 'vuelve' : 'empieza');
+export interface Reglas { raiders: boolean; wideWindow: boolean }
+/** La vuelta en curso, desde la salida: caídas, cuántas van seguidas sin cruzar un control y si ha tenido alguna ayuda (la ventana ampliada o ir sin enemigos). */
+export interface Vuelta { caidas: number; seguidas: number; ayudas: boolean }
+export const nueva = (): Vuelta => ({ caidas: 0, seguidas: 0, ayudas: false });
+/** Se mira durante toda la vuelta: quitar una ayuda a mitad no borra lo que ya se ha corrido con ella. */
+export function vigila(c: Vuelta, S: Reglas): void { if (S.wideWindow || !S.raiders) c.ayudas = true; }
+/** Caídas que quedan antes de volver a la salida; sin límite, nada. */
+export const quedan = (modo: Modo, c: Vuelta): number | undefined => (modo === 2 ? Math.max(0, VIDAS - c.caidas) : undefined);
+/** Tras una caída: al último control cruzado, con el reloj en marcha. Si no hay ninguno al que volver, o si en Three Lives era la última, el mapa empieza otra vez con el reloj a cero. */
+export const decide = (modo: Modo, c: Vuelta, hayControl: boolean): 'vuelve' | 'empieza' => (hayControl && quedan(modo, c) !== 0 ? 'vuelve' : 'empieza');
 /** Segundos que se ve cada final antes de volver. El reloj de la carrera los cuenta. */
 export const espera = (cazado: boolean, dead: number) => (cazado ? 1.15 : dead === 2 ? 0.7 : 0.75);
 
-export const PLATINO = 4;
-/** Medalla de una vuelta: 4 platino, 3 oro, 2 plata, 1 bronce. El platino es el oro sin caerse ni una vez y con los enemigos encendidos. */
-export const medallaDe = (t: number, m: readonly [number, number, number], c: Vuelta): 0 | 1 | 2 | 3 | 4 => (c.ayudas ? 0 : t <= m[0] ? (c.caidas === 0 && c.enemigos ? PLATINO : 3) : t <= m[1] ? 2 : t <= m[2] ? 1 : 0);
+/** Medalla de una vuelta de Run: 3 oro, 2 plata, 1 bronce. Las caídas no la quitan: ya cuestan tiempo. */
+export const medallaDe = (t: number, m: readonly [number, number, number], c: Vuelta): 0 | 1 | 2 | 3 => (c.ayudas ? 0 : t <= m[0] ? 3 : t <= m[1] ? 2 : t <= m[2] ? 1 : 0);
+/** ¿Gana las alas? Acabar sin caerse ni una vez y sin ayudas, en cualquier modo y a cualquier tiempo. */
+export const limpia = (c: Vuelta) => !c.ayudas && c.caidas === 0;
 
 /** Lo cerca que se pone la máquina según las caídas seguidas en el mismo tramo; al cruzar un control vuelve a su sitio. Parte de la distancia de siempre, sin bajar del sitio que ya tenía quien va despacio. Es solo vista: la regla de los 250 (caza.ts) no lo mira. */
 export const CERCA = [1, 0.78, 0.58, 0.42] as const;
