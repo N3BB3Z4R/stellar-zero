@@ -7,7 +7,7 @@ import type { Propio, Sitio } from '../render/propio.ts';
 import { uFogCol, uFogD, uSun, uZen } from '../render/environment.ts';
 import { fbm, mulberry, ridge } from '../render/geo.ts';
 import { hielo as hieloHondo } from '../render/hielo.ts';
-import { shared } from '../render/shared.ts';
+import { shared } from '../render/shared.ts'; import { MOVIL } from '../render/movil.ts'; import { ruido, soloSi } from '../render/materiales-movil.ts';
 import { conLuz, montaSalon, uBoca, uDia, uMoja, uNoche } from './w2l3_salon.ts';
 import { materialTempano, tempanos } from './w2l3_tempanos.ts';
 import { BARCOS, CASCO } from '../levels/nuevos/w2l3.ts';
@@ -56,8 +56,8 @@ function materialChapa(gira: boolean) {
   m.colorNode = mix(conAire(col2), brilla, step(0.5, D.w)); return m;
 }
 /** Hielo viejo: azul hondo, vetas de aire, grietas blancas y la claridad que baja por donde la bóveda es fina (`aD.z`). */
-function pielHielo(P: V, N: V, claro: V, lago: V): V {
-  const dir = normalize(cameraPosition.sub(P)), a = mx_noise_float(P.mul(0.012)).toVar(), b = mx_noise_float(P.mul(vec3(0.05, 0.022, 0.05))).toVar(), e = mx_noise_float(P.mul(0.19)).toVar(), lej = length(cameraPosition.sub(P)).toVar(), ve = smoothstep(0.03, 0.002, abs(a.add(e.mul(0.05)).add(b.mul(0.12)))).mul(0.4).toVar(), ve2 = smoothstep(0.05, 0.004, abs(b.add(e.mul(0.16)).sub(0.12))).mul(smoothstep(500, 80, lej)).toVar();
+function pielHielo(P: V, N: V, claro: V, lago: V, e0?: V): V {
+  const dir = normalize(cameraPosition.sub(P)), a = mx_noise_float(P.mul(0.012)).toVar(), b = mx_noise_float(P.mul(vec3(0.05, 0.022, 0.05))).toVar(), e = (e0 ?? mx_noise_float(P.mul(0.19))).toVar(), lej = length(cameraPosition.sub(P)).toVar(), ve = smoothstep(0.03, 0.002, abs(a.add(e.mul(0.05)).add(b.mul(0.12)))).mul(0.4).toVar(), ve2 = smoothstep(0.05, 0.004, abs(b.add(e.mul(0.16)).sub(0.12))).mul(smoothstep(500, 80, lej)).toVar();
   const gr = claro.add(b.mul(0.3)).add(N.y.mul(0.14)).add(a.mul(0.18)).clamp(0, 1.4).toVar(), prof = mix(vec3(0.004, 0.028, 0.075), vec3(0.03, 0.27, 0.5), smoothstep(0, 0.5, gr)), c = mix(prof, vec3(0.42, 0.9, 1.1), smoothstep(0.42, 1.05, gr)).toVar(), fr = pow(max(dot(N, dir), 0).oneMinus(), 3), R = reflect(dir.negate(), N), bri = pow(max(dot(R, uSun), 0), 40);
   const nieve = smoothstep(0.55, 0.9, N.y.add(e.mul(0.3))).mul(lago.oneMinus()); const s = c.add(vec3(0.35, 0.8, 1).mul(ve.add(ve2.mul(0.3))).mul(gr.mul(0.6).add(0.1))).add(vec3(0.12, 0.4, 0.55).mul(fr).mul(gr.add(0.25))).add(vec3(0.6, 0.95, 1).mul(bri).mul(0.8)); return mix(s, vec3(0.3, 0.52, 0.68).mul(gr.mul(1.1).add(0.12)), nieve.mul(0.75));
 }
@@ -65,18 +65,25 @@ function pielHielo(P: V, N: V, claro: V, lago: V): V {
 function atrapados(p: V, lado: V): V {
   const x0 = p.x.add(lado.mul(170)), c = floor(x0.div(340)).toVar(), h = fract(sin(c.mul(37.7).add(lado.mul(11.3))).mul(4375.5)).toVar(), a = h.sub(0.5).mul(0.9).toVar(), X = x0.sub(c.add(0.5).mul(340)).toVar(), Y = p.y.sub(h.mul(46).sub(2)).toVar();
   const x = X.mul(a.cos()).add(Y.mul(a.sin())).toVar(), y = Y.mul(a.cos()).sub(X.mul(a.sin())).toVar(), t = x.div(78).toVar(), caja2 = (cx: number, cy: number, w: number, k: number): V => smoothstep(1.6, -1.6, max(abs(x.sub(cx)).sub(w), abs(y.sub(cy)).sub(k)));
+  const barco = () => {
   const quilla = pow(abs(t).min(1), 5).mul(15).sub(16), borda = t.mul(t).mul(5).add(1), casco = smoothstep(-1.6, 1.6, min(min(y.sub(quilla), borda.sub(y)), float(78).sub(abs(x))));
   const reja = (dx: number, dy: number): V => smoothstep(0.3, 0.18, abs(fract(x.div(dx)).sub(0.5))).mul(smoothstep(0.3, 0.18, abs(fract(y.div(dy)).sub(0.5)))), luces = max(max(caja2(24, 9, 14, 5), caja2(24, 18, 9, 3)).mul(reja(4.2, 5)), caja2(0, -4, 58, 1.6).mul(reja(9, 4))).mul(step(0.35, fract(sin(floor(x.div(4.2)).mul(7.1).add(floor(y.div(5)).mul(3.7)).add(c)).mul(917.3))));
   return vec2(max(max(casco, max(caja2(24, 7, 17, 8), caja2(24, 18, 11, 5))), max(max(caja2(34, 28, 4, 9), caja2(-18, 16, 1, 17)), max(caja2(-46, 13, 1, 14), caja2(-32, 25, 16, 0.6)))).clamp(0, 1), luces);
+  }; return MOVIL ? TSL.Fn(() => soloSi(max(abs(x).sub(80), abs(y.sub(9)).sub(30)).lessThan(0), () => vec4(barco(), 0, 0)))().xy : barco();
 }
 /** Lo que se ve por dentro del hielo: grietas, burbujas y los barcos atrapados al fondo, con el azul por grosor. Junto a la piel vieja, que da la forma de lejos. */
 function hondoHielo(u: V, piel: V, claro: V, lej: V, barcos: V | null, escala: number, k: number): V {
-  let luces: V = float(0); const I = hieloHondo({ u, escala, hondo: 3, pasos: 5, polvo: 0, rayas: 0.5, burbujas: 0, alcance: [420, 160], escarcha: 0.4, fondo: (p: V) => { const luz = vec3(0.75, 1.05, 1.1).mul(claro.mul(1.5).add(0.35)); if (barcos === null) return luz; const a = atrapados(p, barcos).toVar(); luces = a.y; return mix(luz, vec3(0.1, 0.03, 0.02), a.x.mul(0.96)); } });
+  let luces: V = float(0); const I = hieloHondo({ u, escala, hondo: 3, pasos: 5, cortes: 2, polvo: 0, rayas: 0.5, burbujas: 0, alcance: [420, 160], escarcha: 0.4, fondo: (p: V) => { const luz = vec3(0.75, 1.05, 1.1).mul(claro.mul(1.5).add(0.35)); if (barcos === null) return luz; const a = atrapados(p, barcos).toVar(); luces = a.y; return mix(luz, vec3(0.1, 0.03, 0.02), a.x.mul(0.96)); } });
   const luz = mix(vec3(0.3, 0.6, 0.85), vec3(1.1, 1.5, 1.7), claro.min(1)), forma = dot(piel, vec3(0.2, 0.5, 0.3)).mul(2.1).add(0.16).min(1.5).toVar(), c = I.em.mul(luz).mul(1.6).mul(forma).add(I.col.mul(luz).mul(I.claro).mul(0.4).mul(forma)).add(vec3(1, 0.62, 0.26).mul(luces).mul(0.9));
   return mix(piel, c.add(piel.mul(0.35)), smoothstep(520, 160, lej).mul(k));
 }
 function materialHielo() {
-  if (hielo) return hielo; const m = (hielo = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide })); m.name = 'cueva'; m.fog = false; const D: V = varying(attribute('aD', 'vec4')), P: V = positionWorld, n0: V = normalize(varying(attribute('normal', 'vec3'))), e = 1.4, h = (q: V): V => mx_noise_float(q.mul(vec3(0.11, 0.05, 0.11))), h0: V = h(P).toVar(), lej = length(cameraPosition.sub(P)), g = vec3(h(P.add(vec3(e, 0, 0))).sub(h0), h(P.add(vec3(0, e, 0))).sub(h0), h(P.add(vec3(0, 0, e))).sub(h0)), N = normalize(n0.sub(g.mul(smoothstep(600, 60, lej).mul(1.5)))).toVar();
+  if (hielo) return hielo; const m = (hielo = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide })); m.name = 'cueva'; m.fog = false;
+  if (MOVIL) { // las abolladuras y el grano, de una sola lectura
+    const D: V = varying(attribute('aD', 'vec4')), P: V = positionWorld, lej: V = length(cameraPosition.sub(P)).toVar(), R: V = ruido(D.xy.mul(0.11)).sub(0.5).toVar(), N: V = normalize(normalize(varying(attribute('normal', 'vec3'))).sub(R.xyz.mul(smoothstep(600, 60, lej).mul(1.3)))).toVar();
+    m.colorNode = conAire(hondoHielo(D.xy.toVar(), pielHielo(P, N, D.z, D.w, R.w.mul(1.7)), D.z, lej, varying(attribute('aC', 'vec4')).x, 5, 0.85), 0.75); return m;
+  }
+  const D: V = varying(attribute('aD', 'vec4')), P: V = positionWorld, n0: V = normalize(varying(attribute('normal', 'vec3'))), e = 1.4, h = (q: V): V => mx_noise_float(q.mul(vec3(0.11, 0.05, 0.11))), h0: V = h(P).toVar(), lej = length(cameraPosition.sub(P)), g = vec3(h(P.add(vec3(e, 0, 0))).sub(h0), h(P.add(vec3(0, e, 0))).sub(h0), h(P.add(vec3(0, 0, e))).sub(h0)), N = normalize(n0.sub(g.mul(smoothstep(600, 60, lej).mul(1.5)))).toVar();
   const u = varying(vec2(attribute('aD', 'vec4').x, attribute('aD', 'vec4').y)).toVar(), lado = varying(attribute('aC', 'vec4')).x; m.colorNode = conAire(hondoHielo(u, pielHielo(P, N, D.z, D.w), D.z, lej, lado, 5, 0.85), 0.75); return m;
 }
 /** Carámbanos: se sueltan al acercarse la nave a su metro y caen a peso. */

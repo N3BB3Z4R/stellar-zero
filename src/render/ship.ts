@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { glb as carga } from './glb.ts'; import { shared } from './shared.ts';
+import { glb as carga } from './glb.ts'; import { shared } from './shared.ts'; import { MOVIL } from './movil.ts'; import { piezas } from './peso.ts';
 import * as TSL from 'three/tsl';
 import { shipMask } from './pipeline.ts';
 import type { State } from '../sim/types.ts';
@@ -58,7 +58,7 @@ export class ShipView {
     });
     const H = hornea({ D, NB, C, I, otros: [P, N, A, S, M].map((a) => ({ a, w: a.length / n })) }, (i) => !crudo[i] && (M[i * 4 + 3] === 1 || M[i * 4 + 3] === 2 || M[i * 4 + 3] === PLACA), (i) => crudo[i] === 2), [hp, hn, ha, hs, hm] = H.otros.map((o) => o.a) as [Float32Array, Float32Array, Float32Array, Float32Array, Float32Array];
     const g = new THREE.BufferGeometry(), set = (nm: string, a: Float32Array, w: number) => g.setAttribute(nm, new THREE.BufferAttribute(a, w)); set('position', hp, 3); set('normal', hn, 3); set('color', H.C, 4); set('uv', new Float32Array((hp.length / 3) * 2), 2); set('aPart', ha, 3); set('aBind', H.D, 3); set('aSlot', hs, 4); set('aMore', hm, 4); g.setIndex(new THREE.BufferAttribute(H.I, 1));
-    const f = (this.fused = new THREE.Mesh(g)); f.frustumCulled = false; f.castShadow = f.receiveShadow = true; f.name = 'fused'; this.root.add(f); aligera(f, 0.03, { pos: 'aBind', parte: 'aPart' });
+    const f = (this.fused = new THREE.Mesh(g)); f.frustumCulled = false; f.castShadow = f.receiveShadow = true; f.name = 'fused'; this.root.add(f); if (MOVIL) piezas(g, 0.014, 'aBind', 'aPart'); aligera(f, MOVIL ? 0.06 : 0.03, { pos: 'aBind', parte: 'aPart' });
   }
   /** Chapa, óxido, goma, cristal, ledes, librea y quien pilota, todo en un sombreador. */
   private skin(mats: Materials, look?: WorldLook): THREE.Material {

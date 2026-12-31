@@ -8,7 +8,7 @@ import { sceneDepth, uDepthOn } from '../render/pipeline.ts';
 import { echaFuera, enVentana, pisaVentana } from '../render/ventana.ts';
 import type { Debris } from './extras.ts';
 import type { Particles } from './particles.ts';
-import { marcas } from '../render/huellas.ts';
+import { marcas } from '../render/huellas.ts'; import { MOVIL } from '../render/movil.ts';
 const { Fn, If, Discard, abs, atan, attribute, cameraFar, cameraNear, cameraProjectionMatrix, cameraViewMatrix, clamp, cos, dot, exp, float, floor, fract, int, length, log2, max, min, mix, mod, normalize, perspectiveDepthToViewZ, screenSize, screenUV, sin, smoothstep, step, texture, uniform, uniformArray, uv, varying, vec2, vec3, vec4 } = TSL as any;
 type V = any; type P3 = THREE.Vector3;
 /** Aire: bola, racimo (surtidores), vacio (sin gravedad) y humo. Suelo, con el pie en el punto dado: hongo, gasolina (llamarada baja) y llama (un fuego que prende, arde y se apaga). */
@@ -77,10 +77,10 @@ export class Blasts {
         const wm: V = mix(W0, W1, ft), qn: V = P.sub(vec2(0, wm.y)).div(wm.x), g1: V = D(qn.mul(0.42).add(sd), vs.z.sub(wm.x.mul(2).log2()).add(-1.2)).toVar(), g2: V = D(qn.mul(1.15).add(sd.yx), vs.z.sub(wm.x.mul(2).log2()).add(0.2)).toVar(), lay = int(vk), i1 = min(vf.x.add(1), F - 1);
         const at = (i: V, w: V, d: V): V => { const u: V = clamp(P.sub(vec2(0, w.y)).div(vec2(w.x, w.z).mul(2)).add(0.5).add(d), 0.004, 0.996); return vec2(mod(i, G), floor(i.div(G))).add(vec2(u.x, u.y.oneMinus())).div(G); }, S = (t: THREE.Texture, u: V): V => texture(t, u).depth(lay).level(0), mv = (i: V, w: V): V => S(TM, at(i, w, vec2(0))).xy.sub(0.502).mul(vf.z).div(vec2(w.x, w.z)), inb = (w: V) => { const r: V = abs(P.sub(vec2(0, w.y)).div(vec2(w.x, w.z))); return smoothstep(1, 0.93, max(r.x, r.y)); };
         // el grano deforma un poco la lectura: el borde se riza en vez de verse borroso
-        const wob: V = g1.xy.sub(0.5).mul(0.03).add(g2.xy.sub(0.5).mul(0.016)), u0: V = at(vf.x, W0, wob.sub(mv(vf.x, W0).mul(ft))).toVar(), u1: V = at(i1, W1, wob.add(mv(i1, W1).mul(ft.oneMinus()))).toVar(), b0 = inb(W0).mul(ft.oneMinus()), b1 = inb(W1).mul(ft), e: V = S(TE, u0).mul(b0).add(S(TE, u1).mul(b1)).toVar();
+        const wob: V = g1.xy.sub(0.5).mul(0.03).add(g2.xy.sub(0.5).mul(0.016)), u0: V = at(vf.x, W0, wob.sub(mv(vf.x, W0).mul(ft))).toVar(), u1: V | null = MOVIL ? null : at(i1, W1, wob.add(mv(i1, W1).mul(ft.oneMinus()))).toVar() /* en Móvil, un fotograma llevado por su movimiento en vez de dos fundidos: cinco lecturas menos */, b0 = MOVIL ? inb(W0) : inb(W0).mul(ft.oneMinus()), b1 = MOVIL ? float(0) : inb(W1).mul(ft), dos = (t: THREE.Texture): V => (u1 ? S(t, u0).mul(b0).add(S(t, u1).mul(b1)) : S(t, u0).mul(b0)), e: V = dos(TE).toVar();
         const gr: V = g1.z.mul(0.55).add(g2.z.mul(0.45)).toVar(), o: V = e.w.add(gr.sub(0.5).mul(e.w).mul(e.w.oneMinus()).mul(1.7)).clamp(0, 1).toVar(), h: V = e.z.mul(vc.x).mul(gr.mul(0.85).add(0.6)).toVar(), al: V = max(o.mul(vc.y), smoothstep(0.03, 0.3, h).mul(o)).clamp(0, 1).toVar();
         If(al.lessThan(0.004), () => { Discard(); });
-        const l: V = S(TL, u0).mul(b0).add(S(TL, u1).mul(b1)).toVar(), seis = (d: V): V => l.x.mul(max(d.x, 0)).add(l.y.mul(max(d.x.negate(), 0))).add(l.z.mul(max(d.y, 0))).add(l.w.mul(max(d.y.negate(), 0))).add(e.x.mul(max(d.z, 0))).add(e.y.mul(max(d.z.negate(), 0)));
+        const l: V = dos(TL).toVar(), seis = (d: V): V => l.x.mul(max(d.x, 0)).add(l.y.mul(max(d.x.negate(), 0))).add(l.z.mul(max(d.y, 0))).add(l.w.mul(max(d.y.negate(), 0))).add(e.x.mul(max(d.z, 0))).add(e.y.mul(max(d.z.negate(), 0)));
         // humo: sol, aire y el fogonazo más fuerte que tenga cerca, que lo enciende por su lado
         const alb: V = this.smoke.mul(vc.z).mul(gr.mul(0.7).add(0.65)), ar = mix(wm.w, float(0), smoothstep(0.1, 0.9, vc.w)), lit: V = alb.mul(uFogSun.mul(0.5).add(vec3(0.5)).mul(seis(S1)).mul(this.sunK).add(this.amb.mul(l.z.mul(0.62).add(l.x.add(l.y).mul(0.13)).add(e.x.mul(0.1))))).add(alb.add(0.04).mul(this.fire.mul(vec3(1, 0.9, 0.8))).mul(seis(S2).mul(S2.w).add(ar.mul(vc.x).mul(e.x.add(l.w)).mul(1.1))));
         // fuego: rojo apagado donde ya se ha enfriado, naranja, y blanco amarillento donde asoma lo de dentro

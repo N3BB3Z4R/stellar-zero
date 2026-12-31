@@ -13,7 +13,7 @@ import { abeto } from '../render/mundos/nieve.ts';
 import { Manga } from '../render/manga.ts';
 import { HONGO, Nubarron, RACIMO, SUELTO } from '../render/nubarron.ts';
 import { pasa as sombra } from '../fx/remate.ts';
-import { shared } from '../render/shared.ts';
+import { shared } from '../render/shared.ts'; import { MOVIL } from '../render/movil.ts'; import { nMalla } from '../render/luz-movil.ts';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { blockOffset } from '../sim/sim.ts';
 import { ABRE, ESCOTILLAS, SUB } from '../levels/nuevos/w14l2.ts';
@@ -30,9 +30,9 @@ const piso = (lv: Level, s: number) => { let y = 1e9; for (const b of lv.blocks)
 const uSub = shared(new THREE.Vector4(0, 0, 0, -1)), uSubK = shared(new THREE.Vector2(0, 1)), uS = shared(0), uHaz = shared(0), uCas = shared(new THREE.Vector3(-1e4, -1e4, 0)); // sombra del casco: metro de la cola, de la proa y cuánto; sitio y rumbo del submarino; cuánto se ve y lo encendidas que van sus luces; metro de la nave
 const conAire = (c: V, k = 0.7): V => { const d = positionWorld.sub(cameraPosition), l = length(d), sn = max(dot(normalize(d), uSun), 0); return mix(c, mix(uFogCol, uFogSun, pow(sn, 5).mul(0.6)), exp(l.mul(uFogD).mul(k).negate()).oneMinus().mul(0.95)); };
 /** La aurora en una dirección: cortinas plegadas, verdes abajo y violetas arriba. `n`, planos de altura. */
-function aurora(d: V, n: number): V {
-  const y: V = d.y.max(0.02).toVar(), base: V = d.xz.div(y.add(0.16)).toVar(), t: V = time.mul(0.02).toVar(); let c: V = vec3(0);
-  for (let i = 0; i < n; i++) { const h = (i + 0.5) / n, q: V = base.mul(0.52 + h * 0.34).toVar(), pl: V = mx_noise_float(vec3(q.mul(0.75), t)).toVar(), v: V = mx_noise_float(vec3(q.x.mul(0.55).add(pl.mul(1.5)), q.y.mul(0.2).add(pl), t.mul(0.7).add(4))).toVar(), hoja: V = pow(abs(v).mul(4.2).oneMinus().max(0), 2.2), rayo = mx_noise_float(vec3(q.mul(5.5), t.mul(5))).mul(0.45).add(0.75); c = c.add(mix(vec3(0.05, 1, 0.5), vec3(0.5, 0.16, 0.95), float(Math.pow(h, 1.3))).mul(hoja).mul(rayo).mul(1 - h * 0.45)); }
+function aurora(d: V, n: number, rayos = true): V {
+  const y: V = d.y.max(0.02).toVar(), base: V = d.xz.div(y.add(0.16)).toVar(), t: V = time.mul(0.02).toVar(); let c: V = vec3(0); if (MOVIL) n = rayos ? 4 : Math.min(n, 2); // en Móvil, cuatro planos en el cielo, y el reflejo sin los rayos finos
+  for (let i = 0; i < n; i++) { const h = (i + 0.5) / n, q: V = base.mul(0.52 + h * 0.34).toVar(), pl: V = mx_noise_float(vec3(q.mul(0.75), t)).toVar(), v: V = mx_noise_float(vec3(q.x.mul(0.55).add(pl.mul(1.5)), q.y.mul(0.2).add(pl), t.mul(0.7).add(4))).toVar(), hoja: V = pow(abs(v).mul(4.2).oneMinus().max(0), 2.2), rayo = MOVIL && !rayos ? float(0.75) : mx_noise_float(vec3(q.mul(5.5), t.mul(5))).mul(0.45).add(0.75); c = c.add(mix(vec3(0.05, 1, 0.5), vec3(0.5, 0.16, 0.95), float(Math.pow(h, 1.3))).mul(hoja).mul(rayo).mul(1 - h * 0.45)); }
   return c.mul(3.4 / n).mul(smoothstep(0.03, 0.2, d.y)).mul(smoothstep(1.05, 0.55, d.y).mul(0.7).add(0.3));
 }
 /** El submarino visto desde arriba en un punto del mapa: cuánto hay de casco, sus ojos de buey y el resplandor alrededor. */
@@ -47,7 +47,7 @@ const hondura = (hondo: number): V => { const d: V = normalize(positionWorld.sub
 const NARANJA = [3.4, 1.05, 0.16] as const;
 const debajo = (hondo: number, k = 1) => (): V => { const w = hondura(hondo), { som, luz, halo } = silueta(w), n = mx_noise_float(vec3(w.mul(0.05), 3)).mul(0.5).add(0.6); return mix(vec3(0.01, 0.05, 0.085).mul(n), vec3(0.16, 1.15, 1.1), halo.mul(halo).mul(1.9)).mul(som.mul(0.96).oneMinus()).add(vec3(...NARANJA).mul(luz)).mul(k); };
 /** Lo que el hielo refleja del cielo. */
-const espejo = (n: number): V => { const d: V = normalize(positionWorld.sub(cameraPosition)).toVar(), fr = pow(abs(d.y).oneMinus(), 4).mul(0.75).add(0.06); return aurora(vec3(d.x, abs(d.y).max(0.05), d.z), n).mul(fr); };
+const espejo = (n: number): V => { const d: V = normalize(positionWorld.sub(cameraPosition)).toVar(), fr = pow(abs(d.y).oneMinus(), 4).mul(0.75).add(0.06); return aurora(vec3(d.x, abs(d.y).max(0.05), d.z), n, false).mul(fr); };
 export const sitio: Sitio = {
   sin: ['vistas', 'mega', 'siembra'],
   look: { ring: '', bajoHielo: (p: V) => debajo(16, 1.7)().add(espejo(2).mul(1.4)), weather: 'snow', fog: 0x14304a, fogSun: 0x3f9ab0, fogD: 0.0005, acts: [{ at: 0 }, { at: 0.6, fog: 0x102a40 }, { at: 1, fog: 0x18344c }] },
@@ -57,7 +57,7 @@ let rotoM: THREE.MeshStandardNodeMaterial | null = null, umbra: THREE.MeshBasicN
 /** Hielo negro, nieve y agua. aD: distancia a la pista, agua abierta, delgadez del canto y nieve (0 a 1). `cerca`, con grietas por dentro; quiere uv en metros. */
 function materialLago(cerca: boolean) {
   const ya = cerca ? lago : lejano; if (ya) return ya; const m = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide }); if (cerca) lago = m; else lejano = m; m.name = cerca ? 'lago de cerca' : 'lago'; m.fog = false;
-  const D: V = varying(attribute('aD', 'vec4')), P: V = positionWorld, w: V = P.xz, g: V = mx_noise_float(vec3(w.mul(0.012), 0.5)).toVar(), d1: V = mx_noise_float(P.mul(vec3(0.05, 0.02, 0.05))).toVar(), d2: V = mx_noise_float(P.mul(0.31)).toVar(), arriba = smoothstep(0.45, 0.8, abs(normalWorld.y));
+  const D: V = varying(attribute('aD', 'vec4')), P: V = positionWorld, w: V = P.xz, g: V = mx_noise_float(vec3(w.mul(0.012), 0.5)).toVar(), d1: V = mx_noise_float(P.mul(vec3(0.05, 0.02, 0.05))).toVar(), d2: V = mx_noise_float(P.mul(0.31)).toVar(), arriba = smoothstep(0.45, 0.8, abs((MOVIL && cerca ? nMalla : normalWorld).y));
   // la nieve, en franjas que peina el viento
   const fr: V = mx_noise_float(vec3(w.x.mul(0.05).add(w.y.mul(0.012)), w.y.mul(0.011), 2)).toVar(), nieve: V = max(smoothstep(0.26, 0.4, fr.add(d2.mul(0.16)).add(smoothstep(70, 300, D.x).mul(0.1))).mul(0.85), smoothstep(0.35, 0.65, D.w.add(d1.mul(0.25)))).mul(arriba).toVar();
   const agua: V = smoothstep(0.35, 0.6, D.y.add(d1.mul(0.18))).toVar(), orla = smoothstep(0.24, 0.36, D.y.add(d1.mul(0.18))).mul(agua.oneMinus()), limpio: V = nieve.oneMinus().mul(agua.oneMinus()).toVar(), cantos = D.z.mul(D.z);
@@ -106,7 +106,7 @@ function materialCasco() {
   let col: V = mix(vec3(0.36, 0.075, 0.035), vec3(0.03, 0.045, 0.058), linea).mul(tono); col = mix(col, vec3(0.5, 0.55, 0.56), franja.mul(0.7)); col = mix(col, vec3(0.17, 0.06, 0.03), chorr.mul(0.6)); col = col.mul(junta.mul(0.85).oneMinus()).mul(rem.mul(1.6).add(1)); col = mix(col, vec3(0.6, 0.8, 0.9), hiel.mul(0.85)).toVar();
   const N: V = normalWorld, v: V = normalize(P.sub(cameraPosition)).toVar(), R: V = reflect(v, N).toVar(), fr: V = pow(dot(v, N).abs().oneMinus().max(0), 3).mul(0.6).add(0.1), abajo: V = N.y.negate().max(0).toVar();
   // el brillo del hielo y del agua removida, que baila en la panza
-  const c1: V = mx_noise_float(vec3(P.xz.mul(0.16), time.mul(0.9))), c2: V = mx_noise_float(vec3(P.xz.mul(0.23).add(7), time.mul(-0.7))), caus: V = pow(abs(c1.add(c2)).mul(2.4).oneMinus().max(0), 3).toVar(), cielo = aurora(vec3(R.x, abs(R.y).max(0.06), R.z), 2).mul(fr);
+  const c1: V = mx_noise_float(vec3(P.xz.mul(0.16), time.mul(0.9))), c2: V = mx_noise_float(vec3(P.xz.mul(0.23).add(7), time.mul(-0.7))), caus: V = pow(abs(c1.add(c2)).mul(2.4).oneMinus().max(0), 3).toVar(), cielo = aurora(vec3(R.x, abs(R.y).max(0.06), R.z), 2, false).mul(fr);
   m.colorNode = col; m.roughnessNode = clamp(n2.mul(0.2).add(0.3).add(hiel.mul(0.3)), 0.1, 1); m.metalnessNode = float(0.25);
   // la curva de la panza: clara junto a la quilla, negra hacia los costados; cada cuaderna hace su sombra y cada foco su charco
   const redondo: V = smoothstep(30, 3, abs(q.y)).mul(0.95).add(0.12).toVar(), cuad: V = smoothstep(0.3, 2.4, q.x.sub(50).div(12).fract().sub(0.5).abs().oneMinus().sub(0.5).mul(12)).mul(0.65).add(0.35), charco: V = exp(length(vec2(q.x.sub(74).div(24).add(0.5).fract().sub(0.5).mul(24), abs(q.y).sub(11.4))).mul(-0.3)).mul(step(50, q.x)).mul(step(q.x, 352));

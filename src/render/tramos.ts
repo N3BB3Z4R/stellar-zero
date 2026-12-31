@@ -2,8 +2,8 @@
 // De cerca va la malla completa y, a partir de `CERCA`, la ligera. Las sombras y el retrovisor usan siempre la ligera: un tramo entero con todas sus caras salía hasta seis veces por fotograma.
 import * as THREE from 'three/webgpu';
 import { SOMBRAS, TODAS, VE, planos, pon, reparte, toca } from './capas.ts';
-import type { Curve } from '../track/curve.ts';
-const CERCA = 90, PASO = 20, TRAS = 260, NADA = 1e9, V = new THREE.Vector3(), W = new THREE.Vector3(), R = new Float64Array(16);
+import type { Curve } from '../track/curve.ts'; import { MOVIL } from './movil.ts';
+const CERCA = MOVIL ? 30 : 90, PASO = 20, TRAS = 260, NADA = 1e9, V = new THREE.Vector3(), W = new THREE.Vector3(), R = new Float64Array(16);
 /** Rodajas de una malla, ya con su índice en orden. `ini` dice dónde empieza cada una (y dónde acaba la última). */
 export interface Rodajas { full: Uint32Array; fi: Uint32Array; lig: Uint32Array | null; li: Uint32Array; C: Float64Array }
 

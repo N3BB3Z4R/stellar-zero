@@ -12,7 +12,7 @@ import { bladeAngle } from '../sim/sim.ts';
 import { uSun } from '../render/environment.ts';
 import { fbm } from '../render/geo.ts';
 import { beam, box, prep, v3, type Part } from '../render/mega.ts';
-import { shared } from '../render/shared.ts';
+import { shared } from '../render/shared.ts'; import { MOVIL } from '../render/movil.ts'; import { soloSi } from '../render/materiales-movil.ts';
 const { Fn, If, abs, cameraPosition, dot, exp, float, fract, length, max, min, mix, mx_noise_float, mx_worley_noise_float, normalize, positionWorld, pow, smoothstep, sqrt, step, vec2, vec3, vec4 } = TSL as any;
 type V = any; type P3 = THREE.Vector3; type M4 = THREE.Matrix4; type Pieza = Part & { tile?: number; panel?: number };
 const TAU = Math.PI * 2, cl = (x: number) => Math.max(0, Math.min(1, x)), ss = (a: number, b: number, x: number) => { const t = cl((x - a) / (b - a)); return t * t * (3 - 2 * t); };
@@ -39,29 +39,31 @@ function fondo() {
     const d: V = normalize(positionWorld.sub(cameraPosition)).toVar(), C: V = cameraPosition, L: V = C.sub(uPla).toVar(), R2 = float(RP * RP);
     // esfera
     const b = dot(L, d).toVar(), c = dot(L, L).sub(R2), h = b.mul(b).sub(c).toVar(), tS = b.negate().sub(sqrt(max(h, 0))).toVar(), toca = step(0, h).mul(step(0, tS)).toVar(), N: V = L.add(d.mul(tS)).div(RP).toVar();
-    const canto = smoothstep(0, RP * RP * 0.012, h), luz = dot(N, uLuzP).toVar(), dia = smoothstep(-0.12, 0.5, luz), lat = N.y.add(mx_noise_float(N.mul(vec3(3, 14, 3))).mul(0.02)).toVar();
+    const canto = smoothstep(0, RP * RP * 0.012, h), si = (k: V, f: () => V): V => (MOVIL ? soloSi(k.greaterThan(0), () => vec4(f(), 1)).xyz : f()) /* en Móvil, cada punto paga solo lo que tiene delante */;
+    const cP: V = si(toca, () => { const luz = dot(N, uLuzP).toVar(), dia = smoothstep(-0.12, 0.5, luz), lat = N.y.add(mx_noise_float(N.mul(vec3(3, 14, 3))).mul(0.02)).toVar();
     const v1 = mx_noise_float(vec3(lat.mul(17), 3.1, 7.7)).toVar(), v2 = mx_noise_float(vec3(lat.mul(52), 1.2, N.x.mul(1.4))), rizo = mx_noise_float(vec3(N.x.mul(9), lat.mul(60), N.z.mul(9)));
     const gas: V = mix(mix(vec3(0.95, 0.66, 0.4), vec3(1, 0.88, 0.68), smoothstep(-0.35, 0.35, v1)), vec3(0.62, 0.32, 0.26), smoothstep(0.12, 0.5, v2.add(rizo.mul(0.35)))).toVar();
     // la sombra del anillo cruza el planeta en rayas
     const P0: V = N.mul(RP).toVar(), ta = P0.y.negate().div(uLuzP.y), rA = length(P0.add(uLuzP.mul(ta)).xz).toVar(), raya = step(0, ta).mul(smoothstep(21000, 22000, rA)).mul(smoothstep(60000, 52000, rA)).mul(mx_noise_float(vec3(rA.mul(0.0011), 5, 1)).mul(0.5).add(0.6));
-    const borde = pow(float(1).sub(max(dot(N, d.negate()), 0)), 3), cP: V = gas.mul(dia.mul(1.25).mul(raya.mul(0.86).oneMinus()).add(0.012)).add(vec3(1, 0.62, 0.34).mul(borde).mul(dia.mul(1.1).add(0.03)));
+    const borde = pow(float(1).sub(max(dot(N, d.negate()), 0)), 3); return gas.mul(dia.mul(1.25).mul(raya.mul(0.86).oneMinus()).add(0.012)).add(vec3(1, 0.62, 0.34).mul(borde).mul(dia.mul(1.1).add(0.03))); });
     // una luna de hielo, detrás del anillo grande: ocupa siempre el mismo trozo de cielo
-    const lc = dot(d, uLuna), RL = 0.15, lx: V = d.sub(uLuna.mul(lc)).div(RL).toVar(), l2 = dot(lx, lx).toVar(), hayL = step(0, lc).mul(smoothstep(1, 0.985, l2)).toVar(), nL: V = lx.sub(uLuna.mul(sqrt(max(float(1).sub(l2), 0)))).toVar(), mar = mx_noise_float(nL.mul(2.3)).add(mx_noise_float(nL.mul(7)).mul(0.5)), grieta = smoothstep(0.05, 0, abs(mx_noise_float(nL.mul(4.2).add(3)))), cL: V = mix(vec3(0.62, 0.7, 0.8), vec3(1, 0.97, 0.9), smoothstep(-0.4, 0.5, mar)).mul(grieta.mul(0.4).oneMinus()).mul(smoothstep(-0.05, 0.55, dot(nL, uSun)).mul(1.15).add(0.015));
+    const lc = dot(d, uLuna), RL = 0.15, lx: V = d.sub(uLuna.mul(lc)).div(RL).toVar(), l2 = dot(lx, lx).toVar(), hayL = step(0, lc).mul(smoothstep(1, 0.985, l2)).toVar(), nL: V = lx.sub(uLuna.mul(sqrt(max(float(1).sub(l2), 0)))).toVar(), cL: V = si(hayL, () => { const mar = mx_noise_float(nL.mul(2.3)).add(mx_noise_float(nL.mul(7)).mul(0.5)), grieta = smoothstep(0.05, 0, abs(mx_noise_float(nL.mul(4.2).add(3)))); return mix(vec3(0.62, 0.7, 0.8), vec3(1, 0.97, 0.9), smoothstep(-0.4, 0.5, mar)).mul(grieta.mul(0.4).oneMinus()).mul(smoothstep(-0.05, 0.55, dot(nL, uSun)).mul(1.15).add(0.015)); });
     // llanura del anillo
     const lado = step(uSuelo, C.y).toVar(), dy = mix(max(d.y, 1e-5), min(d.y, -1e-5), lado), tA = uSuelo.sub(C.y).div(dy).toVar(), hayA = step(1e-4, d.y.mul(lado.mul(2).sub(1)).negate()), Q: V = C.add(d.mul(tA)).toVar(), q: V = Q.sub(uAni).toVar(), r = length(q.xz).toVar();
-    const lejos = tA.toVar(), ancha = mx_noise_float(vec3(r.mul(0.0011), 5, 1)).mul(0.5).add(0.5), media = mx_noise_float(vec3(r.mul(0.006), 2, 9)).mul(0.5).add(0.5), fina = mix(float(0.5), mx_noise_float(vec3(r.mul(0.045), 8, 4)).mul(0.5).add(0.5), exp(lejos.mul(-0.00022)));
+    const dentro = smoothstep(21000, 21600, r).mul(smoothstep(61000, 57000, r)), llanura = (): V => { const lejos = tA.toVar(), ancha = mx_noise_float(vec3(r.mul(0.0011), 5, 1)).mul(0.5).add(0.5), media = mx_noise_float(vec3(r.mul(0.006), 2, 9)).mul(0.5).add(0.5), fina = mix(float(0.5), mx_noise_float(vec3(r.mul(0.045), 8, 4)).mul(0.5).add(0.5), exp(lejos.mul(-0.00022)));
     const an = TSL.atan(q.z, q.x).mul(LEJOS).toVar(), g1 = mx_noise_float(vec3(r.mul(0.07), 3, an.mul(0.006))), g2 = mx_noise_float(vec3(r.mul(0.34), 9, an.mul(0.05))), cerca = exp(lejos.mul(-0.0008)).toVar(), grano = mix(float(1), smoothstep(-0.4, 0.6, g1.add(g2.mul(0.7))).mul(1.45).add(0.1), cerca);
     // de cerca, el anillo son témpanos sueltos: cara al sol encendida, la otra azul, y su sombra en el de al lado
     const bulto: V = vec3(1, 1, 1).toVar(); If(cerca.greaterThan(0.05), () => {
       const cw: V = vec2(r, an).mul(0.021).add(vec2(g1, g2).mul(0.35)).toVar(), so: V = vec2(uSun.x.mul(q.x).add(uSun.z.mul(q.z)), uSun.z.mul(q.x).sub(uSun.x.mul(q.z))).div(r), w0 = mx_worley_noise_float(cw, float(1)).toVar(), w1 = mx_worley_noise_float(cw.add(so.mul(0.24)), float(1)).toVar(), bl = smoothstep(0.52, 0.4, w0), al = smoothstep(-0.12, 0.2, w1.sub(w0));
       bulto.assign(mix(vec3(1, 1, 1), mix(vec3(0.5, 0.52, 0.62).mul(smoothstep(0.2, 0.5, w1).mul(0.75).add(0.25)), mix(vec3(0.34, 0.5, 0.86), vec3(1.75, 1.62, 1.42), al), bl), smoothstep(0.05, 0.4, cerca)));
     });
-    const den = smoothstep(0.3, 1.0, ancha.mul(0.5).add(media.mul(0.45)).add(fina.mul(0.42))).toVar(), hueco = smoothstep(0.02, 0.07, abs(fract(r.div(9300)).sub(0.5))), dentro = smoothstep(21000, 21600, r).mul(smoothstep(61000, 57000, r));
+    const den = smoothstep(0.3, 1.0, ancha.mul(0.5).add(media.mul(0.45)).add(fina.mul(0.42))).toVar(), hueco = smoothstep(0.02, 0.07, abs(fract(r.div(9300)).sub(0.5)));
     const om: V = uSun, bb = dot(q, om), hh = bb.mul(bb).sub(dot(q, q).sub(R2)), noche = step(bb, 0).mul(smoothstep(0, RP * RP * 0.06, hh)).toVar();
     const frente = pow(max(dot(normalize(vec3(d.x, 0, d.z)), normalize(vec3(uSun.x, 0, uSun.z))), 0), 3), hielo: V = mix(vec3(0.42, 0.33, 0.4), vec3(1, 0.84, 0.64), smoothstep(0.35, 0.85, den)), cA: V = hielo.mul(den.mul(0.85).add(0.1)).mul(grano).mul(frente.mul(0.8).add(0.55)).mul(noche.mul(0.95).oneMinus()).mul(bulto).add(vec3(0.02, 0.025, 0.05)).mul(mix(vec3(0.5, 0.78, 1.15), vec3(1, 1, 1), lado));
     // en la cornisa, el lado de fuera de la llanura está arrancado: `uCorte` lleva la dirección, la distancia y cuánto
     const fuera = d.x.mul(uCorte.x).add(d.z.mul(uCorte.y)).mul(tA).sub(uCorte.z).add(g1.mul(45)), roto = smoothstep(-30, 30, fuera).mul(uCorte.w).oneMinus().mul(smoothstep(uHoyo.z.mul(0.62), uHoyo.z, length(Q.xz.sub(uHoyo.xy)).add(g1.mul(170)).add(g2.mul(40))).oneMinus().mul(uHoyo.w).mul(0.93).oneMinus());
-    const aA = hayA.mul(dentro).mul(roto).mul(hueco.mul(0.85).add(0.15)).mul(smoothstep(0.02, 0.45, den).mul(0.72).add(0.28)).mul(mix(float(1), grano.min(1), cerca.mul(0.55))).toVar(), delante = step(tA, mix(float(1e9), tS, toca));
+    const aA = hayA.mul(dentro).mul(roto).mul(hueco.mul(0.85).add(0.15)).mul(smoothstep(0.02, 0.45, den).mul(0.72).add(0.28)).mul(mix(float(1), grano.min(1), cerca.mul(0.55))).toVar(); return MOVIL ? vec4(cA, aA) : { xyz: cA, w: aA }; };
+    const ani: V = MOVIL ? soloSi(hayA.mul(dentro).greaterThan(0), llanura) : llanura(), cA: V = ani.xyz, aA: V = ani.w, delante = step(tA, mix(float(1e9), tS, toca));
     const kA = aA.mul(mix(float(1), delante, toca)).toVar(), kP = toca.mul(canto).toVar(), col: V = mix(cP, cA, kA); // el anillo, sobre el planeta o sobre las estrellas
     const base: V = mix(mix(cL, cA, kA), col, step(0.001, kP)), solo = max(kA, kP); return vec4(mix(cA, base, max(hayL, step(0.001, kP))), max(solo, hayL));
   })();

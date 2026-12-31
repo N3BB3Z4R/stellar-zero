@@ -3,11 +3,11 @@ import type { Trozos } from './trozos.ts'; import * as THREE from 'three/webgpu'
 import * as TSL from 'three/tsl';
 import { fbm, mulberry, ridge } from './geo.ts';
 import { uFogCol, uFogSun, uSun, uZen } from './environment.ts';
-import { lee } from './dibujo-agua.ts';
+import { lee } from './dibujo-agua.ts'; import { MOVIL } from './movil.ts'; import { gradM, rampa } from './materiales-movil.ts'; import { SLOTS } from './materials.ts';
 import { uTarde } from './hitosPresa.ts';
 import type { Cauce } from './riada.ts';
 import type { Materials } from './materials.ts';
-const { abs, attribute, cameraViewMatrix, dot, float, floor, fract, max, mix, normalize, normalWorldGeometry, positionView, positionWorld, sin, smoothstep, vec2, vec3 } = TSL as any;
+const { abs, attribute, cameraViewMatrix, dot, float, floor, fract, max, mix, normalize, normalWorldGeometry, positionView, positionWorld, sin, smoothstep: suave, step, int, vec2, vec3 } = TSL as any; const smoothstep = (a: V, b: V, x: V): V => (MOVIL ? rampa : suave)(a, b, x);
 type V = any; type P3 = THREE.Vector3;
 const sm = (a: number, b: number, v: number) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 export interface Muro { p: P3; n: P3; u: number }
@@ -57,9 +57,11 @@ export class Montes {
 /** Ladera: estratos que afloran donde corta, bancales y prado donde se tumba, cárcavas y derrubios. La luz de la sombra viene del cielo. */
 export function pielMonte(mats: Materials): THREE.Material {
   const m = new THREE.MeshStandardNodeMaterial(), w: V = positionWorld, lej: V = positionView.z.negate().toVar(), n0: V = normalize(normalWorldGeometry).toVar(), cerca: V = smoothstep(700, 120, lej).toVar(), medio: V = smoothstep(2600, 500, lej).toVar();
-  const roc: V = mats.tri('rock', { tile: 44, bump: 1.8 }), hie: V = mats.tri('moss', { tile: 13, bump: 1.3 }), A: V = lee(w.xz, 610, 610).toVar(), B: V = lee(w.xz.add(w.zy.mul(0.4)), 143, 143, 0.4).toVar(), lu = (c: V): V => dot(c, vec3(0.35, 0.5, 0.15));
+  const A: V = lee(w.xz, 610, 610).toVar(), B: V = lee(w.xz.add(w.zy.mul(0.4)), 143, 143, 0.4).toVar(); let roc: V, hie: V; // en el móvil, una textura por punto: roca o prado, lo que mande
+  if (MOVIL) { const p: V = step(0.745, n0.y.add(A.z.sub(0.42).mul(0.22)).add(B.z.sub(0.42).mul(0.18))).toVar(); roc = hie = mats.tri(int(mix(float(SLOTS.indexOf('rock')), float(SLOTS.indexOf('moss')), p).add(0.5)), { tile: mix(float(44), float(13), p), bump: 1.5 }); } else { roc = mats.tri('rock', { tile: 44, bump: 1.8 }); hie = mats.tri('moss', { tile: 13, bump: 1.3 }); }
+  const lu = (c: V): V => dot(c, vec3(0.35, 0.5, 0.15));
   const az = (n: V): V => fract(sin(n.mul(12.9898)).mul(43758.5453)), capa = (h: V): V => { const i: V = floor(h).toVar(), f: V = h.sub(i); return mix(az(i), az(i.add(1)), smoothstep(0.7, 0.95, f)); };
-  const h: V = w.y.add(A.z.sub(0.42).mul(60)).add(w.x.mul(0.07)).add(w.z.mul(0.045)).toVar(), estr: V = capa(h.div(23)).mul(0.6).add(capa(h.div(6.1).add(40)).mul(0.4).mul(medio)).add(medio.oneMinus().mul(0.2)).toVar(), luzR: V = lu(roc.col).mul(1.6).add(0.35);
+  const h: V = w.y.add(A.z.sub(0.42).mul(60)).add(w.x.mul(0.07)).add(w.z.mul(0.045)).toVar(), estr: V = MOVIL ? capa(h.div(23)).mul(0.6).add(0.2).toVar() : capa(h.div(23)).mul(0.6).add(capa(h.div(6.1).add(40)).mul(0.4).mul(medio)).add(medio.oneMinus().mul(0.2)).toVar(), luzR: V = lu(roc.col).mul(1.6).add(0.35);
   const llano: V = n0.y.add(A.z.sub(0.42).mul(0.22)).add(B.z.sub(0.42).mul(0.18)).toVar(), prado: V = smoothstep(0.66, 0.83, llano).toVar(), hueco: V = attribute('aHueco', 'float').toVar(), derr: V = smoothstep(0.55, 0.68, llano).mul(prado.oneMinus()).toVar();
   const roca: V = mix(vec3(0.105, 0.098, 0.088), vec3(0.4, 0.34, 0.265), smoothstep(0.15, 0.85, estr)).mul(luzR).mul(mix(float(0.55), float(1.15), smoothstep(0.2, 0.62, hueco)));
   // bancales: bandas finas de muro seco siguiendo la curva de nivel, solo en el prado de media pendiente
@@ -68,7 +70,7 @@ export function pielMonte(mats: Materials): THREE.Material {
   verde = mix(verde, vec3(0.05, 0.15, 0.055).mul(lu(hie.col).mul(2.4).add(0.4)), uTarde.mul(bosque.mul(0.5).oneMinus()).mul(0.75)); // ladera verde mientras la tarde lo tiñe todo de naranja
   const c0: V = mix(mix(roca, vec3(0.25, 0.215, 0.17).mul(luzR), derr.mul(0.6)), verde, prado).toVar(), // el fondo de los barrancos, mojado y oscuro
     c: V = c0.mul(smoothstep(0.42, 0.1, hueco).mul(0.5).oneMinus()).toVar(); m.colorNode = c; m.roughnessNode = float(0.95); m.metalnessNode = float(0);
-  const bump: V = vec3(A.x.sub(0.5).mul(0.5).add(B.x.sub(0.5).mul(0.8).mul(medio)), 0, A.y.sub(0.5).mul(0.5).add(B.y.sub(0.5).mul(0.8).mul(medio))).mul(0.55), repisa: V = smoothstep(0.35, 0.75, estr).sub(0.5).mul(prado.oneMinus()).mul(0.4).mul(medio); m.normalNode = normalize(mix(normalize((TSL as any).transformNormalToView(normalize(n0.sub(bump).add(vec3(0, repisa, 0))))), mix(roc.nrm, hie.nrm, prado), cerca.mul(0.4)));
-  const nw: V = normalize(m.normalNode as V).transformDirection(cameraViewMatrix).toVar(), arr: V = nw.y.mul(0.5).add(0.5); m.emissiveNode = c.mul(uZen.mul(arr.mul(1.6).add(0.3)).add(uFogCol.mul(arr.mul(0.4).add(0.2))).add(uFogSun.mul(max(dot(nw, uSun), 0).mul(0.25).add(0.03)))).mul(smoothstep(0.1, 0.6, hueco).mul(0.6).add(0.4)); return m;
+  const bump: V = vec3(A.x.sub(0.5).mul(0.5).add(B.x.sub(0.5).mul(0.8).mul(medio)), 0, A.y.sub(0.5).mul(0.5).add(B.y.sub(0.5).mul(0.8).mul(medio))).mul(0.55), repisa: V = smoothstep(0.35, 0.75, estr).sub(0.5).mul(prado.oneMinus()).mul(0.4).mul(medio); m.normalNode = MOVIL ? gradM(bump.sub(vec3(0, repisa, 0)), normalize(mix(n0, roc.nrm.mundo, cerca.mul(0.4)))) : normalize(mix(normalize((TSL as any).transformNormalToView(normalize(n0.sub(bump).add(vec3(0, repisa, 0))))), mix(roc.nrm, hie.nrm, prado), cerca.mul(0.4)));
+  const nw: V = MOVIL ? (m.normalNode as V).mundo : normalize(m.normalNode as V).transformDirection(cameraViewMatrix).toVar(), arr: V = nw.y.mul(0.5).add(0.5); m.emissiveNode = c.mul(uZen.mul(arr.mul(1.6).add(0.3)).add(uFogCol.mul(arr.mul(0.4).add(0.2))).add(uFogSun.mul(max(dot(nw, uSun), 0).mul(0.25).add(0.03)))).mul(smoothstep(0.1, 0.6, hueco).mul(0.6).add(0.4)); return m;
 }
 export function pielPino(): THREE.Material { const m = new THREE.MeshLambertNodeMaterial({ side: THREE.DoubleSide }), i: V = fract((TSL as any).float((TSL as any).instanceIndex).mul(0.618)), y: V = (TSL as any).positionGeometry.y; m.colorNode = mix(vec3(0.018, 0.034, 0.022), vec3(0.06, 0.085, 0.035), i.mul(0.6).add(y.mul(0.5))); m.emissiveNode = (m.colorNode as V).mul(uZen.mul(1.2).add(uFogCol.mul(0.4))); return m; }

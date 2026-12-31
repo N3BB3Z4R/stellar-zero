@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import * as TSL from 'three/tsl';
-const { Fn, If, Loop, abs, clamp, cross, dFdx, dFdy, dot, exp, float, floor, fract, int, length, log2, max, min, mix, normalView, normalize, positionView, positionViewDirection, select, sign, sin, smoothstep, sqrt, step, texture, time, vec2, vec3, vec4 } = TSL as any;
+import { MOVIL } from './movil.ts'; import { enVista, rampa } from './materiales-movil.ts'; import { haciaOjo, nMalla } from './luz-movil.ts';
+const { Fn, If, Loop, abs, clamp, cross, dFdx, dFdy, dot, exp, float, floor, fract, int, length, log2, max, min, mix, normalView, normalize, positionView, positionViewDirection, positionWorld, select, sign, sin, smoothstep, sqrt, step, texture, time, vec2, vec3, vec4 } = TSL as any;
 type V = any;
 
 // Hielo de lago: el rayo se refracta al entrar y se camina por dentro. Las grietas son láminas casi verticales que se cortan de verdad con el rayo, y el azul sale de los metros de hielo que cruza la luz.
@@ -41,14 +42,14 @@ function fino(): THREE.DataTexture {
 function lista(t: THREE.DataTexture, an: number) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = an; t.colorSpace = THREE.NoColorSpace; t.needsUpdate = true; return t; }
 
 /** Hacia dónde mira la cámara, vista desde la superficie: x e y según `u` (metros), z hacia fuera. */
-export const mirada = (u: V): V => { const p: V = positionView, a = dFdx(u).toVar(), b = dFdy(u).toVar(), sg = sign(a.x.mul(b.y).sub(b.x.mul(a.y))), T: V = normalize(dFdx(p).mul(b.y).sub(dFdy(p).mul(a.y)).mul(sg)), B: V = normalize(dFdy(p).mul(a.x).sub(dFdx(p).mul(b.x)).mul(sg)), E: V = positionViewDirection; return vec3(dot(E, T), dot(E, B), max(dot(E, normalize(normalView)), 0.02)); };
+export const mirada = (u: V): V => { const p: V = MOVIL ? positionWorld : positionView, a = dFdx(u).toVar(), b = dFdy(u).toVar(), sg = sign(a.x.mul(b.y).sub(b.x.mul(a.y))), T: V = normalize(dFdx(p).mul(b.y).sub(dFdy(p).mul(a.y)).mul(sg)), B: V = normalize(dFdy(p).mul(a.x).sub(dFdx(p).mul(b.x)).mul(sg)), E: V = MOVIL ? haciaOjo : positionViewDirection; return vec3(dot(E, T), dot(E, B), max(dot(E, MOVIL ? nMalla : normalize(normalView)), 0.02)); };
 
 export interface Hielo {
   /** punto de la superficie en metros: x de lado, y a lo largo (los rayones van con y) */ u: V;
   /** `mirada(u)` si ya se tiene */ ojo?: V;
   /** cuánto hay de cada cosa; 1, un lago helado de verdad */ grietas?: number | V; rayas?: number | V; burbujas?: number | V; /** la mitad de burbujas y de tamaños muy distintos */ sueltas?: boolean; escarcha?: number | V;
   /** nieve en polvo que arrastra el viento por encima, y hacia dónde corre (m/s) */ polvo?: number | V; viento?: [number, number];
-  /** metros de hielo hasta el fondo */ hondo?: number;
+  /** metros de hielo hasta el fondo */ hondo?: number; /** en Móvil, dos cortes por dentro en vez de tres: para lo que tapa media pantalla */ cortes?: 2;
   /** tamaño del dibujo: 1, grietas cada uno o dos metros */ escala?: number;
   /** metros de la cámara a los que lo de dentro ya no se ve y a los que se ve entero; de fábrica, [130, 45] */ alcance?: [number, number];
   /** metros hasta el borde: ahí se junta la escarcha y el hielo clarea */ borde?: V;
@@ -56,7 +57,8 @@ export interface Hielo {
   /** pasos del rayo por dentro */ pasos?: number;
 }
 /** Hielo para cualquier material: `col`, `rough`, `nxy` (pendiente en los ejes de `u`), `em` (la luz que lleva dentro), `claro` (0 hielo limpio, 1 escarcha o nieve) y `pasa` (cuánto se ve lo de detrás, sin contar el azul). */
-export function hielo(o: Hielo) {
+export function hielo(o: Hielo): { col: V; rough: V; nxy: V; em: V; claro: V; pasa: V } {
+  if (MOVIL) return hieloM(o);
   const n = (v: number | V | undefined, d: number): V => float(v ?? d).toVar(), u: V = o.u.toVar(), E: V = (o.ojo ?? mirada(u)).toVar(), H = o.hondo ?? 2.4, esc = o.escala ?? 1, N = o.pasos ?? 7, kG = n(o.grietas, 1), kR = n(o.rayas, 1), kB = n(o.burbujas, 1), kE = n(o.escarcha, 1), kP = n(o.polvo, 0.6), borde: V = o.borde ?? float(99);
   const G = grietas(0), G2 = grietas(1), F = fino(), ab: V = vec3(...COME).toVar(), hx = length(dFdx(u)), hy = length(dFdy(u)), pie: V = sqrt(max(hx.mul(hy), 1e-8)).toVar(), lej: V = positionView.z.negate().toVar(), lod: V = max(log2(pie.mul(NG / LADO / esc)), 0).toVar(), cerca: V = smoothstep(...(o.alcance ?? [130, 45]), lej).toVar();
   // la piel: rayones en dos tandas, pulido desigual, escarcha y nieve que corre
@@ -98,6 +100,39 @@ export function hielo(o: Hielo) {
   const rough: V = mix(mix(nub.mul(0.09).add(0.03), float(0.42), raya.mul(0.8)), float(0.78), seco).toVar();
   return { col, rough, nxy: nxy.mul(seco.mul(0.7).oneMinus()), em: vol.mul(seco.oneMinus()), claro: seco, pasa: dentro.a.mul(seco.oneMinus()).mul(max(linea, raya.mul(0.45)).oneMinus()) };
 }
+/** El mismo hielo con la mitad de lecturas: una tanda de rayones, el viento de una vez, dos capas de burbujas y el rayo por dentro en tres cortes (las dos redes cerca de la piel, las largas hasta el fondo). */
+function hieloM(o: Hielo) {
+  const n = (v: number | V | undefined, d: number): V => float(v ?? d).toVar(), u: V = o.u.toVar(), E: V = (o.ojo ?? mirada(u)).toVar(), H = o.hondo ?? 2.4, esc = o.escala ?? 1, kG = n(o.grietas, 1), kR = n(o.rayas, 1), kB = n(o.burbujas, 1), kE = n(o.escarcha, 1), borde: V = o.borde ?? float(99);
+  const G = grietas(0), G2 = grietas(1), F = fino(), ab: V = vec3(...COME), hx: V = dFdx(u), hy: V = dFdy(u), pie: V = sqrt(sqrt(max(dot(hx, hx).mul(dot(hy, hy)), 1e-16))).toVar(), lej: V = positionView.z.negate().toVar(), lod: V = max(log2(pie.mul(NG / LADO / esc)), 0).toVar(), cerca: V = rampa(...(o.alcance ?? [130, 45]), lej).toVar();
+  const r1: V = texture(F, u.div(vec2(5.3, 17))).toVar(), nub: V = texture(F, u.div(23)).b.toVar(), nub2: V = texture(F, u.div(4.1).add(0.21)).b.toVar(), grano: V = r1.b, raya: V = r1.r.mul(rampa(0.3, 0.6, nub).add(0.4)).mul(kR).min(1).toVar();
+  let polvo: V = float(0); if (o.polvo !== 0) { const vi = o.viento ?? [5, -9]; const h: V = texture(F, u.sub(vec2(time.mul(vi[0]), time.mul(vi[1]))).div(vec2(3.7, 21))).b.toVar(); polvo = rampa(0.26, 0.52, h.mul(h)).mul(n(o.polvo, 0.6)).mul(0.75).toVar(); }
+  const orla: V = rampa(1.5, 0, borde.add(nub2.sub(0.5).mul(2.4))), gr: V = grano.mul(-0.55).add(0.1).toVar(), esca: V = max(rampa(0.02, 0.5, orla.add(gr)).mul(0.9), rampa(0.02, 0.3, rampa(0.56, 0.8, nub.mul(0.6).add(nub2.mul(0.42))).add(gr)).mul(0.62)).mul(kE).clamp(0, 1).toVar();
+  const uG: V = u.div(LADO * esc).toVar(), sa: V = texture(G, uG).toVar(), sb: V = texture(G2, uG).toVar(), s0: V = mix(sa, sb, step(dot(sb.xy, sb.xy), dot(sa.xy, sa.xy))).toVar(), d0: V = length(s0.xy).mul(esc).toVar(), ancho: V = max(pie.mul(1.1), 0.011).toVar(), linea: V = rampa(ancho, ancho.mul(0.15), d0).mul(rampa(0.02, 0.4, s0.b)).mul(min(float(0.014).div(ancho), 1)).mul(kG).toVar();
+  const nxy: V = vec2(r1.g.sub(0.5).mul(1.7).mul(kR), 0).mul(rampa(60, 12, lej)).add(vec2(nub2.sub(0.5), nub.sub(0.5)).mul(0.05)).add(s0.xy.mul(linea.div(d0.add(0.004))).mul(0.25)).toVar();
+  const q: V = E.xy.negate().add(vec2(nub2.sub(0.5), grano.sub(0.5)).mul(0.12)).div(1.31).toVar(), cz: V = sqrt(max(dot(q, q).oneMinus(), 0.2)).toVar(), lar: V = float(1).div(cz).toVar(), r: V = q.mul(lar).toVar(), k2: V = ab.mul(lar.add(1)).toVar(), luz = (z: V): V => exp(k2.mul(z).negate());
+  const dentro: V = Fn(() => {
+    const suma: V = vec3(0).toVar(), pasa: V = float(1).toVar(), av: V = r.add(vec2(sin(u.y.mul(0.17)), sin(u.x.mul(0.23).add(1.7))).mul(0.3)).toVar(), kc: V = kG.mul(cerca).toVar();
+    If(cerca.greaterThan(0.01), () => {
+      if (o.burbujas !== 0) for (const [i, z] of [[0, 0.06], [1, 0.34]] as const) {
+        const p: V = u.add(r.mul(z)).div(0.62 * esc).add(i * 7.3).toVar(), c: V = floor(p).toVar(), h: V = fract(sin(vec3(dot(c, vec2(12.98, 78.23)), dot(c, vec2(39.34, 11.13)), dot(c, vec2(73.15, 52.23)))).mul(43758.54)).toVar(), h2: V = h.z.mul(h.z).toVar(), rad: V = (o.sueltas ? h2.mul(h2).mul(0.3).add(0.018) : h2.mul(0.2).add(0.035)).mul(h.x.mul(0.8).add(0.35)).toVar();
+        const v: V = p.sub(c).sub(h.xy.mul(0.5).add(0.25)), d: V = length(v).toVar(), aa: V = pie.div(0.62 * esc).add(0.012), hay = step(fract(h.z.mul(7.3).add(h.x)), rampa(0.45, 0.8, nub).mul(o.sueltas ? 0.6 : 1.2)), a: V = rampa(rad.add(aa), rad.sub(aa), d).mul(hay).mul(rampa(rad.mul(0.3), rad, d).mul(0.35).add(0.6)).mul(0.85).mul(kB).mul(cerca).mul(pasa).toVar();
+        suma.addAssign(luz(float(z)).mul(vec3(0.78, 0.9, 0.96)).mul(a)); pasa.subAssign(a);
+      }
+      for (const [red, z0, z1] of (o.cortes ? [[G, 0, 0.25], [G2, 0.25, 1]] : [[G, 0, 0.2], [G2, 0, 0.2], [G, 0.2, 1]]) as [V, number, number][]) {
+        const dz = (z1 - z0) * H * 0.5, zm = z0 * H + dz, s: V = texture(red, u.add(av.mul(zm)).div(LADO * esc)).level(lod).toVar(), d: V = max(length(s.xy), 1e-4).toVar(), nn: V = s.xy.div(d).toVar(), va: V = dot(av, nn).toVar(), t: V = d.mul(esc).div(max(abs(va), 1e-3)).toVar(), junto: V = clamp(t.mul(-2.5 / dz).add(3), 0, 1).toVar();
+        If(junto.greaterThan(0), () => {
+          const z: V = max(t.mul(sign(va)).add(zm), 0).toVar(), ph: V = u.add(av.mul(z)).toVar(), baja: V = s.b.mul(fract(s.a.mul(7.7)).mul(0.6).add(0.5)).mul(H).toVar(), pl: V = texture(F, vec2(mix(ph.x, ph.y, step(0.707, abs(nn.x))).div(3.1 * esc).add(s.a), z.div(4.3))).level(max(lod.sub(1), 0)).a.toVar();
+          const al: V = rampa(0.22, 0.72, pl).mul(0.8).add(0.12).mul(rampa(baja, baja.mul(0.35), z.add(pl.sub(0.5).mul(1.1)))).mul(rampa(0, 0.25, s.b)).mul(clamp(float(0.42).div(abs(va).mul(cz).add(0.18)), 0.4, 1.4)).mul(kc).clamp(0, 0.92).mul(junto).mul(pasa).toVar();
+          suma.addAssign(luz(z).mul(vec3(0.8, 0.93, 1)).mul(al)); pasa.subAssign(al);
+        });
+      }
+    });
+    return vec4(suma, pasa);
+  })().toVar();
+  const pf: V = u.add(r.mul(H)).toVar(), lh: V = exp(k2.mul(-H)).toVar(), cuerpo: V = lh.oneMinus().div(k2).mul(nub.mul(nub).mul(0.13).add(0.006)), suelo: V = o.fondo ? o.fondo(pf, float(H)) : vec3(0.3, 0.4, 0.45).mul(rampa(0.42, 0.75, texture(F, pf.div(9)).b)), vol: V = dentro.rgb.add(cuerpo.add(suelo.mul(lh)).mul(dentro.a)).toVar();
+  const bl: V = vec3(0.8, 0.88, 0.95), seco: V = max(esca, polvo).toVar(), lim: V = seco.oneMinus().toVar(), col: V = mix(mix(vol, bl, max(linea.mul(0.8), raya.mul(0.45)).mul(lim)), bl.mul(nub2.mul(0.3).add(0.75)), seco.mul(0.88)).toVar();
+  return { col, rough: mix(mix(nub.mul(0.09).add(0.03), float(0.42), raya.mul(0.8)), float(0.78), seco).toVar(), nxy: nxy.mul(seco.mul(0.7).oneMinus()), em: vol.mul(lim), claro: seco, pasa: dentro.a.mul(lim).mul(max(linea, raya.mul(0.45)).oneMinus()) };
+}
 export const liberaHielo = () => { for (const t of grietasT) t?.dispose(); finoT?.dispose(); grietasT = []; finoT = null; };
 /** Pendiente en los ejes de `u` a normal de vista. */
-export const normalHielo = (nxy: V, u: V): V => { const N0 = normalize(normalView), sx = dFdx(positionView), sy = dFdy(positionView), hx = dot(nxy, dFdx(u)).negate(), hy = dot(nxy, dFdy(u)).negate(), R1 = cross(sy, N0), R2 = cross(N0, sx), det = dot(sx, R1); return normalize(abs(det).max(1e-9).mul(N0).sub(sign(det).mul(R1.mul(hx).add(R2.mul(hy))))); };
+export const normalHielo = (nxy: V, u: V): V => { if (MOVIL) { const N: V = nMalla, sx: V = dFdx(positionWorld), sy: V = dFdy(positionWorld), R1: V = cross(sy, N).toVar(), det: V = dot(sx, R1).toVar(); return enVista(normalize(abs(det).max(1e-9).mul(N).add(sign(det).mul(R1.mul(dot(nxy, dFdx(u))).add(cross(N, sx).mul(dot(nxy, dFdy(u)))))))); } const N0 = normalize(normalView), sx = dFdx(positionView), sy = dFdy(positionView), hx = dot(nxy, dFdx(u)).negate(), hy = dot(nxy, dFdy(u)).negate(), R1 = cross(sy, N0), R2 = cross(N0, sx), det = dot(sx, R1); return normalize(abs(det).max(1e-9).mul(N0).sub(sign(det).mul(R1.mul(hx).add(R2.mul(hy))))); };

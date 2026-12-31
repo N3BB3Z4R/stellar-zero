@@ -8,7 +8,7 @@ import { uFogCol, uFogD, uFogH, uFogSun, uSun, uZen } from '../environment.ts';
 import { fbm } from '../geo.ts';
 import { HOURS } from '../worlds.ts';
 import { ondas } from '../ola.ts';
-import { espumaEn } from '../mar.ts';
+import { espumaEn } from '../mar.ts'; import { nubeEn } from '../nubes.ts'; import { MOVIL } from '../movil.ts';
 import { altura } from './agua.ts';
 import { flota, PIEZAS_FLOTA } from './flota.ts';
 import type { Mundo } from './index.ts';
@@ -42,7 +42,7 @@ function aguacero(agua = false) {
 function cortinas() {
   const m = hoja('cortinas', false), S = 420, i = instanceIndex, h = vec2(hash(i.add(41)), hash(i.add(983))), rel = fract(h.mul(S).add(vec2(time.mul(-34), time.mul(20))).sub(cameraPosition.xz).div(S).add(0.5)).sub(0.5).mul(S), l = length(rel), k = smoothstep(S * 0.5, S * 0.32, l).mul(smoothstep(30, 90, l)).mul(smoothstep(0.35, 1, uTemp)).mul(uHondo.oneMinus());
   m.vertexNode = Fn(() => { const g = positionGeometry.xy, c: V = cameraViewMatrix.mul(vec4(rel.x.add(cameraPosition.x), cameraPosition.y.add(18), rel.y.add(cameraPosition.z), 1)); return cameraProjectionMatrix.mul(vec4(c.x.add(g.x.mul(130)).add(g.y.mul(-34)), c.y.add(g.y.mul(120)), c.z, 1)); })();
-  const u: V = uv(), q = varying(vec2(k, hash(i.add(3)).mul(40))), r = n1(vec2(u.x.mul(46).add(q.y), u.y.mul(2.2).add(time.mul(5)).add(q.y))).mul(n1(vec2(u.x.mul(7).add(q.y), u.y.mul(1.4).add(time.mul(1.6))))); m.fragmentNode = vec4(uFogCol.mul(1.15).add(uFogSun.mul(0.16)), smoothstep(0.12, 0.62, r).mul(smoothstep(0, 0.3, u.x).mul(smoothstep(1, 0.7, u.x))).mul(smoothstep(0, 0.25, u.y).mul(smoothstep(1, 0.6, u.y))).mul(q.x).mul(0.4)); return placas(26, m, 'cortinas', 5);
+  const u: V = uv(), q = varying(vec2(k, hash(i.add(3)).mul(40))), r = MOVIL ? nubeEn(vec2(u.x.mul(46).add(q.y), u.y.mul(2.2).add(time.mul(5)).add(q.y)).div(vec2(9, 4))).w.mul(1.7).sub(0.35).clamp(0, 1).mul(nubeEn(vec2(u.x.mul(7).add(q.y), u.y.mul(1.4).add(time.mul(1.6))).div(4)).z.mul(1.7).sub(0.35).clamp(0, 1)) /* dos lecturas del dibujo de nubes en vez de dos ruidos con cuentas: es lo que más pantalla tapa en el temporal */ : n1(vec2(u.x.mul(46).add(q.y), u.y.mul(2.2).add(time.mul(5)).add(q.y))).mul(n1(vec2(u.x.mul(7).add(q.y), u.y.mul(1.4).add(time.mul(1.6))))); m.fragmentNode = vec4(uFogCol.mul(1.15).add(uFogSun.mul(0.16)), smoothstep(0.12, 0.62, r).mul(smoothstep(0, 0.3, u.x).mul(smoothstep(1, 0.7, u.x))).mul(smoothstep(0, 0.25, u.y).mul(smoothstep(1, 0.6, u.y))).mul(q.x).mul(0.4)); return placas(26, m, 'cortinas', 5);
 }
 /** Espuma arrancada: jirones que saltan de cada cresta y el viento trae hacia la nave. */
 function jirones() {

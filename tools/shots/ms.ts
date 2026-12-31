@@ -11,9 +11,9 @@ for (const pt of ps.split(' ')) {
     if (freno > 1) await (await cx.newCDPSession(p)).send('Emulation.setCPUThrottlingRate', { rate: freno });
     const r = await p.evaluate(async (M) => {
       const g = (window as any).__ec, R = g.renderer, rd = g.pipe.render; R.setAnimationLoop(null); g.pipe.render = () => {}; const t1 = performance.now();
-      while (g.st.s < M && g.mode !== 'done' && performance.now() - t1 < 60000) g.frame(1 / 45); g.pipe.render = rd; const T = (window as any).__GPUTimer;
+      while (g.st.s < M && g.mode !== 'done' && performance.now() - t1 < 60000) g.frame(1 / 45); g.pipe.render = rd; R.frameAutoUpdate = false; { const f0 = g.frame.bind(g); g.frame = (d: number) => { R.updateFrame(); return f0(d); }; } /* three pinta la sombra una vez por número de fotograma, y ese número solo avanza con la pantalla: sin esto se cuentan sombras de menos */ const T = (window as any).__GPUTimer;
       const med = (a: number[]) => a.sort((x, y) => x - y)[a.length >> 1] ?? NaN, cpu: number[] = [], gpu: number[] = [], info = R.info;
-      for (let i = 0; i < 90; i++) { await new Promise((r) => setTimeout(r)); const t = T && !g.gl ? new T(R) : null; t?.begin(); const a = performance.now(); g.frame(1 / 60); const c = performance.now() - a; if (i > 20) cpu.push(c); const v = await t?.end(); if (i > 20 && v) gpu.push(v.delta); }
+      for (let i = 0; i < 90; i++) { await new Promise((r) => setTimeout(r)); const t = T && !g.gl ? new T(R) : null; t?.begin(); const a = performance.now(); g.frame(1 / 60); const c = performance.now() - a; if (i > 20) cpu.push(c); const fin = t?.end(); if (t) R.backend.resolveTimestamps(); /* three solo lo lee en su bucle, y aquí está parado: sin esto no contesta nunca */ const v = await fin; if (i > 20 && v) gpu.push(v.delta); }
       return { m: Math.round(g.st.s), q: g.q, buf: R.domElement.width + 'x' + R.domElement.height, cpu: +med(cpu).toFixed(2), gpu: +med(gpu).toFixed(2), dibujos: info.render.drawCalls, tri: +(info.render.triangles / 1e6).toFixed(2) };
     }, +m!);
     console.log(lv, 'carga', (carga / 1000).toFixed(1), JSON.stringify(r)); if (foto) await p.screenshot({ path: `tools/shots/out/${foto}_${lv}_${m}.png` });

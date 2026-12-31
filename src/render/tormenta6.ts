@@ -4,7 +4,7 @@ import * as THREE from 'three/webgpu';
 import * as TSL from 'three/tsl';
 import type { Taller } from './caida.ts';
 import { uBolt } from './environment.ts';
-import { shared } from './shared.ts';
+import { shared } from './shared.ts'; import { MOVIL } from './movil.ts';
 type V = any;
 const RADIO = 6000, uK = shared(0), uF = shared(0), uAz = shared(0);
 const azar = (k: number) => { const h = Math.sin(k * 127.1 + 3.7) * 43758.5; return h - Math.floor(h); };
@@ -20,9 +20,9 @@ function piel(cache: Map<string, THREE.Material>): THREE.Material {
     // la luna, con nubes por delante
     const dl: V = dot(p, vec3(LUNA.x, LUNA.y, LUNA.z)).clamp(-1, 1).acos().toVar(); c.addAssign(vec3(0.86, 1, 0.78).mul(smoothstep(0.05, 0.046, dl).mul(1.5).mul(pan.mul(0.45).oneMinus()).add(exp(dl.mul(-9)).mul(0.22))).mul(uK));
     // dos filas de rascacielos a lo lejos
-    for (const [k, alto, tono] of [[46, 0.1, 0.022], [27, 0.07, 0.008]] as const) { const x: V = az.mul(k).add(k), a: V = h1(floor(x)), H: V = a.mul(a).mul(alto).add(0.012), dentro: V = step(e, H).mul(step(abs(fract(x).sub(0.5)), a.mul(0.16).add(0.32))); c.assign(mix(c, vec3(0.7, 1, 0.85).mul(tono), dentro)); }
+    const bajo = (f: () => void) => { if (MOVIL) (TSL as V).If(e.lessThan(0.13), f); else f(); }; bajo(() => { for (const [k, alto, tono] of [[46, 0.1, 0.022], [27, 0.07, 0.008]] as const) { const x: V = az.mul(k).add(k), a: V = h1(floor(x)), H: V = a.mul(a).mul(alto).add(0.012), dentro: V = step(e, H).mul(step(abs(fract(x).sub(0.5)), a.mul(0.16).add(0.32))); c.assign(mix(c, vec3(0.7, 1, 0.85).mul(tono), dentro)); } });
     // la aguja de enfrente
-    { const x: V = abs(az.sub(0.085)).mul(e.cos()), w: V = float(0.8).sub(e).max(0).mul(0.02).add(0.0022), s: V = step(x, w).mul(step(e, 0.8)).mul(uK), an: V = step(abs(fract(e.div(0.0873)).sub(0.5)), 0.05).mul(step(x, w.mul(1.5))).mul(step(e, 0.8)).mul(uK); c.assign(mix(c, vec3(0.008, 0.012, 0.012), s)); c.addAssign(vec3(1, 0.86, 0.55).mul(an).mul(1.5)); c.addAssign(vec3(1, 0.12, 0.06).mul(exp(max(abs(e.sub(0.8)), x).mul(-190))).mul(3).mul(uK)); }
+    const eje = (f: () => void) => { if (MOVIL) (TSL as V).If(abs(az.sub(0.085)).lessThan(0.08), f); else f(); }; eje(() => { const x: V = abs(az.sub(0.085)).mul(e.cos()), w: V = float(0.8).sub(e).max(0).mul(0.02).add(0.0022), s: V = step(x, w).mul(step(e, 0.8)).mul(uK), an: V = step(abs(fract(e.div(0.0873)).sub(0.5)), 0.05).mul(step(x, w.mul(1.5))).mul(step(e, 0.8)).mul(uK); c.assign(mix(c, vec3(0.008, 0.012, 0.012), s)); c.addAssign(vec3(1, 0.86, 0.55).mul(an).mul(1.5)); c.addAssign(vec3(1, 0.12, 0.06).mul(exp(max(abs(e.sub(0.8)), x).mul(-190))).mul(3).mul(uK)); });
     // la línea encendida del horizonte, y lo que queda de la ciudad por debajo
     c.assign(mix(c, vec3(0.012, 0.018, 0.017), smoothstep(0.004, -0.004, e))); { const luces: V = h1(floor(az.mul(230))).mul(0.8).add(0.35); c.addAssign(vec3(1, 0.72, 0.34).mul(smoothstep(0.009, 0.002, abs(e))).mul(luces).mul(1.5)); }
     return TSL.vec4(c, smoothstep(-0.3, -0.05, e).mul(mix(1, 0.9, smoothstep(0.1, 0.6, e))));

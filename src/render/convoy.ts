@@ -1,7 +1,7 @@
 // Dibujo de El Convoy: los vehículos (src/sim/vagon.ts) están quietos en metros y lo que corre es la carretera, 80 m/s más deprisa de lo que va la nave.
 // Solo existe en los niveles con `vagones`, la pista gira poco y sin rizos. Todo se monta en recto (x, alto, -metro) y al final `posa` lo dobla con la pista. Pocos dibujos: todas las cubiertas van en una malla por material y todas las carrocerías en otra; cada vértice sabe de qué vehículo es y el sombreador lo mueve. El paisaje, en copias que dan la vuelta solas. Nada se crea en carrera.
 import * as THREE from 'three/webgpu';
-import * as TSL from 'three/tsl';
+import * as TSL from 'three/tsl'; import { MOVIL } from './movil.ts';
 import { desde, donde, type Manera, type Vagon } from '../sim/vagon.ts';
 import type { Block, Level, State } from '../sim/types.ts';
 import type { Curve } from '../track/curve.ts';
@@ -14,7 +14,7 @@ import { SLOTS, type Materials } from './materials.ts';
 import type { Assets } from './assets.ts';
 import { fuera as quita } from './propio.ts';
 type V = any;
-const { Fn, abs, attribute, cos, float, fract, int, max, mix, mod, mx_noise_float, normalize, normalLocal, positionGeometry, positionLocal, positionPrevious, pow, sin, smoothstep, step, varying, vec3 } = TSL as any;
+const { Fn, abs, attribute, cos, float, fract, int, max, mix, mod, mx_noise_float, normalize, normalLocal, positionGeometry, positionLocal, positionPrevious, pow, sin, smoothstep, step, varying, vec3, vec4 } = TSL as any;
 
 /** Lo que corre el convoy por la carretera, en m/s: se suma a lo que corre la nave por encima. */
 export const MARCHA = 80;
@@ -137,7 +137,9 @@ export class Convoy {
       const p = vec3(uO.x.add(I.y).add(pg.x.add(bate).mul(J.x)), uO.y.add(SUELO).add(I.z).add(y.mul(J.y)), uO.z.sub(S)), A = (antes ? uP : uA).element(vg).toVar(), q = lleva(p, A, uE.element(vg)); /* la caja bota sobre la ballesta; la rueda no se despega del suelo */ return vec3(q.x, q.y.sub(A.z.clamp(-0.4, 0.4).mul(rod)).add(sin(uSeg.mul(31).add(S.mul(2.3))).mul(0.035).mul(rod)), q.z).toVar(); };
     const mueve = Fn((_: any, b: any) => { const M = dobla(sitio(false)), hunde = vec3(0, smoothstep(16, 9, TSL.length(M.p.xz.sub((TSL as any).cameraPosition.xz))).mul(step(abs(J.y.sub(ALTO_CARTEL)), 0.01)).mul(16), 0).toVar(); /* el marco del cartel se hunde junto a la cámara mientras su panel se apaga */ if (b.needsPreviousData?.()) positionPrevious.assign(dobla(sitio(true)).p.sub(hunde)); const n = normalLocal.toVar(), g = uS.y.mul(0.13), y = mix(n.y, n.y.mul(cos(g)).add(n.z.mul(sin(g)).mul(I.w)), J.w), z = mix(n.z, n.z.mul(cos(g)).sub(n.y.mul(sin(g)).mul(I.w)), J.w), w = uA.element(vg).w, X = n.x.mul(TSL.sign(J.x)); normalLocal.assign(vira(vec3(X.mul(cos(w)).sub(y.mul(sin(w))), X.mul(sin(w)).add(y.mul(cos(w))), z.mul(TSL.sign(I.w))).toVar(), M)); return M.p.sub(hunde); })();
     const k0 = mats.slot('kit', 0xffffff, this.look) as any, mat = this.clon(k0); mat.name = 'convoy'; mat.positionNode = mueve; const C: V = varying(uC.element(vg)), t: V = varying(Q), s: V = varying(sl), es = (n: string) => step(abs(s.x.sub(SLOTS.indexOf(n))), 0.25), pinta = es('metal_painted').add(es('fabric')).min(1).mul(step(s.w, 0.5)), cola = step(1.5, s.w).mul(step(s.w, 2.5)), baja = smoothstep(4.2, 0, varying(pg.y.add(I.z)));
-    mat.colorNode = vec3(k0.colorNode).mul(mix(vec3(1), t.xyz, pinta)).mul(mix(vec3(1), vec3(0.9, 0.74, 0.68), baja.mul(0.7))); mat.emissiveNode = mix(vec3(k0.emissiveNode), mix(vec3(2.6, 0.12, 0.05), C.xyz.mul(1.6), C.w), cola);
+    // en Móvil las luces por vértice ya ocupan sitio y con estos cuatro envíos pasaba de los dieciséis que caben: pintura y piloto se deciden en el vértice y van en dos
+    if (MOVIL) { const ev = (n: string) => step(abs(sl.x.sub(SLOTS.indexOf(n))), 0.25), pt: V = varying(vec4(mix(vec3(1), Q.xyz, ev('metal_painted').add(ev('fabric')).min(1).mul(step(sl.w, 0.5))), pg.y.add(I.z))), co: V = uC.element(vg), pil: V = varying(vec4(mix(vec3(2.6, 0.12, 0.05), co.xyz.mul(1.6), co.w), step(1.5, sl.w).mul(step(sl.w, 2.5)))); mat.colorNode = vec3(k0.colorNode).mul(pt.xyz).mul(mix(vec3(1), vec3(0.9, 0.74, 0.68), smoothstep(4.2, 0, pt.w).mul(0.7))); mat.emissiveNode = mix(vec3(k0.emissiveNode), pil.xyz, pil.w); }
+    else { mat.colorNode = vec3(k0.colorNode).mul(mix(vec3(1), t.xyz, pinta)).mul(mix(vec3(1), vec3(0.9, 0.74, 0.68), baja.mul(0.7))); mat.emissiveNode = mix(vec3(k0.emissiveNode), mix(vec3(2.6, 0.12, 0.05), C.xyz.mul(1.6), C.w), cola); }
     const m1 = this.guarda(new THREE.MeshBasicNodeMaterial()); m1.name = 'convoy atrás'; m1.positionNode = mueve; m1.colorNode = mix(t.xyz.mul(0.09).mul(max(normalLocal.y, 0).add(0.5)), vec3(1.6, 1.3, 0.9), step(0.5, s.w).mul(step(s.w, 1.5))); this.atras = m1;
     for (const [n, L] of P) { const pz = A.get(n); if (!pz) continue; L.sort((a, b) => a[0] - b[0]); for (const l of [0, 1] as const) {
       const g0 = pz.lod[l][0]!.geo, G = this.guarda(new THREE.InstancedBufferGeometry()); G.index = g0.index; for (const k of ['position', 'normal', 'color', 'aSlot']) G.setAttribute(k, g0.attributes[k]!); if (!g0.attributes.uv) g0.setAttribute('uv', new THREE.BufferAttribute(new Uint8Array(g0.attributes.position!.count * 4), 4, true)); G.setAttribute('uv', g0.attributes.uv!); /* algo del motor lo pide y avisa por consola si falta */ let M = 1; for (let i = 0, j = 0; i < L.length; i++) { while (L[i]![0] - L[j]![0] > (l ? LEJOS : CERCA) + 300) j++; M = Math.max(M, i - j + 1); }

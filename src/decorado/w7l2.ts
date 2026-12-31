@@ -6,7 +6,7 @@ import type { Propio, Sitio } from '../render/propio.ts';
 import { uFogCol, uFogD, uFogSun, uSun, uZen } from '../render/environment.ts';
 import { fbm, mulberry } from '../render/geo.ts';
 import { bandadas } from '../render/vivos.ts'; import { bovedaEn, redDeLuz, TechoMar } from '../render/techo-mar.ts'; import { shared } from '../render/shared.ts';
-import { espuma, rizoEn } from '../render/mar.ts';
+import { espuma, rizoEn } from '../render/mar.ts'; import { MOVIL } from '../render/movil.ts'; import { soloSi } from '../render/materiales-movil.ts';
 import { flota, pesaAhora, tramoEn } from '../sim/gravedad.ts';
 const { abs, attribute, cameraPosition, clamp, cos, dot, exp, float, floor, fract, length, max, min, mix, mod, mx_noise_float, normalize, positionGeometry, positionWorld, pow, reflect, sin, smoothstep, step, varying, vec3, cross } = TSL as any;
 type V = any; type P3 = THREE.Vector3; const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), TAU = Math.PI * 2;
@@ -35,7 +35,7 @@ function piedra(cuelga?: V) {
   // arriba, hierba y musgo que chorrea por los cantos: dicen que esto lleva ahí desde siempre
   const musgo = max(tapa, smoothstep(0.1, 0.5, mx_noise_float(p.mul(vec3(0.09, 0.02, 0.09))).add(smoothstep(110, 0, varying(attribute('aT', 'float'))).mul(0.8)).sub(0.42))).toVar();
   let c: V = mix(base.mul(suerte.mul(0.55).add(0.7)).mul(pisoT.mul(0.5).add(0.72)).mul(corte.mul(0.68).add(0.32)).mul(mojado.mul(-0.6).add(1)), vec3(0.13, 0.2, 0.085).mul(fi.mul(0.5).add(1)), musgo.mul(0.85)).mul(amb.mul(1.5).add(uFogSun.mul(sol).mul(3.6))).add(mix(uFogCol, uFogSun, pow(max(dot(r, uSun), 0), 6)).mul(fr.mul(0.45).add(0.025)).mul(musgo.oneMinus())).add(uFogSun.mul(pow(max(dot(r, uSun), 0), 40)).mul(0.6).mul(junta).mul(musgo.oneMinus()));
-  if (!cuelga) { const rom: V = espuma(TSL.vec2(p.x.add(p.z).mul(1.3), p.y.sub(uSube.mul(4))), smoothstep(26, -4, alPie.add(gr.mul(20))).mul(0.62), cerca, 2.4); c = mix(c, uFogCol.mul(0.75).add(uFogSun.mul(0.4)), rom.x.mul(smoothstep(30, 10, alPie)).mul(0.85)); }
+  if (!cuelga) { const rompe = (): V => espuma(TSL.vec2(p.x.add(p.z).mul(1.3), p.y.sub(uSube.mul(4))), smoothstep(26, -4, alPie.add(gr.mul(20))).mul(0.62), cerca, 2.4), rom: V = MOVIL ? TSL.Fn(() => soloSi(alPie.lessThan(30), rompe))() : rompe(); c = mix(c, uFogCol.mul(0.75).add(uFogSun.mul(0.4)), rom.x.mul(smoothstep(30, 10, alPie)).mul(0.85)); }
   // la veta: una por monolito, ancha y quebrada, que corre hacia donde tira el peso
   const vx = abs(A.x.sub(mx_noise_float(vec3(p.y.mul(0.02), A.w.mul(90), 1)).mul(A.y).mul(0.7)).sub(mx_noise_float(vec3(p.y.mul(0.13), A.w.mul(40), 5)).mul(3))), gorda = A.y.mul(0.03).add(0.5), veta = smoothstep(gorda, gorda.mul(0.35), vx).mul(step(abs(A.x), A.y.mul(1.2))), halo = exp(vx.div(gorda).mul(-0.42)).mul(step(abs(A.x), A.y.mul(1.2))), late = pow(sin(p.y.sub(uAgua).mul(0.035).add(A.w.mul(30))).mul(0.5).add(0.5), 2);
   c = c.add(tono(uTono).mul(veta.mul(2.6).add(halo.mul(0.3))).mul(late.mul(1.1).add(0.12)).mul(uPulso.mul(0.9).add(0.7)));

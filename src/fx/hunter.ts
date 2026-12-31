@@ -3,7 +3,7 @@
 import * as THREE from 'three/webgpu';
 import * as TSL from 'three/tsl';
 import { Colossal, beam, box, prep, trunk, v3, type Part } from '../render/mega.ts';
-import { mulberry } from '../render/geo.ts';
+import { mulberry } from '../render/geo.ts'; import { MOVIL } from '../render/movil.ts';
 import type { Level, State } from '../sim/types.ts';
 import type { Curve } from '../track/curve.ts';
 import { type Materials, uHunt } from '../render/materials.ts';
@@ -20,7 +20,7 @@ const LINKS = 44, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Q2 = new 
 
 export class Hunter extends Colossal {
   /** Metros entre la fauce y la nave. */
-  d = 120; on = false; /** Distancia que manda La Huida; sin valor, la de siempre. */ mando: number | null = null; /** Metros que te ha ganado por ir demasiado despacio (run/caza.ts). */ caza = 0; /** Ya te tiene: la boca sigue de largo y te traga. */ traga = false; /** ¿Está en plena acometida? */ get embiste() { return this.lunge > 0; } private avg = 60; private lunge = 0; private next = 14; private drums: THREE.Object3D[] = []; private harp: Harpoon[] = []; private links: THREE.InstancedMesh; private nh = 5; private o = new Float64Array(12); private Y = 0; private t = 0; private arcs: number[] = []; private k = 0; private wild: [number, number][]; private lv: Level; private cu: Curve; private X: Ctx; private B: Blasts; private f: Fear;
+  d = 120; on = false; /** Distancia que manda La Huida; sin valor, la de siempre. */ mando: number | null = null; /** Metros que te ha ganado por ir demasiado despacio (run/caza.ts). */ caza = 0; /** Ya te tiene: la boca sigue de largo y te traga. */ traga = false; /** ¿Está en plena acometida? */ get embiste() { return this.lunge > 0; } private avg = 60; private lunge = 0; private next = 14; drums: THREE.Object3D[] = []; private harp: Harpoon[] = []; links: THREE.InstancedMesh; private nh = 5; private o = new Float64Array(12); private Y = 0; private t = 0; private arcs: number[] = []; private k = 0; private wild: [number, number][]; private lv: Level; private cu: Curve; private X: Ctx; private B: Blasts; private f: Fear;
   rear: THREE.Scene; cam = new THREE.PerspectiveCamera(56, 1.3, 1, 900); private rearRoot = new THREE.Group(); private rearTrack: { m: THREE.Mesh; c: THREE.Mesh; b: THREE.Sphere | null }[] = []; private rearDrums: THREE.Object3D[] = []; private uMaw = uniform(v3()); private turn = 0;
   constructor(mats: Materials, look: WorldLook, lv: Level, cu: Curve, track: THREE.Group, arcs: number[], X: Ctx, B: Blasts, f: Fear) {
     super(mats, look); this.lv = lv; this.cu = cu; this.X = X; this.B = B; this.f = f; this.arcs = arcs; const r = mulberry(77), L: Part[] = [], put = (slot: string, g: THREE.BufferGeometry, tint?: number) => L.push({ slot, g: prep(g, r()), tint }), org = (slot: string, g: THREE.BufferGeometry, tint?: number) => L.push({ slot, g: prep(g, r(), false), tint }), E = (x = 0, y = 0, z = 0) => new THREE.Euler(x, y, z);
@@ -108,7 +108,7 @@ export class Hunter extends Colossal {
   private mirror(s: number, y: number, p: P3, F: P3, U: P3, live: boolean) {
     this.turn++; if (!live || this.turn % 3) return; this.rearRoot.position.copy(this.root.position); this.rearRoot.quaternion.copy(this.root.quaternion); if (!this.on) this.rearRoot.position.y = -9000; for (let i = 0; i < this.rearDrums.length; i++) this.rearDrums[i]!.rotation.x = this.drums[i]?.rotation.x ?? 0;
     this.cam.position.copy(p).addScaledVector(U, 4.4).addScaledVector(F, 1); this.cam.up.copy(U); this.cam.lookAt(this.at(s - 55, 0, y + 9.5, V1)); this.uMaw.value.copy(this.rearRoot.position).addScaledVector(U, 5).addScaledVector(F, 6); (this.rear.getObjectByName('cupula') as THREE.Mesh).position.copy(this.cam.position);
-    for (const q of this.rearTrack) { const c = q.m.matrixAutoUpdate ? null : q.b, d = c ? V1.copy(c.center).sub(p) : null, b = d ? d.dot(F) : 0; q.c.visible = !d || (b < c!.radius + 4 && d.length() - c!.radius < 260); if (q.c.visible) q.c.matrixWorld.copy(q.m.matrixWorld); } rearView.dirty = true;
+    for (const q of this.rearTrack) { const c = q.m.matrixAutoUpdate && !MOVIL ? null : q.b, d = c ? (q.m.matrixAutoUpdate ? V1.copy(c.center).applyMatrix4(q.m.matrixWorld) : V1.copy(c.center)).sub(p) : null, b = d ? d.dot(F) : 0; q.c.visible = !d || (b < c!.radius + 4 && d.length() - c!.radius < 260); if (q.c.visible) q.c.matrixWorld.copy(q.m.matrixWorld); } rearView.dirty = true;
   }
 }
 const V1 = v3(), V2 = v3(), V3 = v3(), V4 = v3(), V5 = v3(), C = v3(), EZ = v3(0, 0, 1), ATRAS = v3(0, 0, -1), EU = new THREE.Euler();

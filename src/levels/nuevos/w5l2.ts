@@ -1,4 +1,4 @@
-// Hélices (w5l2): un desierto de sal con torres de refrigeración de medio kilómetro. Se cuenta así: «atraviesas la torre mientras se desploma y te traga su vapor».
+// Hélices (w5l2): un desierto de sal con torres de refrigeración de medio kilómetro. Se cuenta así: «el ventilador de la torre se suelta, baja rodando a tu lado como una moneda y se tumba justo en el hueco».
 // La idea: el suelo son cintas y lo que sopla son ventiladores. A favor (azul) corres y saltas largo; en contra (turquesa apagada) frenas; las cruzadas (blancas) te llevan de lado; las rejillas que echan vapor te lanzan.
 //   Salina          llano de sal, dos saltos y la torre de las bandas rojas al fondo
 //   Dos cintas      izquierda, a favor y hueco grande; derecha, en contra y dos pequeños
@@ -7,14 +7,15 @@
 //   El tiro         por una brecha de la primera torre: espiral cuesta abajo. −110 m
 //   Contra el aire  la misma torre, cuesta arriba; en la boca, el chorro te escupe por encima del salar
 //   La gran hélice  dos ventiladores, el último de más de doscientos metros: su sombra barre la calzada
-//   La torre cae    el momento: se raja en espiral, se arruga por la cintura, la cruzas por dentro y se sienta detrás. Su vapor te traga
+//   La moneda       el momento: la torre de las bandas rojas suelta su ventilador de ochenta metros; cae de canto, rueda a tu lado y acaba tumbado donde faltaba calzada
 //   Contracorriente viento de costado, cintas cruzadas y losas que van y vienen: lo más difícil
 //   Lanzadera       cinta larga, rampa y tres segundos de vuelo hasta la meta
 import type { Level } from '../../sim/types.ts';
 import { Kit } from '../kit.ts';
+import { BAJO, RF, SUBE } from '../../decorado/w5l2-medidas.ts';
 
 /** Metros que tiene que saber el decorado: src/decorado/w5l2.ts. */
-export const HELICES = { torre: [0, 0] as [number, number], /** centro de la torre que cae, y donde te alcanza el vapor */ cae: 0, golpe: 0, /** chorros que lanzan */ chorros: [] as { s: number; len: number; x0: number; x1: number; y: number }[], /** tramos con ventiladores al lado: de, a y hacia dónde soplan */ aire: [] as [number, number, number][] };
+export const HELICES = { torre: [0, 0] as [number, number], /** el hueco donde se tumba el ventilador: su borde de acá y lo que mide */ hueco: 0, HUECO: 135, /** chorros que lanzan */ chorros: [] as { s: number; len: number; x0: number; x1: number; y: number }[], /** tramos con ventiladores al lado: de, a y hacia dónde soplan */ aire: [] as [number, number, number][] };
 /** Lo que llevan de lado las cintas cruzadas, en m/s. */
 const LLEVA = 8;
 
@@ -69,12 +70,14 @@ export default function w5l2(): Level {
   F('00000*4 0.0.0*4 00000*3'); pala(-20, 0, 17, 27, 4, 1.8, 16, 0.1, -1);
   b.oleada(62, [{ k: 'taladro', s: 0, carril: 0, len: 40 }]); b.claro(330); F('.....*2 00000*7 ...00*3 00000*6 00c00'); pala(-34, 0, 76, 106, 4, 6, 16, 0.2);
 
-  // el momento. Desde que se raja (540 m antes del centro) hasta que sale el sol, la calzada pide poco y se ve siempre
-  b.section('La torre cae').curve({ yaw: 0, pitch: 1.3 }, 150).curve({ pitch: 0 }, 420);
-  b.control(40); const s0 = b.s; F('00000*8 xx...*5 00000*3 .....*2 ..000*4 00000*3'); HELICES.cae = s0 + 750; HELICES.golpe = s0 + 940;
-  F('00000*5 .....*2 .000.*5 00000*2'); // la grieta y la entrada
-  F('00000*10 .....*2 00000*12'); // dentro y fuera, hasta el golpe
-  F('00..0*6 00000*4 .....*2 00000*7');
+  // el momento. Desde que se suelta (925 m antes del hueco) hasta que se tumba, la calzada pide poco y se ve siempre
+  b.section('La moneda').curve({ yaw: 0, pitch: 1.3 }, 150).curve({ pitch: 0 }, 420);
+  b.control(40); b.claro(1130, 40); F('00000*8 xx...*5 00000*3 .....*2 ..000*4 00000*3');
+  F('00000*5 .....*2 .000.*5 00000*2'); // baja rodando a la derecha
+  F('00000*9 .....*2 00000*19'); HELICES.hueco = b.s; F('.....*9 00000*4');
+  // el ventilador tumbado, apoyado en el muñón de la calzada rota: la punta de allá queda más alta y el travesaño ensancha el centro. Las cuentas, en src/decorado/w5l2-rueda.ts
+  const c = HELICES.hueco + HELICES.HUECO / 2, y0 = b.y + BAJO + SUBE / 2, pisa = (d0: number, d1: number, w: number) => { const q = b.put(c + d0 - b.s, d1 - d0, -2, 2, { y: b.y, th: 1.8 }); q.x0 = -w; q.x1 = w; q.y0 = y0 + (d0 * SUBE) / (RF * 2); q.y1 = y0 + (d1 * SUBE) / (RF * 2); q.propio = true; };
+  pisa(-38.5, -34, 13); pisa(-34, -9.3, 9.3); pisa(-9.3, 9.3, 33); pisa(9.3, 34, 9.3); pisa(34, 38.5, 13);
 
   b.section('Contracorriente').curve({ yaw: 5, pitch: 0 }, 140).curve({ pitch: 6 }, 560);
   b.control(40); F('00000*6 <<<<<*6 ....0*3'); aire(300, 5); F('.....*2 .00..*4 00000*2 .....*2 0....*3 000..*3 .....*2');

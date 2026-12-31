@@ -11,9 +11,9 @@ import { fbm, ridge } from '../render/geo.ts';
 import { beam, box, prep, trunk, v3, type Part } from '../render/mega.ts';
 import type { Propio, Sitio } from '../render/propio.ts';
 import { deGolpe, type Trozos } from '../render/trozos.ts';
-import { shared } from '../render/shared.ts';
+import { shared } from '../render/shared.ts'; import { MOVIL } from '../render/movil.ts';
 import { MANO } from '../levels/nuevos/w3l3.ts';
-const { abs, attribute, cameraPosition, float, length, mix, mx_noise_float, normalGeometry, positionGeometry, positionWorld, pow, smoothstep, time, vec2, vec3 } = TSL as any; type V = any;
+const { abs, attribute, cameraPosition, float, length, mix, mx_noise_float, normalGeometry, positionGeometry, positionWorld, pow, smoothstep, time, varying, vec2, vec3 } = TSL as any; type V = any;
 type Pieza = Part & { tile?: number; panel?: number }; type M4 = THREE.Matrix4;
 const brazoDe = (lv: Level) => lv.blocks.filter((b) => b.propio), sua = (k: number) => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
 const PIEDRA = 0xc9b49a, OSCURA = 0x6c6470;
@@ -27,11 +27,11 @@ export const sitio: Sitio = {
 /** La lava del río: placas de costra negra que derivan, con las juntas al rojo; de lejos las vetas finas se funden en un resplandor, o hacen aguas. */
 function lava(m: THREE.MeshStandardNodeMaterial, mats: any) {
   const a: V = attribute('color', 'vec4').a, roca: V = mats.tri('basalt', { tile: 18, bump: 1.4 }), p: V = positionWorld.xz, d: V = length(positionWorld.sub(cameraPosition)), t: V = time.mul(0.05);
-  const ola: V = mx_noise_float(vec3(p.mul(0.0055), t)).toVar(), q: V = p.add(vec2(ola.mul(46), t.mul(60).add(ola.mul(-34)))), g: V = mx_noise_float(vec3(q.mul(0.021), t.mul(0.6))).toVar(), f: V = mx_noise_float(vec3(q.mul(0.085), t)).toVar();
+  const suave = (f: V): V => (MOVIL ? varying(f) : f), ola: V = suave(mx_noise_float(vec3(p.mul(0.0055), t))).toVar(), q: V = p.add(vec2(ola.mul(46), t.mul(60).add(ola.mul(-34)))), g: V = mx_noise_float(vec3(q.mul(0.021), t.mul(0.6))).toVar(), f: V = mx_noise_float(vec3(q.mul(0.085), t)).toVar();
   const junta: V = pow(abs(g).oneMinus().max(0), 13), fina: V = mix(pow(abs(f).oneMinus().max(0), 9), float(0.3), smoothstep(160, 520, d)), vivo: V = smoothstep(-0.15, 0.55, ola), bajo: V = smoothstep(0.8, 0.94, a.add(g.mul(0.05))).toVar();
   // Paredones: estratos, grietas al rojo cerca del río y el resplandor de la lava que sube por la piedra
   const alto: V = attribute('alto', 'float'), estrato: V = mx_noise_float(vec3(p.mul(0.004), alto.mul(0.075))).mul(0.5).add(mx_noise_float(vec3(p.mul(0.02), alto.mul(0.3))).mul(0.25)).toVar(), cerca: V = alto.mul(-0.028).exp().toVar();
-  const roto: V = mx_noise_float(vec3(p.mul(0.16), alto.mul(0.14))).mul(0.16).add(mx_noise_float(vec3(p.mul(0.5), alto.mul(0.45))).mul(0.05)), grieta: V = smoothstep(float(0.036), float(0.004), abs(mx_noise_float(vec3(p.mul(0.03), alto.mul(0.022))).add(roto))).mul(smoothstep(0.05, 0.4, mx_noise_float(vec3(p.mul(0.007).add(7), alto.mul(0.01))).add(cerca.mul(0.35)))).mul(alto.mul(-0.02).exp()).mul(1.25).mul(bajo.oneMinus()).toVar(), muro: V = roca.col.mul(estrato.mul(0.9).add(0.95)).toVar();
+  const roto0: V = mx_noise_float(vec3(p.mul(0.16), alto.mul(0.14))).mul(0.16), roto: V = MOVIL ? roto0 : roto0.add(mx_noise_float(vec3(p.mul(0.5), alto.mul(0.45))).mul(0.05)), grieta: V = smoothstep(float(0.036), float(0.004), abs(mx_noise_float(vec3(p.mul(0.03), alto.mul(0.022))).add(roto))).mul(suave(smoothstep(0.05, 0.4, mx_noise_float(vec3(p.mul(0.007).add(7), alto.mul(0.01))).add(cerca.mul(0.35))))).mul(alto.mul(-0.02).exp()).mul(1.25).mul(bajo.oneMinus()).toVar(), muro: V = roca.col.mul(estrato.mul(0.9).add(0.95)).toVar();
   const calor: V = junta.mul(1.1).add(fina.mul(vivo.mul(0.55).add(0.05))).add(vivo.mul(vivo).mul(0.22)).toVar(); m.colorNode = mix(muro.mul(0.85), vec3(0.018, 0.013, 0.014), bajo); m.normalNode = roca.nrm; m.roughnessNode = mix(roca.orm.g, float(0.55), bajo);
   m.emissiveNode = mix(vec3(0.9, 0.06, 0.008), vec3(1, 0.42, 0.07), calor.clamp(0, 1)).mul(calor.mul(5.2).mul(mix(float(0.6), float(1), smoothstep(40, 95, abs(TSL.uv().x)))).add(0.05)).mul(bajo).add(vec3(1, 0.2, 0.03).mul(pow(a.clamp(0, 1), 3)).mul(0.3).mul(bajo.oneMinus())).add(muro.mul(vec3(0.2, 0.13, 0.17).add(vec3(1.5, 0.42, 0.12).mul(cerca))).mul(bajo.oneMinus())).add(vec3(1, 0.2, 0.03).mul(grieta).mul(2.4));
 }

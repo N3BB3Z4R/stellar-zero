@@ -8,7 +8,7 @@ import type { Block, Level, State } from '../sim/types.ts';
 import type { Curve } from '../track/curve.ts';
 import { hileras, type Geo } from './geo.ts'; import { rodaja } from './ligeras.ts'; import { anclas } from './tramos.ts';
 import type { Mover } from './track.ts';
-import { shared } from './shared.ts';
+import { shared } from './shared.ts'; import { MOVIL } from './movil.ts';
 import { uBeat } from './materials.ts'; import { Entranas, luzPlaca, uAlba, uBrasa, uCanto, uFondo, uHorno, uNave } from './mundos/garganta.ts'; import { apagaTodo, seApaga, vano } from './apagon.ts';
 const { abs, attribute, cos, float, fract, mix, mx_noise_float, positionGeometry, positionView, sin, smoothstep, uv, vec3 } = TSL as any;
 
@@ -58,7 +58,7 @@ export class Tubos {
   private ajeno: [THREE.Object3D, number, unknown][] = []; private ve = true;
   /** El paisaje de fuera: se ve antes de que el tubo se cierre y cerca de donde se abre, si hay más de 400 m de aire libre; dentro, no. Lo que lleve `userData.dentro` se ve siempre. */
   private asoma(s: number) { const q = this.lv.tubos!, a = q[0]!, z = q[q.length - 1]!, ve = q.every((t) => s < t.s0 + t.ent + 30 || s > t.s1 - t.ent - 260) && (a.s0 > 400 || s > a.s1) && (s < z.s1 - z.ent - 260 || this.lv.length - z.s1 > 100 || a.s0 > 400); this.abre(ve); }
-  private abre(ve: boolean) { if (ve === this.ve) return; this.ve = ve; for (const [o, m, c] of this.ajeno) { o.layers.mask = ve ? m : 0; if (c) o.userData.capas = ve ? c : 0; } }
+  private abre(ve: boolean) { if (ve === this.ve) return; this.ve = ve; for (const [o, m, c] of this.ajeno) { o.layers.mask = ve ? m : 0; if (c) o.userData.capas = ve ? c : 0; if (MOVIL) o.userData.fuera = !ve; /* para juntas.ts: quien está en una malla juntada ya lleva la máscara a cero */ } }
   /** Para preparar el mapa: si lo de fuera se llega a ver en algún metro, lo enseña ya y devuelve cómo dejarlo como estaba. Sin esto se compilaba al salir del tubo, junto a la meta, con un parón de casi tres segundos. */
   todo(): () => void { const antes = this.ve; for (let s = 0; !this.ve && s < this.lv.length; s += 20) this.asoma(s); return () => this.abre(antes); }
   private copias = new Map<THREE.Material, THREE.Material>();

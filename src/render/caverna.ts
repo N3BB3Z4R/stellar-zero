@@ -5,15 +5,17 @@ import { uFogCol, uFogD, uSun } from './environment.ts';
 import { SLOTS, type Materials } from './materials.ts';
 import { lee } from './dibujo-agua.ts';
 import { shared } from './shared.ts';
-const { abs, attribute, cameraPosition, cross, dFdx, dFdy, dot, exp, float, fwidth, length, max, min, mix, mx_noise_float, normalize, positionGeometry, positionWorld, pow, reflect, smoothstep, texture, time, varying, vec2, vec3, vec4 } = TSL as any;
+const { abs, attribute, cameraPosition, cross, dFdx, dFdy, dot, exp, float, fwidth, length, max, min, mix, modelWorldMatrix, mx_noise_float, normalize, positionGeometry, positionWorld, pow, reflect, smoothstep, texture, time, varying, vec2, vec3, vec4 } = TSL as any;
 type V = any; export type P3 = THREE.Vector3; export type C3 = readonly [number, number, number];
 export const NADA: C3 = [0, 0, 0];
 /** Metro de la nave, día que entra, grietas de la bóveda y metro hasta el que la cueva está encendida. */
 export const uS = shared(0), uDia = shared(0), uGrieta = shared(0), uFrente = shared(1e6);
-/** El derrumbe: cuánto le queda a la luz de la cueva (1, toda), cuánto alumbra la salida, y dónde está. */
+/** El colmillo: cuánto le queda a la luz de la cueva (1, toda), cuánto alumbra la salida, y dónde está. */
 export const uApaga = shared(1), uSale = shared(0), uBoca = shared(new THREE.Vector3());
 /** Cuánto ha crecido el boquete: de 0, un punto al fondo, a 1, toda la pantalla. */
-export const uAbre = shared(0);
+export const uAbre = shared(0), uAbre2 = shared(0), uSale2 = shared(0);
+/** El golpe en el río: segundos (a 85 m/s) desde que se clava. */
+export const uGolpe = shared(-1);
 /** Dónde va la nave y hacia dónde: las esporas se apartan de su estela. */
 export const uNave = shared(new THREE.Vector3()), uRumbo = shared(new THREE.Vector3(0, 0, -1));
 
@@ -55,30 +57,33 @@ const mira = () => { const d = cameraPosition.sub(positionWorld).toVar(), l = le
 /** Lo que se desprende de la bóveda, con todo lo que lleva pegado: gira sobre su centro `aO`, se abre hacia `aF.xz` (por `aF.y`) y cae desde el metro `aF.w`. */
 const desprende = () => { const O: V = attribute('aO', 'vec3'), F: V = attribute('aF', 'vec4'), t = max(uS.sub(F.w), 0).div(85).toVar(), a = t.mul(1.1), e = normalize(vec3(F.z, 0.3, F.x)), q = positionGeometry.sub(O), c = a.cos(), s = a.sin(), g = q.mul(c).add(cross(e, q).mul(s)).add(e.mul(dot(e, q)).mul(c.oneMinus())); return { t, pos: O.add(g).add(vec3(F.x, 0, F.z).mul(t.mul(30).mul(F.y))).sub(vec3(0, 1, 0).mul(min(t.mul(t).mul(21), 700))) }; };
 /** `piedra`: `aD` = metro, alto sobre el agua, sombra propia, calor de la grieta. `cae`: los trozos de bóveda, que se sueltan en su metro. `viva`: copias con su propio calor. */
-function piedra(mats: Materials, tipo: 'fija' | 'cae' | 'viva' | 'laja') {
+function piedra(mats: Materials, tipo: 'fija' | 'cae' | 'viva' | 'colmillo') {
   const m = basico('piedra ' + tipo), cae = tipo === 'cae'; let viva: V = float(1);
   if (cae) { const d = desprende(); viva = varying(smoothstep(0.8, 0.1, d.t)); m.positionNode = d.pos; }
-  // laja: cuelga del techo, cae acelerando 85 m de nave, rebota una vez y se queda apoyada donde está modelada; las que cruzan por arriba (`aD.w` = 1) se vienen abajo cuando la nave ya ha pasado
-  if (tipo === 'laja') { const O: V = attribute('aO', 'vec3'), F: V = attribute('aF', 'vec4'), t = max(uS.sub(F.w), 0).div(85).toVar(), k = min(pow(t, 2.3), 1).oneMinus().toVar(), bote = max(t.sub(1), 0).toVar(), a = k.mul(F.y).mul(0.95), e = normalize(vec3(F.z, 0, F.x.negate())), q = positionGeometry.sub(O), c = a.cos(), s = a.sin(), g = q.mul(c).add(cross(e, q).mul(s)).add(e.mul(dot(e, q)).mul(c.oneMinus())); m.positionNode = O.add(g).add(vec3(0, 1, 0).mul(k.mul(46).add(abs(bote.mul(9).sin()).mul(exp(bote.mul(-5))).mul(2.2)))).sub(vec3(0, 1, 0).mul(attribute('aD', 'vec4').w.mul(min(pow(max(uS.sub(attribute('aD', 'vec4').x).sub(40), 0).div(50), 2).mul(21), 90)))); }
-  const D: V = varying(attribute('aD', 'vec4')), K: V = varying(tipo === 'viva' ? attribute('aI', 'vec3') : attribute('aC', 'vec3')).mul(prende(attribute('aD', 'vec4').x)).toVar(), U: V = varying(tipo === 'laja' ? attribute('aU', 'vec2').mul(vec2(1.5, 1.8)) : attribute('aU', 'vec2')), L: V = tipo === 'viva' ? varying(attribute('aL', 'vec3').add(vec3(0.5, -0.3, 0.6))) : varying(attribute('aL', 'vec3')), { l, dir } = mira(), T = colada();
-  const cerca = smoothstep(150, 25, l).toVar(), a: V = texture(T, U.div(vec2(LU, LV))).toVar(), b: V = texture(T, U.div(vec2(5.3, 7.1)).add(vec2(0.37, 0.11))).toVar(), S = SLOTS.indexOf('rock'), fino: V = texture(mats.c, U.div(4.6)).depth(S).rgb.toVar(), N0: V = normalize(varying(attribute('normal', 'vec3'))).toVar(), [gU, gV] = ejes(N0, U);
-  const pend = a.xy.sub(0.5).mul(tipo === 'laja' ? 1.6 : 4.4).mul(smoothstep(900, 200, l)).add(b.xy.sub(0.5).mul(1.5).mul(cerca)).toVar(), N: V = normalize(N0.sub(gU.mul(pend.x)).sub(gV.mul(pend.y))).toVar(), hueco = smoothstep(0.1, 0.55, a.z).mul(0.72).add(0.28).mul(mix(float(1), smoothstep(0.1, 0.5, b.z).mul(0.5).add(0.6), cerca)).mul(D.z).toVar();
+  // colmillo: gira entero con su matriz, y la luz que lleva cocida, con él. La costra que tapa su costado partido se despega en el metro `aF.w`, se abre hacia su lado `aF.xyz` y cae a plomo al río
+  const gira = (v: V): V => tipo === 'colmillo' ? modelWorldMatrix.mul(vec4(v, 0)).xyz : v;
+  if (tipo === 'colmillo') { const O: V = attribute('aO', 'vec3'), F: V = attribute('aF', 'vec4'), t = max(uS.sub(F.w), 0).div(85).toVar(), a = t.mul(1.7), e = normalize(cross(F.xyz, vec3(0.2, 1, 0.1))), q = positionGeometry.sub(O), c = a.cos(), s = a.sin(), g = q.mul(c).add(cross(e, q).mul(s)).add(e.mul(dot(e, q)).mul(c.oneMinus())), cae = min(t.mul(t).mul(30), 400), abajo = vec4(0, -1, 0, 0).mul(modelWorldMatrix).xyz; m.positionNode = O.add(g.mul(smoothstep(3.6, 2.6, t))).add(abajo.mul(cae)).add(F.xyz.mul(t.mul(34))).add(vec3(0, 1, 0).mul(min(t, 1).mul(8))); }
+  const D: V = varying(attribute('aD', 'vec4')), K: V = varying(tipo === 'viva' ? attribute('aI', 'vec3') : attribute('aC', 'vec3')).mul(prende(attribute('aD', 'vec4').x)).toVar(), U: V = varying(attribute('aU', 'vec2')), L: V = tipo === 'viva' ? varying(attribute('aL', 'vec3').add(vec3(0.5, -0.3, 0.6))) : varying(gira(attribute('aL', 'vec3'))), { l, dir } = mira(), T = colada();
+  const cerca = smoothstep(150, 25, l).toVar(), a: V = texture(T, U.div(vec2(LU, LV))).toVar(), b: V = texture(T, U.div(vec2(5.3, 7.1)).add(vec2(0.37, 0.11))).toVar(), S = SLOTS.indexOf('rock'), fino: V = texture(mats.c, U.div(4.6)).depth(S).rgb.toVar(), N0: V = normalize(varying(gira(attribute('normal', 'vec3')))).toVar(), [gU, gV] = ejes(N0, U);
+  const pend = a.xy.sub(0.5).mul(4.4).mul(smoothstep(900, 200, l)).add(b.xy.sub(0.5).mul(1.5).mul(cerca)).toVar(), N: V = normalize(N0.sub(gU.mul(pend.x)).sub(gV.mul(pend.y))).toVar(), hueco = smoothstep(0.1, 0.55, a.z).mul(0.72).add(0.28).mul(mix(float(1), smoothstep(0.1, 0.5, b.z).mul(0.5).add(0.6), cerca)).mul(D.z).toVar();
   const gris = dot(fino, vec3(0.33)).mul(3.6).add(0.18), alb = mix(mix(vec3(0.74, 0.66, 0.54), vec3(0.5, 0.33, 0.2), smoothstep(0.52, 0.9, a.w)), vec3(0.3, 0.3, 0.28), smoothstep(0.46, 0.1, a.w)).mul(gris).toVar(), moja = smoothstep(0.42, 0.2, a.w).mul(0.7).add(smoothstep(0.55, 0.8, b.w).mul(0.3)).add(0.25).toVar();
   const ll = length(L).toVar(), ld = L.div(ll.add(1e-4)).toVar(), dif = mix(float(0.5), max(dot(N, ld).mul(0.8).add(0.2), 0).mul(1.5), ll), sol = max(dot(N, uSun), 0).mul(0.9).add(N.y.mul(0.18)).add(0.2).mul(uDia), amb = uFogCol.mul(N.y.mul(0.35).add(0.9)).add(vec3(0.012, 0.02, 0.026));
   const fr = pow(max(dot(N, dir), 0).oneMinus(), 4), R = reflect(dir.negate(), N), br = pow(max(dot(R, ld), 0), 26).mul(ll).mul(2.6), luz = K.mul(0.8).add(dot(K, vec3(0.3, 0.5, 0.35)).mul(vec3(0.42, 0.37, 0.32))).mul(dif).mul(4.2).add(amb.mul(0.8)).add(vec3(1.5, 1.22, 0.86).mul(sol).mul(3)).add(salida(N, dir).mul(3.4)), mojado = K.mul(br).add(K.mul(0.35).add(uFogCol.mul(0.9)).mul(fr)).mul(moja);
   let col: V = alb.mul(luz).mul(hueco).add(mojado.mul(hueco));
   if (cae) { const pq: V = varying(positionGeometry).toVar(), n1 = mx_noise_float(pq.mul(0.035)).toVar(), n2 = mx_noise_float(pq.mul(vec3(0.2, 0.42, 0.2))).toVar(), raja = smoothstep(0.05, 0.006, abs(n1.add(n2.mul(0.25)))).add(smoothstep(0.03, 0.004, abs(n2.sub(n1))).mul(0.6)).mul(smoothstep(uGrieta, uGrieta.sub(70), D.x)).mul(viva); col = col.add(vec3(5, 3.6, 1.9).mul(raja)); }
+  // el costado partido enseña cómo creció: anillos a lo largo, del corazón de calcita al canto. `aD.w` = 2 + lado (de −1 a 1); 0 en lo demás
+  if (tipo === 'colmillo') { const lado = abs(D.w.sub(2)).toVar(), r = lado.add(mx_noise_float(U.mul(vec2(0.12, 0.05))).mul(0.16)).add(b.w.sub(0.5).mul(0.05)).toVar(), anillo = r.mul(31).sin().mul(0.5).add(0.5).mul(r.mul(11.3).sin().mul(0.35).add(0.65)), nucleo = smoothstep(0.16, 0.07, r); col = mix(col, col.mul(mix(vec3(0.5, 0.31, 0.18), vec3(1.3, 1.22, 1.08), anillo).add(vec3(0.8, 0.95, 1).mul(nucleo))), smoothstep(0.4, 0.6, D.w)); }
   if (tipo === 'viva') { const cal: V = varying(attribute('aT', 'float')).toVar(), raja = smoothstep(0.09, 0.02, abs(b.z.sub(0.5)).min(abs(a.z.sub(0.55)))).add(smoothstep(0.6, 1, D.w).mul(1.1)).mul(smoothstep(0.02, 0.6, D.w)); col = col.add(mix(vec3(3.2, 0.42, 0.03), vec3(6, 1.5, 0.14), cal).mul(raja).mul(cal).mul(smoothstep(2, 45, l).mul(0.6).add(0.4))).add(vec3(0.5, 0.07, 0.01).mul(cal).mul(D.w.add(0.25))); }
   m.colorNode = aire(col, K, D.y, l); return m;
 }
 /** La salida al fondo del túnel: un boquete de luz de borde roto que crece con `uAbre`, con su resplandor; a ras de calzada se aclara para que se lea la pista de detrás. `aU`, de −1 a 1. */
-function boca() {
-  const m = basico('boca de luz', { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }), U: V = varying(attribute('aU', 'vec2')), r = length(U).toVar(), an = U.div(r.add(1e-4)).toVar(), roto = mx_noise_float(vec3(an.mul(2.3), 1.7)).mul(0.1).add(mx_noise_float(vec3(an.mul(7), 4.1)).mul(0.035)).toVar(), R = mix(float(0.13), float(1.15), uAbre).toVar(), suelo = mix(float(1), smoothstep(-0.01, 0.07, U.y).mul(0.94).add(0.06), smoothstep(0.1, 0.5, uAbre)), cor = smoothstep(R, R.mul(0.8), r.add(roto.mul(uAbre.mul(1.5).add(0.6)))).mul(suelo), ray = mx_noise_float(vec3(an.mul(5), uS.mul(0.012))).mul(0.5).add(0.6), halo = exp(max(r.sub(R.mul(0.8)), 0).mul(-5)).mul(ray).mul(smoothstep(1, 0.6, r)).mul(suelo);
+function boca(uAbre: V, uSale: V) {
+  const m = basico('boca de luz', { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }), U: V = varying(attribute('aU', 'vec2')), r = length(U).toVar(), an = U.div(r.add(1e-4)).toVar(), roto = mx_noise_float(vec3(an.mul(2.3), 1.7)).mul(0.1).add(mx_noise_float(vec3(an.mul(7), 4.1)).mul(0.035)).toVar(), R = mix(float(0.13), float(1.15), uAbre).toVar(), suelo = mix(float(1), smoothstep(-0.05, 0.32, U.y).mul(0.94).add(0.06), smoothstep(0.1, 0.5, uAbre)), cor = smoothstep(R, R.mul(0.8), r.add(roto.mul(uAbre.mul(1.5).add(0.6)))).mul(suelo), ray = mx_noise_float(vec3(an.mul(5), uS.mul(0.012))).mul(0.5).add(0.6), halo = exp(max(r.sub(R.mul(0.8)), 0).mul(-5)).mul(ray).mul(smoothstep(1, 0.6, r)).mul(suelo);
   m.colorNode = vec3(5.4, 4.5, 3.1).mul(cor).add(vec3(1.7, 1.12, 0.6).mul(halo)).mul(uSale); return m;
 }
 /** Setas: `aD` = metro, radio en el sombrero o tramo del pie (0 a 1), parte (0 pie, 1 encima, 2 láminas), alto sobre el agua. `aU` = vuelta entera de 0 a 1 y un número propio. */
-function seta(cae = false) {
-  const m = basico(cae ? 'seta que cae' : 'seta'); if (cae) m.positionNode = desprende().pos;
+function seta() {
+  const m = basico('seta');
   const D: V = varying(attribute('aD', 'vec4')), K: V = varying(attribute('aC', 'vec3')).mul(prende(attribute('aD', 'vec4').x)).toVar(), U: V = varying(attribute('aU', 'vec2')), { l, dir } = mira(), N: V = normalize(varying(attribute('normal', 'vec3'))).toVar(), T = colada(), q = D.y.toVar();
   const t: V = texture(T, vec2(U.x.mul(3), q.mul(0.35).add(U.y))).toVar(), pi: V = texture(T, vec2(U.x.mul(2).add(U.y), q.mul(0.9))).toVar(), can = abs(dot(N, dir)).toVar(), fr = pow(can.oneMinus(), 2.5).toVar();
   // encima: carne mate que se enciende hacia el borde, donde la luz de dentro la cruza, con motas
@@ -90,9 +95,9 @@ function seta(cae = false) {
   m.colorNode = aire(mix(mix(pie, top.mul(1.7), smoothstep(0.4, 0.6, D.z)), deb, smoothstep(1.4, 1.6, D.z)), K, D.w, l); return m;
 }
 /** Cristales: `aD` = metro, tramo de la raíz a la punta, lado a lado de la cara (−1 a 1), metros que se encoge al tenerlo encima. `aU`, metros sobre la cara. */
-function cristal(cae = false) {
-  const m = basico(cae ? 'cristal que cae' : 'cristal'), A: V = attribute('aD', 'vec4'), pg: V = positionGeometry; m.positionNode = cae ? desprende().pos : pg.add(vec3(0, 1, 0).mul(A.w.mul(smoothstep(15, 6, length(pg.sub(cameraPosition))))));
-  const D: V = varying(A), K: V = varying(attribute('aC', 'vec3')).mul(prende(A.x)).toVar(), U: V = varying(attribute('aU', 'vec2')), { l, dir } = mira(), N0: V = normalize(varying(attribute('normal', 'vec3'))).toVar(), N: V = N0.mul(dot(N0, dir).lessThan(0).select(float(-1), float(1))).toVar(), [gU, gV] = ejes(N, U), T = colada(), cn = max(dot(N, dir), 0.22).toVar();
+function cristal() {
+  const m = basico('cristal'), A: V = attribute('aD', 'vec4'), pg: V = positionGeometry; m.positionNode = pg.add(vec3(0, 1, 0).mul(A.w.mul(smoothstep(15, 6, length(pg.sub(cameraPosition))))));
+  const D: V = varying(A), K: V = varying(attribute('aC', 'vec3')).mul(prende(A.x)).toVar(), U: V = varying(attribute('aU', 'vec2')), { l, dir } = mira(), N0: V = normalize(varying(modelWorldMatrix.mul(vec4(attribute('normal', 'vec3'), 0)).xyz)).toVar(), N: V = N0.mul(dot(N0, dir).lessThan(0).select(float(-1), float(1))).toVar(), [gU, gV] = ejes(N, U), T = colada(), cn = max(dot(N, dir), 0.22).toVar();
   // por dentro: dos velos a distinta hondura, corridos según se mira
   const cor = vec2(dot(dir, gU), dot(dir, gV)).div(cn).toVar(), v1: V = texture(T, U.sub(cor.mul(1.1)).div(vec2(11, 19))), v2: V = texture(T, U.sub(cor.mul(3)).div(vec2(17, 23)).add(0.4)), den = smoothstep(0.35, 0.8, v1.z).mul(0.75).add(smoothstep(0.5, 0.75, v2.w).mul(0.9)).mul(smoothstep(260, 50, l)).add(smoothstep(50, 260, l).mul(0.45)).toVar(), faceta = dot(N0, vec3(0.62, 0.35, 0.7)).mul(0.5).add(0.5).toVar();
   const h = D.y.toVar(), canto = smoothstep(0.84, 0.97, abs(D.z)).toVar(), fr = pow(cn.oneMinus(), 3), cuerpo = K.mul(pow(h.oneMinus(), 2).mul(0.9).add(pow(h, 3).mul(0.7)).add(0.16)).mul(den.mul(1.1).add(0.35)).mul(cn.mul(0.55).add(0.6));
@@ -108,9 +113,15 @@ function agua() {
   const op = mix(float(0.93), float(0.3), F).add(raya.mul(0.2)).add(uDia.mul(0.2)), nie = exp(l.mul(uFogD).mul(-0.85)).oneMinus(); m.colorNode = vec4(aire(col, K, float(2), l), min(max(op, nie), 0.97)); return m;
 }
 /** Cuchillas de sol por la claraboya. `aD` = lado a lado, de arriba abajo, fuerza. */
-function rayos() {
+function rayos(uDia: V) {
   const m = basico('rayos', { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }), D: V = varying(attribute('aD', 'vec4')), l = length(positionWorld.sub(cameraPosition)), po = mx_noise_float(vec3(D.x.mul(5), D.y.mul(0.8).sub(time.mul(0.05)), D.w)).mul(0.5).add(0.6);
   m.colorNode = vec3(1, 0.82, 0.52).mul(D.z).mul(uDia).mul(smoothstep(0, 0.35, D.x)).mul(smoothstep(1, 0.65, D.x)).mul(smoothstep(1, 0.25, D.y)).mul(po).mul(smoothstep(8, 60, l)).mul(exp(l.mul(uFogD).mul(-0.7))); return m;
+}
+/** Corona de agua que levanta el colmillo al clavarse: `aD` = ángulo, altura (0 a 1), desigualdad, capa. Crece, se abre y se deshace. */
+function corona() {
+  const m = basico('corona de agua', { transparent: true, depthWrite: false }), D: V = attribute('aD', 'vec4'), t = max(uGolpe.sub(D.w.mul(0.12)), 0).toVar(), k = min(t.div(2.1), 1).toVar(), sube = k.mul(k.oneMinus()).mul(4).toVar(), r = float(42).add(t.mul(17)).add(D.y.mul(D.y).mul(t.mul(13).add(3))).mul(D.w.mul(0.35).add(1)), h = D.y.mul(sube).mul(D.z.mul(74).add(34)).mul(D.w.mul(-0.45).add(1));
+  m.positionNode = positionGeometry.add(vec3(D.x.cos().mul(r), h, D.x.sin().mul(r))); const E: V = varying(D), K: V = varying(k), { l } = mira(), a: V = texture(colada(), vec2(E.x.mul(1.91), E.y.mul(0.9).sub(K.mul(1.3)))).toVar(), b: V = texture(colada(), vec2(E.x.mul(5.7), E.y.mul(2.1).sub(K.mul(2.4)))).toVar(), hila = smoothstep(0.25, 0.75, a.z.mul(0.6).add(b.z.mul(0.5))), op = hila.mul(smoothstep(1, 0.55, E.y.add(b.w.sub(0.5).mul(0.5)))).mul(smoothstep(1, 0.6, K)).mul(smoothstep(0, 0.06, K));
+  m.colorNode = vec4(aire(mix(vec3(0.16, 0.34, 0.38), vec3(0.95, 1.05, 1), hila.mul(0.6).add(E.y.mul(0.4))).mul(uSale.mul(0.8).add(0.45)), vec3(0), float(60), l), min(op.mul(1.15), 0.95)); return m;
 }
 /** Marcas finas de luz pegadas a la piedra o a la calzada. `aD.y` = 1 si se apagan al tenerlas encima. */
 function marca() { const m = basico('marca', { transparent: true, depthWrite: false }), D: V = varying(attribute('aD', 'vec4')), { l } = mira(); m.colorNode = vec4(varying(attribute('aC', 'vec3')).mul(1.6), mix(float(1), smoothstep(14, 34, l), D.y).mul(smoothstep(420, 200, l)).mul(0.9)); return m; }
@@ -123,7 +134,7 @@ function espora() {
   const E: V = varying(e), k: V = varying(smoothstep(0, 0.12, f).mul(smoothstep(1, 0.8, f)).mul(smoothstep(4, 14, lh)).mul(smoothstep(330, 160, lh)).mul(prende(D.w))); m.colorNode = varying(attribute('aC', 'vec3')).mul(pow(max(length(E).oneMinus(), 0), 2)).mul(k).mul(2.6); return m;
 }
 
-const HAZ = { fija: (m: Materials) => piedra(m, 'fija'), cae: (m: Materials) => piedra(m, 'cae'), viva: (m: Materials) => piedra(m, 'viva'), laja: (m: Materials) => piedra(m, 'laja'), boca, seta: () => seta(), cristal: () => cristal(), setaCae: () => seta(true), cristalCae: () => cristal(true), agua, rayos, marca, espora };
+const HAZ = { fija: (m: Materials) => piedra(m, 'fija'), cae: (m: Materials) => piedra(m, 'cae'), viva: (m: Materials) => piedra(m, 'viva'), colmillo: (m: Materials) => piedra(m, 'colmillo'), boca: () => boca(uAbre, uSale), boquete: () => boca(uAbre2, uSale2), seta, cristal, agua, rayos: () => rayos(uDia), haz: () => rayos(uSale), corona, marca, espora };
 export type Materia = keyof typeof HAZ; let deQuien: Materials | null = null; const hechos = new Map<Materia, THREE.MeshBasicNodeMaterial>();
 export function materia(mats: Materials, k: Materia) { if (deQuien !== mats) { deQuien = mats; hechos.clear(); } let m = hechos.get(k); if (!m) hechos.set(k, (m = HAZ[k](mats))); return m; }
 

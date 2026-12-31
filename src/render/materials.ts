@@ -4,7 +4,7 @@ import { shared, sharedArray } from './shared.ts';
 import { lamina } from './dibujo-agua.ts';
 import { adsTexture } from './ads.ts';
 import { hielo } from './hielo.ts';
-import { bytes } from './hilo.ts';
+import { bytes } from './hilo.ts'; import { MOVIL } from './movil.ts'; import { LADO_MOVIL, blandoM, colaM, destelloM, edadM, fuentesM, losaM, nPropia, nzM, relieveM, triM, uvSetM } from './materiales-movil.ts'; import { haciaOjo } from './luz-movil.ts';
 import { uFogCol, uFogSun, uSun, uZen } from './environment.ts';
 import type { WorldLook } from './worlds.ts';
 import { despejaNave } from './ventana.ts'; import { cubiertaNieve } from './huellas.ts';
@@ -17,7 +17,7 @@ const TILE: Record<string, number> = { metal_plate: 4, metal_painted: 5, rust: 3
 /** Cómo responde cada superficie a la luz: rugosidad de lo que sobresale (pulido por el roce), rugosidad de lo hundido (sucio) y cuánto chorretón de óxido o agua le cae. */
 const TACTO: Record<string, [number, number, number]> = { metal_plate: [0.24, 0.62, 0.7], metal_painted: [0.2, 0.5, 0.9], rust: [0.7, 0.98, 0.3], steel: [0.15, 0.42, 0.35], brass: [0.13, 0.42, 0.5], concrete: [0.7, 0.97, 0.8], sandstone: [0.76, 0.98, 0.25], rock: [0.58, 0.96, 0.2], basalt: [0.3, 0.86, 0.15], ice: [0.05, 0.34, 0], snow: [0.5, 0.85, 0], coral: [0.36, 0.84, 0.2], moss: [0.8, 0.98, 0], asphalt: [0.5, 0.86, 0], fabric: [0.8, 1, 0.3], grate: [0.28, 0.68, 0.5], lava: [0.28, 0.8, 0], sand: [0.8, 0.98, 0] };
 const uTacto = sharedArray(SLOTS.map((s) => new THREE.Vector4(...TACTO[s]!, 0)), 'vec4');
-const N = 1024;
+const N = MOVIL ? LADO_MOVIL : 1024;
 type V = any;
 /** [capa, metros por repetición, metal, clase] por vértice. Clase: 0 superficie, 1 y 2 luz, 3 cristal, 4 goma. */
 export const slotCode = (s: string): number[] => (s === 'glow' ? [0, 4, 0, 1] : s === 'glow2' ? [0, 4, 0, 2] :  s === 'glass' ? [3, 4, 1, 3] : s === 'rubber' ? [14, 1, 0, 4] : [Math.max(0, SLOTS.indexOf(s)), TILE[s] ?? 4, METAL[s] ?? 0, 0]);
@@ -46,7 +46,7 @@ export const clearBurns = () => { for (const b of burns) b.y = -9999; for (const
 
 /** Ruido plano y barato para la pista: el de la biblioteca, repetido catorce veces, hacía que el sombreador tardase seis segundos en compilar. */
 const n2: V = Fn(([p]: V) => { const i = floor(p), f = fract(p), w = f.mul(f).mul(f).mul(f.mul(f.mul(6).sub(15)).add(10)), h = (o: V): V => { const q = i.add(o), a: V = fract(vec3(q.x, q.y, q.x).mul(0.1031)).toVar(); a.addAssign(dot(a, a.yzx.add(33.33))); return fract(a.x.add(a.y).mul(a.z)); }; return mix(mix(h(vec2(0, 0)), h(vec2(1, 0)), w.x), mix(h(vec2(0, 1)), h(vec2(1, 1)), w.x), w.y).mul(1.7).sub(0.85); }).setLayout({ name: 'ruido2', type: 'float', inputs: [{ name: 'p', type: 'vec2' }] });
-const nz = (v: V): V => n2(v.xy.add(v.z.mul(vec2(17.3, 9.1))));
+const nz = (v: V): V => MOVIL ? nzM(v) : n2(v.xy.add(v.z.mul(vec2(17.3, 9.1))));
 /** Cuánto cielo se ve: 1 a cielo abierto, casi 0 dentro de un túnel. */
 export const uCielo = shared(1), /** Luz propia de los enemigos y de los rótulos: cambia con el mapa. Como número suelto, cada mapa compilaba los suyos. */ uTenue = shared(0.17), uRotulo = shared(1), /** Lo gigante: canto a contraluz y rebote desde abajo. */ uCanto = shared(0.35), uRebote = shared(1);
 /** Color del cielo en una dirección (horizonte, sol y cenit). Sirve para reflejos y contraluces sin gastar ni una textura. */
@@ -60,11 +60,12 @@ const vetas = (wp: V, color: V, rug: V, ao: V): V => Fn(() => {
   return color.mul(dif).add(min(esp, vec3(5)).mul(ao));
 })();
 /** Luz de las explosiones sobre las piezas cercanas (la pista la lleva en `vetas`). Sin explosión, cuatro comparaciones y nada más. */
-const destello = (col: V): V => Fn(() => { const N: V = normalWorld, acc: V = vec3(0).toVar(); Loop({ start: int(0), end: int(4), type: 'int', condition: '<' }, ({ i }: V) => { const b: V = uLuz.element(i); If(b.w.greaterThan(0.05), () => { const v: V = b.xyz.sub(positionWorld).toVar(), l2: V = dot(v, v).add(4).toVar(); acc.addAssign(uLuzC.element(i).rgb.mul(b.w).mul(float(14).div(l2)).mul(max(dot(N, v).mul(inverseSqrt(l2)).mul(0.8).add(0.2), 0)).mul(l2.div(l2.add(2500)).oneMinus())); }); }); return col.mul(acc); })();
+const destello = (col: V): V => MOVIL ? destelloM(col, uLuz, uLuzC) : Fn(() => { const N: V = normalWorld, acc: V = vec3(0).toVar(); Loop({ start: int(0), end: int(4), type: 'int', condition: '<' }, ({ i }: V) => { const b: V = uLuz.element(i); If(b.w.greaterThan(0.05), () => { const v: V = b.xyz.sub(positionWorld).toVar(), l2: V = dot(v, v).add(4).toVar(); acc.addAssign(uLuzC.element(i).rgb.mul(b.w).mul(float(14).div(l2)).mul(max(dot(N, v).mul(inverseSqrt(l2)).mul(0.8).add(0.2), 0)).mul(l2.div(l2.add(2500)).oneMinus())); }); }); return col.mul(acc); })();
 /** Lo que separa una pieza del fondo: canto a contraluz con el color del cielo de detrás y rebote de la luz que sube de las nubes o del suelo. */
-const relieve = (col: V, ao: V, rug: V = float(0.6), mt: V = float(0)): V => { const lus: V = smoothstep(0.75, 0.15, rug).toVar(), f = pow(abs(dot(normalize(normalView), positionViewDirection)).oneMinus().max(0), mix(float(3.2), float(5), lus)).mul(mix(float(0.42), float(1.15), lus)), s = max(dot(reflectVector, uSun), 0), b = clamp(normalWorld.y.mul(-0.5).add(0.5), 0, 1); return uFogSun.mul(pow(s, 2.5)).mul(2.2).add(uFogCol.mul(0.22)).mul(f).add(col.mul(uFogCol.mul(0.8).add(uFogSun.mul(0.3))).mul(b.mul(b))).mul(uCielo).mul(ao).add(cielo(reflectVector).mul(smoothstep(-0.3, 0.08, reflectVector.y).mul(0.85).add(0.15)).mul(mix(vec3(0.03), col, mt)).mul(lus.mul(lus)).mul(mt.mul(0.6).add(0.4)).mul(ao)); };
+const relieve = (col: V, ao: V, rug: V = float(0.6), mt: V = float(0)): V => { if (MOVIL) return relieveM(col, ao, rug, mt); const lus: V = smoothstep(0.75, 0.15, rug).toVar(), f = pow(abs(dot(normalize(normalView), positionViewDirection)).oneMinus().max(0), mix(float(3.2), float(5), lus)).mul(mix(float(0.42), float(1.15), lus)), s = max(dot(reflectVector, uSun), 0), b = clamp(normalWorld.y.mul(-0.5).add(0.5), 0, 1); return uFogSun.mul(pow(s, 2.5)).mul(2.2).add(uFogCol.mul(0.22)).mul(f).add(col.mul(uFogCol.mul(0.8).add(uFogSun.mul(0.3))).mul(b.mul(b))).mul(uCielo).mul(ao).add(cielo(reflectVector).mul(smoothstep(-0.3, 0.08, reflectVector.y).mul(0.85).add(0.15)).mul(mix(vec3(0.03), col, mt)).mul(lus.mul(lus)).mul(mt.mul(0.6).add(0.4)).mul(ao)); };
 /** Edad de una pieza: cantos comidos hasta el metal o la piedra viva, mugre en los huecos y chorretones por las caras verticales. */
-const edad = (o: { col: V; rug: V; mt: V; alt: V; ao: V; canto: V; azar: V; llora: V; isM: V; pint: V }) => {
+const edad = (o: { col: V; rug: V; mt: V; alt: V; ao: V; canto: V; azar: V; llora: V; isM: V; pint: V; h?: V }) => {
+  if (MOVIL) return edadM(o);
   const g = positionGeometry, n = normalGeometry, h = mix(g.x, g.z, step(0.6, abs(n.x))), pared = smoothstep(0.75, 0.35, abs(n.y)), z = nz(vec3(h.mul(2.3), g.y.mul(0.16), o.azar.mul(9))).mul(0.5).add(0.5).toVar(), z2 = nz(vec3(h.mul(0.7), g.y.mul(0.5), 3)).mul(0.5).add(0.5).toVar();
   const gasto = o.canto.mul(smoothstep(0.3, 0.62, o.alt.mul(0.5).add(z2.mul(0.55)))).toVar(), hueco = smoothstep(0.06, 0.8, o.ao).toVar(), llanto = smoothstep(0.5, 0.86, z).mul(pared).mul(smoothstep(0.25, 0.7, z2.add(0.12))).mul(o.llora).mul(gasto.oneMinus()).toVar(), m = o.isM.add(o.pint).min(1);
   let col: V = mix(o.col, mix(o.col.mul(1.75).add(0.02), vec3(0.6, 0.58, 0.55), m), gasto.mul(mix(float(0.55), float(0.85), m))); // canto: metal vivo en lo metálico, rotura clara en la piedra
@@ -86,7 +87,7 @@ export const flechas = (a: V, x: V, h: V, d: 1 | -1, v = 150, cada = 60, paso = 
   return { dib: smoothstep(0, aa, q).mul(smoothstep(aa.add(0.44), 0.44, q)).mul(smoothstep(h, h.sub(0.16), ax)).toVar(), luz: exp(fract(time.mul(v).sub(floor(f).mul(paso)).div(cada)).mul(-3.6)).toVar() };
 };
 /** Hombro suave del brillo, conservando el color: el sol y los focos hacen destello en la pista, no un agujero blanco. */
-export const blando = (a: number, r: number, sol = 1): V => Fn(() => {
+export const blando = (a: number, r: number, sol = 1): V => MOVIL ? blandoM(a, r) : Fn(() => {
   const c: V = output.rgb.toVar(), cae = (m: V, al: V, rl: V): V => { const e: V = max(m.sub(al), 0).toVar(); return min(m, al).add(e.div(e.div(rl).add(1))).div(m); };
   // en hielo, nieve y losa clara el tope de la luz recibida es más bajo: el dibujo del suelo se sigue viendo bajo los focos
   const cl: V = smoothstep(0.2, 0.6, dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))).toVar(), lit: V = max(c.sub(emissive), 0).toVar(), ml: V = max(max(lit.r, lit.g), max(lit.b, 1e-4)).toVar();
@@ -98,6 +99,7 @@ export class Materials {
   c!: THREE.DataArrayTexture; n!: THREE.DataArrayTexture; m!: THREE.DataArrayTexture; lavaE!: THREE.Texture;
   cache = new Map<string, THREE.MeshStandardNodeMaterial>();
   async load(aniso: number, onP: (p: number) => void) {
+    if (MOVIL) return this.loadM(Math.min(aniso, 4), onP);
     const mk = (srgb: boolean) => { const t = new THREE.DataArrayTexture(new Uint8Array(N * N * 4 * SLOTS.length), N, N, SLOTS.length); t.format = THREE.RGBAFormat; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = aniso; return t; };
     this.c = mk(true); this.n = mk(false); this.m = mk(false); let done = 0;
     const jobs: Promise<void>[] = [];
@@ -106,9 +108,17 @@ export class Materials {
     })()); });
     await Promise.all(jobs); this.c.needsUpdate = this.n.needsUpdate = this.m.needsUpdate = true;
   }
+  /** Móvil: dos tablas en vez de tres y a la mitad de lado. `c`, color y altura; `n` (y `m`, que es la misma), relieve en rg, oclusión en b y rugosidad en a. */
+  private async loadM(aniso: number, onP: (p: number) => void) {
+    const mk = (srgb: boolean) => { const t = new THREE.DataArrayTexture(new Uint8Array(N * N * 4 * SLOTS.length), N, N, SLOTS.length); t.format = THREE.RGBAFormat; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = aniso; return t; };
+    this.c = mk(true); this.n = this.m = mk(false); let done = 0; const C = this.c.image.data as Uint8Array, D = this.n.image.data as Uint8Array;
+    await Promise.all(SLOTS.map(async (s, i) => { const [c, n, m] = await Promise.all(['c', 'n', 'm'].map(async (k) => { const b = await bytes(`${import.meta.env.BASE_URL}tex/${s}_${k}.webp`, N, true); onP(++done / (SLOTS.length * 3)); return b; })); for (let j = 0, o = i * N * N * 4; j < N * N * 4; j += 4, o += 4) { C[o] = c![j]!; C[o + 1] = c![j + 1]!; C[o + 2] = c![j + 2]!; C[o + 3] = m![j + 2]!; D[o] = n![j]!; D[o + 1] = n![j + 1]!; D[o + 2] = m![j]!; D[o + 3] = m![j + 1]!; } }));
+    this.c.needsUpdate = this.n.needsUpdate = true;
+  }
   /** Muestreo triplanar en espacio de la pieza, con relieve por gradiente de superficie (válido también en instancias). */
   tri(slot: string | V, o: { tile?: number | V; pos?: V; nor?: V; bump?: V } = {}) {
     const L = typeof slot === 'string' ? SLOTS.indexOf(slot) : slot, pos: V = (o.pos ?? positionGeometry), nor: V = (o.nor ?? normalGeometry), k: V = o.tile !== undefined && typeof o.tile !== 'number' ? float(1).div(o.tile) : 1 / ((o.tile as number) ?? TILE[slot as string]);
+    if (MOVIL) return triM(this, L, k, o);
     const p = pos.mul(k), an = abs(nor), w0 = pow(an, vec3(6)), w = w0.div(w0.x.add(w0.y).add(w0.z)).toVar();
     const ux = p.zy, uy = p.xz, uz = p.xy, S = (t: THREE.Texture, u: V) => texture(t, u).depth(L);
     const col = S(this.c, ux).rgb.mul(w.x).add(S(this.c, uy).rgb.mul(w.y)).add(S(this.c, uz).rgb.mul(w.z));
@@ -151,9 +161,9 @@ export class Materials {
   }
   /** Material único del kit: la capa de textura y la clase llegan por vértice. */
   private kit(mat: THREE.MeshStandardNodeMaterial, key: string, tint: number, look?: WorldLook, raid = false, jefe = false) {
-    const vc: V = attribute('color', 'vec4'), sl: V = attribute('aSlot', 'vec4'), L: V = int(sl.x.add(0.5)), kind = sl.w, s = this.tri(L, { tile: sl.y }), ao = vc.r, edge = smoothstep(0.55, 0.95, vc.g), is = (a: number): V => step(abs(kind.sub(a)), 0.25);
-    const tc: V = (uTacto as V).element(L).toVar(), isM = step(0.5, sl.z), pint = step(0.05, sl.z).mul(isM.oneMinus());
-    const E = edad({ col: s.col.mul(uniform(new THREE.Color(raid ? 0xffffff : tint))).mul(vc.b.mul(0.22).add(0.89)), rug: mix(tc.y, tc.x, smoothstep(0.3, 0.8, s.orm.b)).mul(0.6).add(s.orm.g.mul(0.4)), mt: mix(sl.z, float(0.05), pint), alt: s.orm.b, ao, canto: edge, azar: vc.b, llora: tc.z, isM, pint }); let col: V = E.col, rough: V = E.rug, mt: V = E.mt;
+    const vc: V = attribute('color', 'vec4'), sl: V = attribute('aSlot', 'vec4'), L: V = int(sl.x.add(0.5)), kind = sl.w, s = this.tri(L, { tile: sl.y }), ao = vc.r, edge = smoothstep(0.55, 0.95, vc.g), clase: V = MOVIL ? varying(step(abs(vec4(kind).sub(vec4(1, 2, 3, 4))), vec4(0.25))) : null, is = (a: number): V => clase ? clase.element(a - 1) : step(abs(kind.sub(a)), 0.25); // la clase vale lo mismo en toda la cara: en el móvil, por vértice
+    const tc: V = MOVIL ? varying(vec4((uTacto as V).element(L).xy, smoothstep(0.06, 0.8, ao), 0)) : (uTacto as V).element(L).toVar(), isM = step(0.5, sl.z), pint = step(0.05, sl.z).mul(isM.oneMinus());
+    const E = edad({ col: s.col.mul(uniform(new THREE.Color(raid ? 0xffffff : tint))).mul(vc.b.mul(0.22).add(0.89)), rug: mix(tc.y, tc.x, smoothstep(0.3, 0.8, s.orm.b)).mul(0.6).add(s.orm.g.mul(0.4)), mt: mix(sl.z, float(0.05), pint), alt: s.orm.b, ao, canto: edge, azar: vc.b, llora: tc.z, isM, pint, h: tc.z }); let col: V = E.col, rough: V = E.rug, mt: V = E.mt;
     const isIce = step(abs(sl.x.sub(SLOTS.indexOf('ice'))), 0.25), isRock = step(abs(sl.x.sub(SLOTS.indexOf('rock'))), 0.25).add(step(abs(sl.x.sub(SLOTS.indexOf('sandstone'))), 0.25)).min(1);
     if (look?.weather === 'snow') { const sn = smoothstep(0.55, 0.8, normalWorldUp().add(s.orm.b.mul(0.25)).sub(0.12)).mul(isIce.oneMinus()).mul(smoothstep(-0.05, 0.15, normalWorldGeometry.y)); /* por debajo no nieva */ col = mix(col, vec3(0.86, 0.9, 0.95), sn); rough = mix(rough, float(0.75), sn); mt = mt.mul(sn.oneMinus()); }
     if (look?.name === 'La Montaña Caída') { const g = smoothstep(0.72, 0.92, normalWorldUp().add(mx_noise_float(positionWorld.mul(0.12)).mul(0.25))).mul(isRock).mul(smoothstep(-0.05, 0.15, normalWorldGeometry.y)); /* ni por debajo hay musgo */ col = mix(col, vec3(0.16, 0.2, 0.05).mul(s.orm.b.add(0.5)), g.mul(0.8)); }
@@ -164,16 +174,16 @@ export class Materials {
       col = mix(mix(vec3(lum), col, jefe ? 1 : 0.5).mul(jefe ? 0.8 : 0.55), band.mul(lum.mul(1.15).add(0.28)), coat.mul(0.9)); rough = mix(rough, float(0.38), coat); mt = mt.mul(coat.mul(0.9).oneMinus());
     }
     const g1 = is(1), g2 = is(2), gl = is(3), rb = is(4), any = g1.add(g2).add(gl).add(rb).min(1), A = look && !raid ? uAccent : uniform(new THREE.Color(raid ? 0xff1c08 : 0x57e0d0)), B = look && !raid ? uLine : uniform(new THREE.Color(raid ? 0xff5a10 : 0xff7a59));
-    mat.colorNode = mix(col, vec3(0.015, 0.02, 0.025), any); mat.roughnessNode = clamp(mix(rough, mix(float(0.5), float(0.06), gl), any), 0.06, 1); mat.metalnessNode = mix(mt, gl.mul(0.9), any); mat.normalNode = normalize(mix(s.nrm, normalView, any)); mat.aoNode = mix(s.orm.r.mul(ao), float(1), any); // en la ciudad cada ventana elige entre luz fría, cálida y casi apagada
+    mat.colorNode = mix(col, vec3(0.015, 0.02, 0.025), any); mat.roughnessNode = clamp(mix(rough, mix(float(0.5), float(0.06), gl), any), 0.06, 1); mat.metalnessNode = mix(mt, gl.mul(0.9), any); mat.normalNode = MOVIL ? s.nrm : normalize(mix(s.nrm, normalView, any)); mat.aoNode = mix(s.orm.r.mul(ao), float(1), any); // en la ciudad cada ventana elige entre luz fría, cálida y casi apagada
     let W: V = A.mul(4.5); if (!raid && look?.name.startsWith('Ciudad')) { const id = floor(vc.b.mul(255).add(0.5)).add(varying(float(instanceIndex)).mul(17)), h = fract(sin(id.mul(12.9898)).mul(43758.5)), h2 = fract(h.mul(77.7)); W = mix(mix(vec3(0.42, 0.72, 1).mul(1.6), vec3(1, 0.56, 0.22).mul(2.6), step(0.3, h)), A.mul(2.4), step(0.93, h)).mul(h2.mul(1.1).add(0.25)); W = mix(W, vec3(0.012, 0.018, 0.03), step(h, 0.92).mul(step(uVentanas.x, h))).mul(uVentanas.y); } // cada ventana, entera, decide su luz
-    { const nv = abs(dot(normalize(normalView), positionViewDirection)), body = pow(nv, 1.6).mul(0.8).add(0.2); mat.emissiveNode = W.mul(g1).add(B.mul(g2.mul(4))).mul(vc.b.mul(0.5).add(0.75)).mul(body).mul(look ? uRotulo : 1); } // el centro alumbra más que el canto: las bombillas y los bulbos tienen volumen
+    { const nv = MOVIL ? abs(dot(nPropia, haciaOjo)) : abs(dot(normalize(normalView), positionViewDirection)), body = pow(nv, 1.6).mul(0.8).add(0.2); mat.emissiveNode = MOVIL ? varying(W.mul(step(abs(kind.sub(1)), 0.25)).add(B.mul(step(abs(kind.sub(2)), 0.25).mul(4))).mul(vc.b.mul(0.5).add(0.75)).mul(look ? uRotulo : 1)).mul(nv.mul(0.8).add(0.2)) : W.mul(g1).add(B.mul(g2.mul(4))).mul(vc.b.mul(0.5).add(0.75)).mul(body).mul(look ? uRotulo : 1); } // el centro alumbra más que el canto: las bombillas y los bulbos tienen volumen
     if (!raid) mat.emissiveNode = (mat.emissiveNode as V).add(relieve(col, s.orm.r.mul(ao), rough, mt).add(destello(col)).add(col.add(0.015).mul(A.mul(4.5).mul(max(vc.a.sub(1), 0)).add(B.mul(4).mul(max(vc.a.oneMinus(), 0))))).mul(any.oneMinus())); // y la luz de sus propios rótulos, que tiñe lo de alrededor
-    if (raid) mat.emissiveNode = (mat.emissiveNode as V).mul(1.8).add(col.mul(look ? uTenue : 0.17).mul(ao.mul(ao).mul(0.75).add(0.25)).add(relieve(col, s.orm.r.mul(ao), rough, mt)).add(destello(col)).mul(any.oneMinus())).add(band.mul(pow(abs(dot(normalize(normalView), positionViewDirection)).oneMinus().max(0), 4).mul(0.5))); // menos luz propia y más de la escena: chapa pintada, no plástico
+    if (raid) mat.emissiveNode = (mat.emissiveNode as V).mul(1.8).add(col.mul(look ? uTenue : 0.17).mul(ao.mul(ao).mul(0.75).add(0.25)).add(relieve(col, s.orm.r.mul(ao), rough, mt)).add(destello(col)).mul(any.oneMinus())).add(band.mul(pow((MOVIL ? abs(dot(nPropia, haciaOjo)) : abs(dot(normalize(normalView), positionViewDirection))).oneMinus().max(0), 4).mul(0.5))); // menos luz propia y más de la escena: chapa pintada, no plástico
     if (jefe) mat.emissiveNode = (mat.emissiveNode as V).add(col.add(0.02).mul(vec3(1.7, 0.5, 0.07)).mul(abs(vc.a.sub(1))).mul(any.oneMinus())); // sus brasas alumbran el hierro de alrededor
     if (raid) despejaNave(mat);
     this.cache.set(key, mat); return mat;
   }
-  uvSet(slot: string, u: V) { const L = SLOTS.indexOf(slot), S = (t: THREE.Texture) => texture(t, u).depth(L); const near = smoothstep(30, 6, positionView.z.negate()), u2 = u.mul(4.7), n2 = texture(this.n, u2).depth(L).xy.mul(2).sub(1).mul(near).mul(0.6), h2 = texture(this.m, u2).depth(L).b; return { col: S(this.c).rgb.mul(mix(float(1), h2.mul(0.7).add(0.65), near.mul(0.65))).toVar(), orm: S(this.m).rgb.toVar(), n: S(this.n).xyz.mul(2).sub(1).add(vec3(n2, 0)).toVar() }; }
+  uvSet(slot: string, u: V) { if (MOVIL) return uvSetM(this, SLOTS.indexOf(slot), u); const L = SLOTS.indexOf(slot), S = (t: THREE.Texture) => texture(t, u).depth(L); const near = smoothstep(30, 6, positionView.z.negate()), u2 = u.mul(4.7), n2 = texture(this.n, u2).depth(L).xy.mul(2).sub(1).mul(near).mul(0.6), h2 = texture(this.m, u2).depth(L).b; return { col: S(this.c).rgb.mul(mix(float(1), h2.mul(0.7).add(0.65), near.mul(0.65))).toVar(), orm: S(this.m).rgb.toVar(), n: S(this.n).xyz.mul(2).sub(1).add(vec3(n2, 0)).toVar() }; }
 
   /** Hexágonos de lado a lado 1: distancia a la junta más cercana y altura del centro de la casilla. */
   private hexes(p: V): V { const r = vec2(1, 1.7320508), m = r.mul(0.5), a = fract(p.div(r)).mul(r).sub(m), b = fract(p.sub(m).div(r)).mul(r).sub(m), g: V = mix(b, a, step(dot(a, a), dot(b, b))).toVar(), q = abs(g); return vec2(float(0.5).sub(max(q.x, q.x.mul(0.5).add(q.y.mul(0.8660254)))), p.y.sub(g.y)); }
@@ -185,6 +195,7 @@ export class Materials {
     const u: V = uv(), aE: V = attribute('aEdge', 'vec2'), edge = aE.x, end = aE.y, rn: V = attribute('aRnd', 'float'), rnd: V = fract(rn), lvl: V = floor(rn);
     const base = { impulso: 'metal_plate', escarcha: 'ice', hielo: 'ice', iman: 'steel', resonante: 'brass', brasa: 'lava', cristal: 'ice', freno: look.arq === 'presa' || look.vado ? 'concrete' : 'grate', escudo: 'metal_plate' }[surf] ?? look.deck;
     const helado = surf === 'hielo' || surf === 'escarcha', tile = TILE[base] * (surf === 'normal' ? 1.2 : 1); const s = helado ? { col: vec3(1).toVar(), orm: vec3(1, 0.1, 0.5).toVar(), n: vec3(0, 0, 1).toVar() } : this.uvSet(base, u.div(tile));
+    const comun = { mat, key, surf, look, burn: uBurn, burnT: uBurnT, foco: spotP, focoK: spotK, nave: uNave }; if (MOVIL && surf === 'normal') { const p = losaM(this, look, SLOTS.indexOf(base), tile, (METAL[base] ?? 0) * 0.8); colaM({ ...comun, ...p, neon: uLine }); this.cache.set(key, mat); return mat; }
     if (surf === 'normal' && look.deck === 'metal_painted') s.col = mix(s.col, vec3(0.78, 0.76, 0.73), 0.6);
     const macro = nz(vec3(u.mul(0.07), rnd.mul(9))).mul(0.5).add(0.5);
     let col: V = s.col.mul(uniform(new THREE.Color(surf === 'normal' ? look.deckTint : 0xffffff))).mul(macro.mul(0.35).add(0.8)), rough: V = s.orm.g, metal: V = float((METAL[base] ?? 0) * 0.8), em: V = vec3(0), nxy: V = s.n.xy, ao: V = s.orm.r;
@@ -272,8 +283,10 @@ export class Materials {
     else if (surf === 'escudo') { // franja azul: placas hexagonales de añil que laten en oleadas hacia delante. De lejos la junta se ensancha y el fondo se enciende, para verla venir
       const hx = this.hexes(u.div(3)), grueso = clamp(away.mul(0.0016), 0.045, 0.22), junta = smoothstep(grueso.add(0.035), grueso, hx.x), late = pow(sin(hx.y.mul(3).mul(0.16).sub(time.mul(7))).mul(0.5).add(0.5), 3), lejos = smoothstep(40, 170, away);
       em = vec3(0.12, 0.17, 1).mul(junta.mul(late.mul(2.2).add(1.5)).add(late.mul(0.5).add(0.1)).add(lejos.mul(0.9)).add(rail.mul(5))).add(vec3(0.5, 0.6, 1).mul(junta.mul(late)).mul(0.5)); col = mix(vec3(0.012, 0.016, 0.09), vec3(0.03, 0.04, 0.3), late.mul(0.6)).mul(s.orm.b.mul(0.5).add(0.6)); rough = mix(float(0.2), float(0.5), junta); metal = float(0.35); }
+    const colM = col, emM = em; let trama: V;
     // daltonismo: cada superficie especial lleva una trama blanca y negra propia
-    const cbI = ['impulso', 'escarcha', 'iman', 'resonante', 'brasa', 'escudo'].indexOf(surf === 'freno' ? 'brasa' : surf); if (cbI >= 0) { const a = u.x, b2 = u.y, k: V = [abs(fract(b2.add(eje.mul(1.7)).div(3)).sub(0.5)), max(abs(fract(a.div(3)).sub(0.5)), abs(fract(b2.div(3)).sub(0.5))).oneMinus().sub(0.5), abs(fract(a.sub(b2).div(2.4)).sub(0.5)), abs(vec2(fract(a.div(3)).sub(0.5), fract(b2.div(3)).sub(0.5)).length().sub(0.25)), min(abs(fract(a.add(b2).div(2.4)).sub(0.5)), abs(fract(a.sub(b2).div(2.4)).sub(0.5))), this.hexes(u.div(3)).x][cbI]; const h = smoothstep(0.09, 0.06, k).mul(uCb); col = mix(col, vec3(0.9), h); em = em.mul(uCb.mul(0.4).oneMinus()).add(vec3(0.5).mul(h)); }
+    const cbI = ['impulso', 'escarcha', 'iman', 'resonante', 'brasa', 'escudo'].indexOf(surf === 'freno' ? 'brasa' : surf); if (cbI >= 0) { const a = u.x, b2 = u.y, k: V = [abs(fract(b2.add(eje.mul(1.7)).div(3)).sub(0.5)), max(abs(fract(a.div(3)).sub(0.5)), abs(fract(b2.div(3)).sub(0.5))).oneMinus().sub(0.5), abs(fract(a.sub(b2).div(2.4)).sub(0.5)), abs(vec2(fract(a.div(3)).sub(0.5), fract(b2.div(3)).sub(0.5)).length().sub(0.25)), min(abs(fract(a.add(b2).div(2.4)).sub(0.5)), abs(fract(a.sub(b2).div(2.4)).sub(0.5))), this.hexes(u.div(3)).x][cbI]; if (MOVIL) trama = k; const h = smoothstep(0.09, 0.06, k).mul(uCb); col = mix(col, vec3(0.9), h); em = em.mul(uCb.mul(0.4).oneMinus()).add(vec3(0.5).mul(h)); }
+    if (MOVIL) { const NE: Record<string, V> = { impulso: vec3(0.1, 0.9, 1), freno: vec3(1, 0.1, 0.03), escarcha: vec3(0.35, 0.8, 1), iman: vec3(0.7, 0.2, 1), resonante: vec3(1, 0.75, 0.15), brasa: vec3(1, 0.3, 0.05), cristal: vec3(0.5, 1, 0.9), escudo: vec3(0.12, 0.17, 1) }; colaM({ ...comun, u, edge, col: colM, em: emM, rough, metal, nxy, ao, alt: s.orm.z, trama, neon: surf === 'freno' && (look.arq === 'presa' || look.vado) ? vec3(0.45, 0.75, 0.72) : NE[surf] ?? line }); this.cache.set(key, mat); return mat; }
     // la Cosechadora: su sombra avanza por detrás, el horno enrojece lo que va a tragarse y dos focos barren la pista buscándote
     { const H: V = uHunt, a = u.y.sub(H.x), k: V = H.y, sh = smoothstep(k.mul(46).add(12), 4, a).mul(k), oven = exp(a.max(0).mul(-0.085)).mul(k), t: V = H.w, spot = (sd: number) => { const c = vec2(sin(t.mul(1.1).add(sd * 1.7)).mul(9).add(sd * 3), sin(t.mul(0.73).add(sd)).mul(22).add(58)), q = vec2(u.x, a).sub(c).div(vec2(4.2, 9)), d = q.length(); return smoothstep(1.05, 0.75, d).mul(0.65).add(smoothstep(1, 0.88, d).mul(smoothstep(0.72, 0.9, d)).mul(0.5)); };
       col = col.mul(sh.mul(0.5).oneMinus()); em = em.mul(sh.mul(0.4).oneMinus()).add(col.add(0.03).mul(vec3(1, 0.24, 0.04)).mul(oven).mul(H.z.mul(4).add(1.5))).add(col.add(0.02).mul(vec3(1, 0.78, 0.5)).mul(spot(1).add(spot(-1))).mul(k.mul(5)).mul(smoothstep(4, 18, a))); }
@@ -307,9 +320,10 @@ export class Materials {
   }
   ripples = (u: V): V => { const layer = (sc: number, off: number) => { const p = u.mul(sc).add(off), id = floor(p), f = fract(p).sub(0.5), h = fract(sin(dot(id, vec2(127.1, 311.7))).mul(43758.5)), t = fract(time.mul(1.3).add(h)), c = f.sub(vec2(h, fract(h.mul(57))).sub(0.5).mul(0.4)), d = c.length(), w = sin(d.mul(50).sub(t.mul(26))).mul(smoothstep(0.06, 0, abs(d.sub(t.mul(0.4))))).mul(t.oneMinus()); return c.div(d.add(0.001)).mul(w); }; return layer(1.6, 0).add(layer(2.3, 5.3)); };
 }
-const normalWorldUp = () => { // y de la normal geométrica en mundo, por derivadas
+const normalWorldUp = () => { if (MOVIL) return abs(normalize(normalWorldGeometry).y); // y de la normal geométrica en mundo, por derivadas
   const n = normalize(cross(dFdx(positionWorld), dFdy(positionWorld))); return abs(n.y).mul(sign(n.y)).abs();
 };
 /** Perturba la normal de vista con un gradiente dado en el espacio de `pos` (Mikkelsen, surface gradient). */
 export const gradNormal = (g: V, pos: V): V => { const N0 = normalView, sx = dFdx(positionView), sy = dFdy(positionView), hx = dot(g, dFdx(pos)), hy = dot(g, dFdy(pos)), R1 = cross(sy, N0), R2 = cross(N0, sx), det = dot(sx, R1); return normalize(abs(det).max(1e-9).mul(N0).sub(sign(det).mul(R1.mul(hx).add(R2.mul(hy))))); };
 const uvNormal = (nxy: V, u: V): V => { const N0 = normalView, sx = dFdx(positionView), sy = dFdy(positionView), g = nxy.negate(), hx = dot(g, dFdx(u)), hy = dot(g, dFdy(u)), R1 = cross(sy, N0), R2 = cross(N0, sx), det = dot(sx, R1); return normalize(abs(det).max(1e-9).mul(N0).sub(sign(det).mul(R1.mul(hx).add(R2.mul(hy))))); };
+if (MOVIL) fuentesM({ luz, luzC, burns });

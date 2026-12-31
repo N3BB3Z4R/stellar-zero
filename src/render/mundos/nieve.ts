@@ -11,16 +11,16 @@ import { Environment, uFogCol, uFogD, uFogSun, uSun, uZen } from '../environment
 import { casts } from '../farshadow.ts';
 import { alPasar } from '../huellas.ts';
 import { fbm, ridge } from '../geo.ts';
-import { gradNormal } from '../materials.ts';
-import { shared } from '../shared.ts'; import { deGolpe, type Trozos } from '../trozos.ts';
-const { Fn, abs, attribute, cameraPosition, clamp, cross, dot, exp, float, floor, fract, length, max, min, mix, mx_noise_float, normalize, normalWorld, output, positionGeometry, positionLocal, positionWorld, pow, reflect, sin, smoothstep, step, time, uv, varying, vec3, vec4, cameraWorldMatrix } = TSL as any;
+import { gradNormal, SLOTS } from '../materials.ts'; import { MOVIL } from '../movil.ts'; import { gradM, rampa, ruido } from '../materiales-movil.ts';
+import { shared } from '../shared.ts'; import { deGolpe, type Trozos } from '../trozos.ts'; import { pieza } from '../peso.ts'; import { cola } from '../ligeras.ts';
+const { Fn, abs, attribute, cameraPosition, clamp, cross, dot, exp, float, floor, fract, length, max, min, mix, mx_noise_float, normalize, normalWorld, output, positionGeometry, positionLocal, positionWorld, pow, reflect, sin, smoothstep, step, time, uv, varying, vec3, vec4, cameraWorldMatrix, int, vec2 } = TSL as any;
 type V = any; const TAU = Math.PI * 2, v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), sm = (a: number, b: number, v: number) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 /** Las piezas de su pista (`ARQ.bosque`); lo demás se hace aquí. */
 export const PIEZAS_NIEVE = ['bos_labio_a', 'bos_labio_b', 'bos_costilla_g', 'bos_costilla_p', 'bos_rotura', 'bos_boca', 'bos_muro', 'bos_pared', 'bos_techo'];
 /** Metro de la nave. Muy atrás hasta que empieza: así la sombra lejana, que se hace al cargar, coge el bosque entero. */
 const uS = shared(-1e6);
 /** Hasta dónde se ve cada malla de abeto, en metros de pista. */
-const CERCA = 140, MEDIA = 400;
+const CERCA = MOVIL ? 90 : 140, MEDIA = MOVIL ? 240 : 400;
 
 /** Aire más ligero para lo gigante: si no, a kilómetro y medio no quedaría nada. */
 const aLoLejos = (m: THREE.MeshStandardNodeMaterial, aire = 0.42) => { m.fog = false; m.name += ' lejos'; m.outputNode = Fn(() => { const d = positionWorld.sub(cameraPosition), l = length(d), sn = max(dot(normalize(d), uSun), 0); return vec4(mix(output.rgb, mix(uFogCol, uFogSun, pow(sn, 5).mul(0.85)), exp(l.mul(uFogD).mul(-aire)).oneMinus().mul(0.9)), 1); })(); };
@@ -35,8 +35,19 @@ function relieve(x: number, s: number) {
   const y = -14 + fbm(x * 0.021, s * 0.021, 2, 4) * 9 * sm(10, 40, a) + fbm(x * 0.09, s * 0.09, 6, 2) * 1.6 + monte;
   return y + (HONDO - 5 - y) * (1 - sm(RIO - 5, RIO + 15, r));
 }
+/** La misma nieve con una sola textura por punto: nieve o roca, la que mande. Los granos que brillan salen de una lectura. */
+function matNieveM(v: Taller, lejos: boolean) {
+  const m = new THREE.MeshStandardNodeMaterial(), M = (v.env as any).mats, at: V = varying(attribute('color', 'vec4').rg), w: V = positionWorld, l: V = length(w.sub(cameraPosition)).toVar(), mac: V = mx_noise_float(w.mul(0.035)).mul(0.5).add(0.5).toVar();
+  const repisa: V = lejos ? rampa(0.12, 0.42, mx_noise_float(vec3(w.x.mul(0.004), w.y.mul(0.034).add(mac.mul(1.6)), w.z.mul(0.004)))).mul(-0.8).add(1) : float(1), roca: V = rampa(0.72, 0.56, at.g.add(mac.sub(0.5).mul(0.3))).mul(repisa).toVar(), cual: V = step(0.5, roca).toVar(), limpia: V = roca.oneMinus().toVar();
+  const t: V = M.tri(int(mix(float(SLOTS.indexOf('snow')), float(SLOTS.indexOf('rock')), cual).add(0.5)), { tile: mix(float(13), float(lejos ? 190 : 24), cual), bump: 1.2 }), nieve = mix(vec3(0.6, 0.72, 0.9), vec3(0.9, 0.93, 0.97), at.r.mul(0.6).add(mac.mul(0.4))).mul(mix(t.col.g, 0.5, cual).mul(0.3).add(0.78));
+  const col: V = mix(nieve, mix(vec3(0.3), t.col, cual).mul(lejos ? vec3(0.34, 0.38, 0.47) : vec3(0.62, 0.66, 0.76)), roca).toVar(); m.colorNode = col; m.roughnessNode = mix(float(0.82), t.orm.g, cual);
+  if (lejos) m.normalNode = t.nrm; else { const onda: V = sin(w.x.mul(0.8).add(w.z.mul(1.5)).add(mx_noise_float(w.mul(0.09)).mul(9))).mul(rampa(130, 20, l)).mul(limpia); m.normalNode = gradM(vec3(onda.mul(0.1), 0, onda.mul(0.16)), t.nrm.mundo); }
+  let em: V = col.mul(uZen.mul(0.24).add(uFogCol.mul(0.1))).mul(at.r); if (!lejos) { const q: V = floor(w.mul(9)), h: V = ruido(q.xz.add(q.y.mul(vec2(7, 13))).add(0.125)).level(0).toVar(), ojo: V = w.sub(cameraPosition).div(l).toVar(), cara: V = normalize(vec3(h.x.sub(0.5), h.y.mul(0.8).add(0.5), h.z.sub(0.5))).toVar(); em = em.add(uFogSun.mul(rampa(0.975, 0.995, dot(reflect(ojo, cara), uSun)).mul(rampa(75, 15, l)).mul(limpia).mul(5))); }
+  m.emissiveNode = em; m.name = 'nieve del bosque'; if (lejos) aLoLejos(m, v.lv.index === 1 ? 0.17 : 0.42); return m;
+}
 /** Nieve de fuera de la pista: ondas del viento, azul en lo hondo, roca donde no se aguanta y destellos que solo saltan de cara al sol. */
 function matNieve(v: Taller, lejos = false) {
+  if (MOVIL) return matNieveM(v, lejos);
   const m = new THREE.MeshStandardNodeMaterial(), M = (v.env as any).mats, at: V = attribute('color', 'vec4'), w: V = positionWorld, n: V = M.tri('snow', { tile: 13, bump: 1.1 }), r: V = M.tri('rock', { tile: lejos ? 190 : 24, bump: 1.3 }), l: V = length(w.sub(cameraPosition)).toVar(), mac = mx_noise_float(w.mul(0.035)).mul(0.5).add(0.5).toVar();
   const repisa: V = lejos ? smoothstep(0.12, 0.42, mx_noise_float(vec3(w.x.mul(0.004), w.y.mul(0.034).add(mx_noise_float(w.mul(0.006)).mul(1.6)), w.z.mul(0.004))).add(mx_noise_float(w.mul(0.03)).mul(0.25))) : float(0), roca = smoothstep(0.72, 0.56, at.g.add(mac.sub(0.5).mul(0.3))).mul(repisa.mul(0.8).oneMinus()).toVar(), onda = sin(w.x.mul(0.8).add(w.z.mul(1.5)).add(mx_noise_float(w.mul(0.09)).mul(9))).mul(smoothstep(130, 20, l)), nieve = mix(vec3(0.6, 0.72, 0.9), vec3(0.9, 0.93, 0.97), at.r.mul(0.6).add(mac.mul(0.4))).mul(n.col.g.mul(0.3).add(0.78));
   const col: V = mix(nieve, r.col.mul(lejos ? vec3(0.34, 0.38, 0.47) : vec3(0.62, 0.66, 0.76)), roca).toVar(); m.colorNode = col; m.roughnessNode = mix(float(0.82), r.orm.g, roca); m.normalNode = mix(gradNormal(vec3(onda.mul(0.1), 0, onda.mul(0.16)), w), r.nrm, roca).normalize();
@@ -68,7 +79,7 @@ function matAbeto(v: Taller, n: 0 | 1 | 2) {
   const alto = positionGeometry.y, az = I.z.mul(43), mece = sin(time.mul(0.9).add(az)).mul(0.9).add(sin(time.mul(2.3).add(az.mul(1.7))).mul(0.35)).mul(alto.mul(alto)), hoja = sin(time.mul(3.1).add(a.w.mul(20)).add(az)).mul(a.y).mul(a.x).mul(0.14); m.positionNode = positionLocal.add(vec3(mece, n === 2 ? 0 : hoja, mece.mul(0.5))).mul(ve);
   const cae: V = varying(smoothstep(0, 60, uS.sub(I.y))), fuera: V = varying(a.y), rz: V = varying(I.z), tipo: V = varying(a.x), w: V = positionWorld, det: V = M.tri('moss', { tile: 0.05, bump: 1 }), ns: V = n === 0 ? mx_noise_float(w.mul(1.7)) : float(0), nm = mx_noise_float(w.mul(0.45));
   const carga = smoothstep(0.42, 0.8, normalWorld.y.mul(n === 2 ? 0.78 : 1).add(ns.mul(0.42)).add(nm.mul(n ? 0.55 : 0.35)).add(fuera.mul(0.1)).add(rz.mul(0.16).sub(0.08))).mul(cae.mul(nm.mul(0.5).add(0.85)).oneMinus().clamp(0, 1)).mul(tipo).toVar();
-  const verde = mix(vec3(0.012, 0.028, 0.026), vec3(0.055, 0.1, 0.07), fuera.mul(fuera)).mul(rz.mul(0.5).add(0.75)).mul(n === 2 ? float(1) : det.col.g.mul(1.6).add(0.5)), corteza = mix(vec3(0.09, 0.062, 0.05), vec3(0.19, 0.13, 0.1), mx_noise_float(w.mul(vec3(2.4, 0.3, 2.4))).mul(0.5).add(0.5)).add(smoothstep(0.35, 0.75, mx_noise_float(w.mul(vec3(0.7, 0.16, 0.7))).add(dot(normalWorld, vec3(0.6, 0, 0.5)).mul(0.6))).mul(vec3(0.55, 0.6, 0.68)).mul(n === 2 ? 0 : 0.6));
+  const verde = mix(vec3(0.012, 0.028, 0.026), vec3(0.055, 0.1, 0.07), fuera.mul(fuera)).mul(rz.mul(0.5).add(0.75)).mul(n === 2 || (MOVIL && n) ? float(1) : det.col.g.mul(1.6).add(0.5)), corteza = mix(vec3(0.09, 0.062, 0.05), vec3(0.19, 0.13, 0.1), (MOVIL ? nm : mx_noise_float(w.mul(vec3(2.4, 0.3, 2.4)))).mul(0.5).add(0.5)).add(smoothstep(0.35, 0.75, mx_noise_float(w.mul(vec3(0.7, 0.16, 0.7))).add(dot(normalWorld, vec3(0.6, 0, 0.5)).mul(0.6))).mul(vec3(0.55, 0.6, 0.68)).mul(n === 2 ? 0 : 0.6));
   const col: V = mix(mix(corteza, verde, tipo), vec3(0.84, 0.89, 0.96), carga).toVar(); m.colorNode = col; m.roughnessNode = float(0.86); m.aoNode = mix(float(1), fuera.mul(0.75).add(0.25), tipo);
   // a contraluz, el sol se cuela por la nieve y por la punta de las ramas
   const ojo = normalize(w.sub(cameraPosition)), so = max(dot(ojo, uSun), 0); m.emissiveNode = col.mul(uZen.mul(0.3).add(uFogCol.mul(0.12))).mul(fuera.mul(0.7).add(0.3)).add(uFogSun.mul(pow(so, 9)).mul(fuera.mul(fuera)).mul(carga.mul(0.4).add(0.06)).mul(tipo).mul(1.1)); m.name = 'abeto ' + n; return m;
@@ -94,10 +105,11 @@ function siembra(v: Taller): Arbol[] {
 }
 /** Instancia los abetos por tramos: cada malla con su largo de tramo. */
 function planta(v: Taller, L: Arbol[]) {
-  const V: [THREE.Object3D, number, number][] = [], r = () => v.R(), forma = [[0.4, 0.13], [0.22, 0.15], [0.07, 0.17]].map(([b, R]) => ([0, 1, 2] as const).map((n) => abeto(b!, R!, n, r)));
+  const V: [THREE.Object3D, number, number][] = [], r = () => v.R(), forma = [[0.4, 0.13], [0.22, 0.15], [0.07, 0.17]].map(([b, R]) => ([0, 1, 2] as const).map((n) => { const g = abeto(b!, R!, n, r); return MOVIL && n < 2 ? pieza(g, 0.012, n ? 220 : 2200) : g; }));
   ([[0, 160, [0]], [1, 320, [0, 1]], [2, 640, [0, 1, 2]]] as const).forEach(([n, paso, bandas]) => { const mat = matAbeto(v, n), G = new Map<string, Arbol[]>(); for (const a of L) if ((bandas as readonly number[]).includes(a.banda)) { const k = Math.floor((a.s + 200) / paso) + '|' + a.tipo; (G.get(k) ?? G.set(k, []).get(k)!).push(a); }
+      if (MOVIL) for (const [k, l] of G) G.set(k, l.filter((a) => a.banda < 2 || a.az < 0.7).sort((a, b) => b.s - a.s)); // de más lejos a más cerca: los que ya han pasado no se dibujan; del fondo, uno de cada tres sobra
     for (const [k, l] of G) { const [i, tipo] = k.split('|').map(Number) as [number, number], f = forma[tipo]![n]!, g = new THREE.BufferGeometry(); for (const q in f.attributes) g.setAttribute(q, f.attributes[q]!); g.setIndex(f.index); const A = new Float32Array(l.length * 4); l.forEach((a, j) => A.set([a.s, a.suelta, a.az, a.banda], j * 4)); const aI = new THREE.InstancedBufferAttribute(A, 4); l.forEach((a, j) => a.en.push([aI, j * 4 + 1])); g.setAttribute('aI', aI); g.boundingSphere = new THREE.Sphere(v3(0, 0.5, 0), 0.55); g.boundingBox = new THREE.Box3(v3(-0.2, 0, -0.2), v3(0.2, 1, 0.2));
-      const im = new THREE.InstancedMesh(g, mat, l.length); l.forEach((a, j) => im.setMatrixAt(j, a.m)); im.computeBoundingSphere(); im.name = 'abetos ' + n; im.receiveShadow = true; im.castShadow = n < 2; if (n === 2) casts(im); im.addEventListener('dispose', () => g.dispose()); v.root.add(im); const s0 = i * paso - 200; V.push([im, s0 - [CERCA, MEDIA, 2400][n]! - 10, s0 + paso + [80, 100, 300][n]!]); } }); return V;
+      const im = new THREE.InstancedMesh(g, mat, l.length); l.forEach((a, j) => im.setMatrixAt(j, a.m)); im.computeBoundingSphere(); im.name = 'abetos ' + n; im.receiveShadow = true; im.castShadow = n < 2; if (n === 2) casts(im); if (MOVIL) { im.onBeforeRender = () => g.setDrawRange(0, Infinity); cola(im); } im.addEventListener('dispose', () => g.dispose()); v.root.add(im); const s0 = i * paso - 200; V.push([im, s0 - [CERCA, MEDIA, 2400][n]! - 10, s0 + paso + [80, 100, 300][n]!]); } }); return V;
 }
 
 // ================= el aire
@@ -159,7 +171,7 @@ function aldea(v: Taller) {
 }
 /** Reparte las montañas: la de la cascada, justo donde mira la salida y otra vez más adelante; las demás, a los lados. */
 function cordillera(v: Taller) {
-  const g = [montana(1, false), montana(5, false)], G = montana(0, true), ice = cortina(), mat = matNieve(v, true), hielo = matCascada(v), S = v.lv.length, puestas: THREE.Vector3[] = [], pon = (q: THREE.BufferGeometry, m: THREE.Material, M: THREE.Matrix4) => { const o = new THREE.Mesh(q, m); o.name = 'montaña'; o.matrixAutoUpdate = false; o.matrix.copy(M); o.castShadow = false; o.receiveShadow = false; o.userData.lejos = true; v.root.add(o); return o; };
+  const g = [montana(1, false), montana(5, false)], G = montana(0, true), ice = cortina(), mat = matNieve(v, true), hielo = matCascada(v), S = v.lv.length, puestas: THREE.Vector3[] = [], pon = (q: THREE.BufferGeometry, m: THREE.Material, M: THREE.Matrix4) => { const o = new THREE.Mesh(q, m); o.name = 'montaña'; o.matrixAutoUpdate = false; o.matrix.copy(M); o.castShadow = false; o.receiveShadow = false; o.userData.lejos = true; o.userData.recorta = 2; v.root.add(o); return o; };
   const lugar = (s: number, ang: number, dist: number) => { const M = v.marco(Math.max(0, Math.min(S, s))); return v3(Math.sin(ang) * dist, 0, -Math.cos(ang) * dist).applyMatrix4(M); };
   const busca = (s: number) => { let m: THREE.Vector3 | null = null, w = 1e9; for (let a = -0.6; a <= 0.6; a += 0.06) for (let d = 1800; d <= 4200; d += 200) { const p = lugar(s, a, d), l = v.lejosDe(p), k = Math.abs(a) * 3600 + d * 0.5 + Math.max(0, d * 0.42 - l) * 9 + (puestas.some((q) => q.distanceTo(p) < 1500) ? 4000 : 0); if (k < w) { w = k; m = p; } } return m!; };
   /** Lo más bajo que pasa la pista cerca: ahí se asienta la montaña, para que no asome el pie. */

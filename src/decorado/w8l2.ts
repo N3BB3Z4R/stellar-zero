@@ -1,7 +1,7 @@
 // Horquillas: una mina a cielo abierto en la ladera de un monte. La calzada baja en zigzag por los bancos, y la terraza del trineo es un trozo de monte que resbala con la nave encima.
 // Todo se coloca leyendo la curva. Lo que se mueve depende solo del metro de la nave: el sitio de la terraza lo dice `Curve.trineo`.
 import * as THREE from 'three/webgpu';
-import { dot, floor, fract, mix, normalize, normalWorldGeometry, positionWorld, sin, smoothstep, uv, vec3 } from 'three/tsl';
+import { dot, floor, fract, mix, normalize, normalWorldGeometry, positionWorld, sin, smoothstep as suave, uv, vec3 } from 'three/tsl'; import { MOVIL } from '../render/movil.ts'; import { rampa } from '../render/materiales-movil.ts'; 
 import type { Taller } from '../render/caida.ts';
 import type { Presta, Propio, Sitio } from '../render/propio.ts';
 import { fbm, mulberry, ridge } from '../render/geo.ts';
@@ -15,6 +15,7 @@ const sm = (a: number, b: number, v: number) => { const t = Math.max(0, Math.min
 const NARANJA = 0xe0701c, AMARILLO = 0xe8b020, CREMA = 0xe4d8bc, OXIDO = 0x9a5a38, TIERRA = new THREE.Color(0.32, 0.27, 0.2);
 
 /** El monte de la presa, abierto en canal: donde llega la mina (uv.x), tierra ocre a franjas de 24 m, una por banco, con el filo claro y el pie manchado de óxido. No añade texturas. */
+const smoothstep = (a: any, b: any, x: any): any => (MOVIL ? rampa : suave)(a, b, x);
 function pielMina(mats: any): THREE.Material {
   const m = pielMonte(mats) as any, c: any = m.colorNode, luz: any = m.emissiveNode.div(c.add(0.004)), w: any = positionWorld, ny: any = normalize(normalWorldGeometry).y, on: any = sin(w.x.mul(0.021).add(sin(w.z.mul(0.017)).mul(1.7))).mul(sin(w.z.mul(0.013).add(1.3))).toVar();
   const e: any = w.y.div(24).add(on.mul(0.22)).toVar(), i: any = floor(e), f: any = e.sub(i).toVar(), az: any = fract(sin(i.mul(12.9898)).mul(43758.5453)).toVar(), fina: any = sin(w.y.mul(1.9).add(on.mul(5))).mul(0.5).add(0.5);
@@ -26,6 +27,7 @@ function pielMina(mats: any): THREE.Material {
 }
 
 /** La misma malla por casillas de `lado` metros, para no pintar la que queda fuera de la vista. */
+/** Lado de las celdas de pinos. */ const CP = MOVIL ? 1500 : 520;
 function trocea(g: THREE.BufferGeometry, lado: number) {
   const I = g.index!.array, P = g.attributes.position!, C = new Map<string, number[]>(); for (let i = 0; i < I.length; i += 3) { const a = I[i]!, k = Math.floor(P.getX(a) / lado) + '|' + Math.floor(P.getZ(a) / lado); let L = C.get(k); if (!L) C.set(k, (L = [])); L.push(a, I[i + 1]!, I[i + 2]!); }
   const p = new THREE.Vector3(); return [...C.values()].map((L) => { const t = new THREE.BufferGeometry(); for (const n in g.attributes) t.setAttribute(n, g.attributes[n]!); t.setIndex(L); const b = new THREE.Box3(); for (const i of L) b.expandByPoint(p.fromBufferAttribute(P, i)); t.boundingBox = b; t.boundingSphere = b.getBoundingSphere(new THREE.Sphere()); return t; });
@@ -76,12 +78,12 @@ class Mina {
 
   ladera() {
     const v = this.v, mats = (v.env as any).mats, c = mats.cache as Map<string, THREE.Material>, mat = (k: string, f: () => THREE.Material) => { let m = c.get(k); if (!m) { m = f(); m.name = k; c.set(k, m); } return m; };
-    for (const g of trocea(this.L.malla(), 420)) { const m = new THREE.Mesh(g, mat('w8l2|mina', () => pielMina(mats))); m.name = 'ladera'; m.receiveShadow = false; m.castShadow = false; m.matrixAutoUpdate = false; v.root.add(m); } /* con sombra recibida, 17 texturas: no cabe */
+    for (const g of trocea(this.L.malla(), MOVIL ? 1500 : 420)) { const m = new THREE.Mesh(g, mat('w8l2|mina', () => pielMina(mats))); m.name = 'ladera'; m.receiveShadow = false; m.castShadow = false; m.matrixAutoUpdate = false; v.root.add(m); } /* con sombra recibida, 17 texturas: no cabe */
     // pinos: donde la mina no ha llegado, y alguno en los bancos
     const N: number[] = [], r = this.r, L = this.L; for (let t = 0; t < 5200 && N.length < 4 * 3600; t++) { const x = L.x0 - 500 + r() * (L.x1 - L.x0 + 1000), z = L.z0 - 500 + r() * (L.z1 - L.z0 + 1000), d = L.cerca(x, z); if (d < 70 || (d < 260 && r() < 0.6)) continue; const y = L.alto(x, z); if (y < L.lago.y + 3) continue; if (Math.abs(L.alto(x + 9, z) - y) + Math.abs(L.alto(x, z + 9) - y) > 9) continue; for (let k = 0; k < 4; k++) { const a = x + (r() - 0.5) * 34, b = z + (r() - 0.5) * 34; N.push(a, L.alto(a, b) - 2, b, 10 + r() * 15); } }
     // tres pisos de ramas con el borde a picos, no un cono
     const PN: number[] = []; for (let e = 0; e < 3; e++) { const y0 = 0.1 + e * 0.26, y1 = y0 + 0.44 - e * 0.03, R = 0.27 - e * 0.074; for (let k = 0; k < 8; k++) { const a = (k / 8) * 6.2832 + e, b = ((k + 1) / 8) * 6.2832 + e, ra = R * (k % 2 ? 0.62 : 1), rb = R * (k % 2 ? 1 : 0.62); PN.push(Math.cos(b) * rb, y0 + (k % 2 ? 0 : 0.05), Math.sin(b) * rb, Math.cos(a) * ra, y0 + (k % 2 ? 0.05 : 0), Math.sin(a) * ra, 0, y1, 0); } }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(PN, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((PN.length / 3) * 2), 2)); g.computeVertexNormals(); const M = new THREE.Matrix4(), q = new THREE.Quaternion(), C = new Map<string, number[]>(); for (let i = 0; i < N.length; i += 4) { const k = Math.floor(N[i]! / 520) + '|' + Math.floor(N[i + 2]! / 520); if (!C.has(k)) C.set(k, []); C.get(k)!.push(i); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(PN, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((PN.length / 3) * 2), 2)); g.computeVertexNormals(); const M = new THREE.Matrix4(), q = new THREE.Quaternion(), C = new Map<string, number[]>(); for (let i = 0; i < N.length; i += 4) { const k = Math.floor(N[i]! / CP) + '|' + Math.floor(N[i + 2]! / CP); if (!C.has(k)) C.set(k, []); C.get(k)!.push(i); }
     for (const J of C.values()) { const pi = new THREE.InstancedMesh(g, mat('presa|pino', pielPino), J.length); J.forEach((i, k) => pi.setMatrixAt(k, M.compose(v3(N[i], N[i + 1], N[i + 2]), q.setFromAxisAngle(UP, i), v3(N[i + 3], N[i + 3], N[i + 3])))); pi.name = 'pinos'; pi.computeBoundingSphere(); pi.castShadow = pi.receiveShadow = false; pi.matrixAutoUpdate = false; v.root.add(pi); }
   }
 

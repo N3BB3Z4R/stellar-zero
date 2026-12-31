@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import type { Level } from '../sim/types.ts'; import type { Curve } from '../track/curve.ts';
+import { MOVIL } from './movil.ts';
 import { mulberry } from './geo.ts'; import { bloqueHielo } from './hielo-bloque.ts';
 /** Bloque de hielo partido a planos: un prisma torcido al que se le cortan esquinas. Unos 2 m de alto; el pie, en y = 0. */
 export function tempano(k: number): THREE.BufferGeometry {
@@ -9,8 +10,8 @@ export function tempano(k: number): THREE.BufferGeometry {
 }
 /** Carámbano de 1,6 m con sus anillos; cuelga de y = 0. */
 export function carambano(k: number): THREE.BufferGeometry {
-  const r = mulberry(k * 77 + 3), n = 14, L = 1.6, R = 0.09 + r() * 0.05, q: THREE.Vector2[] = [], f = r() * 6; for (let i = 0; i <= n; i++) { const t = i / n; q.push(new THREE.Vector2(Math.max(0.001, R * (1 - t) ** 0.8 * (1 + 0.13 * Math.sin(t * 46 + f) * (1 - t * 0.5)) + (t < 0.06 ? 0.05 * (1 - t / 0.06) : 0)), -t * L)); }
-  const g = new THREE.LatheGeometry(q.reverse(), 7); return g; /* con su `uv` aunque el hielo no lo use: las texturas de pantalla (sombra de contacto, reflejos) lo piden a toda malla y sin el avisa la consola */
+  let n = 14; const r = mulberry(k * 77 + 3), L = 1.6, R = 0.09 + r() * 0.05, q: THREE.Vector2[] = [], f = r() * 6; if (MOVIL) n = 6; for (let i = 0; i <= n; i++) { const t = i / n; q.push(new THREE.Vector2(Math.max(0.001, R * (1 - t) ** 0.8 * (1 + 0.13 * Math.sin(t * 46 + f) * (1 - t * 0.5)) + (t < 0.06 ? 0.05 * (1 - t / 0.06) : 0)), -t * L)); }
+  const g = new THREE.LatheGeometry(q.reverse(), MOVIL ? 5 : 7); return g; /* con su `uv` aunque el hielo no lo use: las texturas de pantalla (sombra de contacto, reflejos) lo piden a toda malla y sin el avisa la consola */
 }
 
 /** Carámbanos que cuelgan del canto de cada plataforma del mundo helado al que se llega volando: de frente a la cámara. Un solo dibujo por tramo de pista; nada nace en carrera. */

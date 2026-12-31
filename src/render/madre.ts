@@ -1,6 +1,7 @@
 // La madre de las medusas (w1l3): colosal, cuelga a lo lejos, se te echa encima con los tentáculos por delante y se cierra a tu alrededor; se corre por dentro de ella y, al salir, te pasa por encima entera y se va hacia arriba.
 // Es una sola malla que cambia de forma: abierta (campana de casi un kilómetro; al irse, de 300 m) o encogida (tubo de 60 m de ancho y 360 de largo). Todo va por metros de la nave: `x`, desde el golpe. Dentro se queda casi quieta y es la nave la que la recorre: por eso la pared pasa volando.
 import * as THREE from 'three/webgpu';
+import { MOVIL } from './movil.ts';
 import * as TSL from 'three/tsl';
 import type { Taller } from './caida.ts';
 import type { Presta } from './propio.ts';
@@ -107,15 +108,16 @@ function pielFleco() {
 const malla = (n: number, k: number, f: (i: number, j: number) => [number, number, number, number], P: number[], H: number[], I: number[]) => { const b = H.length / 4; for (let i = 0; i <= n; i++) for (let j = 0; j <= k; j++) { H.push(...f(i, j)); P.push(0, 0, 0); } for (let i = 0; i < n; i++) for (let j = 0; j < k; j++) { const a = b + i * (k + 1) + j, c = a + k + 1; I.push(a, c, a + 1, a + 1, c, c + 1); } };
 function geo(f: (P: number[], H: number[], I: number[]) => void) { const P: number[] = [], H: number[] = [], I: number[] = []; f(P, H, I); const g = new THREE.BufferGeometry(), n = P.length / 3; g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n * 3).fill(0.577), 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2), 2)); g.setAttribute('aH', new THREE.Float32BufferAttribute(H, 4)); g.setIndex(I); return g; }
 
+/** Pasos a lo largo y alrededor de la campana, los brazos y los flecos; en el móvil, los que se notan. */ const [NM, KM, NB, KB, NF, KF] = MOVIL ? [110, 96, 260, 8, 20, 3] : [190, 160, 480, 14, 40, 5];
 export class Madre {
   private M: THREE.Mesh[] = []; private F = new THREE.Matrix4(); private at: number; private q: Presta; private antes = NaN; private dado = 0; private G = new THREE.Matrix4(); private t: Taller; private o = new Float64Array(12); private p = new THREE.Vector3(); private v = new THREE.Vector3(); private c = new THREE.Color(0.5, 4, 7);
   /** `at`: metro en que la boca alcanza la nave. `y`, la altura de su suelo. La pista, recta desde 60 m antes hasta 340 después. */
   constructor(t: Taller, q: Presta, at: number, y: number) {
     this.at = at; this.q = q; this.t = t; const o = this.o, R = mulberry(41); t.env.cu.at(at, 0, y, o, true); this.F.makeBasis(new THREE.Vector3(o[3], o[4], o[5]), new THREE.Vector3(o[6], o[7], o[8]), new THREE.Vector3(-o[9]!, -o[10]!, -o[11]!)).setPosition(o[0]!, o[1]!, o[2]!);
-    this.pon(geo((P, H, I) => malla(190, 160, (i, j) => [Math.max(0.0045, i / 190), (j / 160) * TAU, 0, 0], P, H, I)), piel(), 'madre');
-    this.pon(geo((P, H, I) => { for (const [k, a] of [1.12, 1.78, -1.12, -1.78].entries()) { const s = k * 1.7 + R(); malla(480, 14, (i, j) => [i / 480, j / 7 - 1, Math.PI - a, s], P, H, I); } }), pielBrazo(), 'brazos madre');
+    this.pon(geo((P, H, I) => malla(NM, KM, (i, j) => [Math.max(0.0045, i / NM), (j / KM) * TAU, 0, 0], P, H, I)), piel(), 'madre');
+    this.pon(geo((P, H, I) => { for (const [k, a] of [1.12, 1.78, -1.12, -1.78].entries()) { const s = k * 1.7 + R(); malla(NB, KB, (i, j) => [i / NB, (2 * j) / KB - 1, Math.PI - a, s], P, H, I); } }), pielBrazo(), 'brazos madre');
     // sesenta en el borde y ochenta por la bóveda, a menos de 130 m del medio, que son los que pasan a los lados
-    const N = 140, uv: number[] = [], gf = geo((P, H, I) => { for (let k = 0; k < N; k++) { let a = ((k + R() * 0.6) / 60) * TAU, r = 1; if (k >= 60) { const X = (k % 2 ? 1 : -1) * (0.02 + R() * 0.25), Y = R() * 1.9 - 0.95; r = Math.min(0.99, Math.hypot(X, Y)); a = Math.atan2(X, Y); } const s = R() * 5, z = -6 - ((k * 0.618) % 1) * (LN - 60); malla(40, 5, (i, j) => { uv.push(r, z); return [i / 40, (j / 5) * TAU, a, s]; }, P, H, I); } });
+    const N = 140, uv: number[] = [], gf = geo((P, H, I) => { for (let k = 0; k < N; k++) { let a = ((k + R() * 0.6) / 60) * TAU, r = 1; if (k >= 60) { const X = (k % 2 ? 1 : -1) * (0.02 + R() * 0.25), Y = R() * 1.9 - 0.95; r = Math.min(0.99, Math.hypot(X, Y)); a = Math.atan2(X, Y); } const s = R() * 5, z = -6 - ((k * 0.618) % 1) * (LN - 60); malla(NF, KF, (i, j) => { uv.push(r, z); return [i / NF, (j / KF) * TAU, a, s]; }, P, H, I); } });
     gf.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); this.pon(gf, pielFleco(), 'flecos madre');
     this.plancton(R); q.remate({ at, dentro: FUERA, aviso: 250, voz: 'agua', cristal: 'agua', cuanto: 0.45, tinte: [0.92, 0.72, 1.18], dentroLuz: 0.86, luz: 0.7, sacude: 0.8 });
   }

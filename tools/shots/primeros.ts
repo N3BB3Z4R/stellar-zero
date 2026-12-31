@@ -1,5 +1,5 @@
 // Los primeros minutos de quien llega nuevo, con el almacén vacío: título, guía, ajustes, selector, carrera, pausa, caídas, meta, foto y mapa siguiente. Avisa de textos cortados o fuera de la ventana en cada pantalla.
-// Uso: PUERTO=… node tools/shots/primeros.ts <es|en> [1600x900] [menus|carrera|todo]   → out/pr_<n>_<idioma>_<ancho>.jpg
+// Uso: PUERTO=… node tools/shots/primeros.ts <es|en> [1600x900] [menus|carrera|meta|todo]   → out/pr_<n>_<idioma>_<ancho>.jpg
 import { chromium } from 'playwright-core';
 const [, , lang = 'en', size = '1600x900', que = 'todo'] = process.argv, [W, H] = size.split('x').map(Number) as [number, number];
 const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-unsafe-webgpu', '--ignore-gpu-blocklist', '--mute-audio', '--autoplay-policy=no-user-gesture-required'] }), p = await b.newPage({ viewport: { width: W, height: H } }), seen = new Set<string>(); p.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') seen.add(m.text().slice(0, 400)); }); p.on('pageerror', (e) => seen.add('[excepción] ' + e.message + (e.stack ?? '').slice(0, 300)));
@@ -9,19 +9,25 @@ let n = 0; const foto = async (t: string) => {
   const g = await p.evaluate(() => { const g = (window as any).__ec; return `${g.mode} ${g.ui.screen} nivel ${g.levelIndex} s ${g.st?.s.toFixed(0)}`; }); console.log(n++, t, '·', g, mal.length ? '· ' + mal.join(' ') : '');
 };
 const key = async (k: string, w = 450) => { await p.keyboard.press(k); await p.waitForTimeout(w); }, modo = (m: string, t = 60000) => p.waitForFunction((m) => (window as any).__ec?.mode === m && !(window as any).__ec.espera, m, { timeout: t, polling: 50 }).then(() => true, () => (console.log('NO LLEGÓ a', m), false));
-await p.goto(`http://localhost:${process.env.PUERTO ?? 5249}/?q=2${lang === 'es' ? '&lang=es' : ''}`); await p.waitForSelector('.ec-title'); if (que !== 'carrera') await foto('título, recién abierto');
+/** La nave espera parada en la salida: se retrata así y se acelera, como haría cualquiera. */
+const arranca = async (t: string) => { await p.waitForFunction(() => { const g = (window as any).__ec; return g?.quieta && g.introT > 1 && !g.busy; }, undefined, { timeout: 60000, polling: 50 }).catch(() => console.log('NO ESPERA en la salida')); await foto(t); await p.keyboard.down('ArrowUp'); await modo('run', 5000); await p.keyboard.up('ArrowUp'); };
+p.on('crash', () => console.log('SE HA CAÍDO LA PÁGINA', new Date().toTimeString().slice(0, 8)));
+await p.goto(`http://localhost:${process.env.PUERTO ?? 5191}/?q=2${lang === 'es' ? '&lang=es' : ''}`); await p.waitForSelector('.ec-title'); if (que !== 'carrera') await foto('título, recién abierto');
 await p.waitForFunction(() => (window as any).__ready, undefined, { timeout: 60000 }); await p.waitForTimeout(2500); if (que !== 'carrera') await foto('título');
-if (que !== 'carrera') {
+if (que === 'menus' || que === 'todo') {
   await key('ArrowUp'); for (let i = 0; i < 4; i++) await key('ArrowDown', 120); await key('Enter', 900); for (let i = 0; i < 4; i++) { await foto('guía ' + i); await key('KeyE', 700); } await key('Escape');
   for (let i = 0; i < 3; i++) await key('ArrowDown', 120); await key('Enter', 500); for (let i = 0; i < 5; i++) { await foto('ajustes ' + i); await key('KeyE', 400); } await key('Escape');
   for (let i = 0; i < 2; i++) await key('ArrowDown', 120); await key('Enter', 1200); await foto('selector'); await key('KeyE', 900); await foto('mundo 2'); for (let i = 0; i < 7; i++) await key('KeyE', 250); await p.waitForTimeout(500); await foto('mundo 9'); await key('Escape');
   await key('ArrowDown'); await key('Enter', 1200); await foto('portada de La Huida'); await key('Escape');
 }
-if (que !== 'menus') {
-  await key('Enter', 100); await p.waitForTimeout(700); await foto('empieza'); await modo('run'); await p.waitForTimeout(500); await foto('cuenta'); await p.waitForTimeout(1800); await foto('cuenta 2');
+if (que !== 'menus' && que !== 'meta') {
+  await key('Enter', 100); await p.waitForTimeout(700); await foto('empieza'); await arranca('en la salida'); await p.waitForTimeout(500); await foto('cuenta'); await p.waitForTimeout(1800); await foto('cuenta 2');
   await p.keyboard.down('ArrowUp'); await p.waitForTimeout(3000); await foto('corriendo'); await p.keyboard.up('ArrowUp'); await key('Escape', 700); await foto('pausa'); await key('ArrowDown'); await key('Enter', 900); await foto('modo foto'); await key('Escape', 700); await foto('vuelve de foto'); await key('Escape', 400); await foto('sigue');
-  for (let i = 0; i < 4; i++) { await modo('run'); await p.waitForTimeout(900); await p.evaluate(() => { const g = (window as any).__ec; g.st.x += 45; g.st.mode = 1; g.st.vy = -10; }); await p.waitForTimeout(1300); await foto('caída ' + (i + 1)); await p.waitForTimeout(1600); await foto('vuelve ' + (i + 1)); }
-  await modo('run'); await p.evaluate(() => { const g = (window as any).__ec; let y = 0; const L = g.lv.length; g.st.s = L - 260; g.pilot = (st: any) => { for (const q of g.lv.blocks) if (q.role === 'floor' && !q.motion && q.x0 < 2.5 && q.x1 > -2.5 && q.s0 - 4 <= st.s && q.s1 + 3 >= st.s) y = q.y0; st.x = st.vx = st.vy = st.dead = 0; st.y = y + 0.05; st.v = 78; st.fuel = 60; }; g.camInit = true; }); await p.waitForFunction(() => (window as any).__ec.mode !== 'run', undefined, { timeout: 30000, polling: 30 }).catch(() => console.log('sin meta')); await p.waitForTimeout(300); await foto('meta'); await p.waitForFunction(() => (window as any).__ec.ui.screen === 'result', undefined, { timeout: 30000 }).catch(() => console.log('sin resultados')); await p.waitForTimeout(1500); await foto('resultados'); await p.waitForTimeout(3500); await foto('repetición'); await p.evaluate(() => { (window as any).__ec.pilot = null; });
-  await key('Enter', 900); await foto('siguiente, cargando'); await modo('run'); await p.waitForTimeout(1500); await foto('mapa 2'); await key('Escape', 500); for (let i = 0; i < 4; i++) await key('ArrowDown', 120); await key('Enter', 1500); await foto('salir al selector');
+  for (let i = 0; i < 2; i++) { if (i) await arranca('otra vez en la salida'); await p.waitForTimeout(900); await p.evaluate(() => { const g = (window as any).__ec; g.st.x += 45; g.st.mode = 1; g.st.vy = -10; }); await p.waitForTimeout(1300); await foto('caída ' + (i + 1)); await p.waitForTimeout(1600); await foto('vuelve ' + (i + 1)); }
+}
+// carrera y meta van por separado: juntas pasan de los cinco minutos que da el turno
+if (que === 'meta' || que === 'todo') {
+  if (que === 'meta') { await key('Enter', 100); await arranca('en la salida'); } else await arranca('salida, antes de la meta'); await p.evaluate(() => { const g = (window as any).__ec; let y = 0; const L = g.lv.length; g.st.s = L - 260; g.pilot = (st: any) => { for (const q of g.lv.blocks) if (q.role === 'floor' && !q.motion && q.x0 < 2.5 && q.x1 > -2.5 && q.s0 - 4 <= st.s && q.s1 + 3 >= st.s) y = q.y0; st.x = st.vx = st.vy = st.dead = 0; st.y = y + 0.05; st.v = 78; st.fuel = 60; }; g.camInit = true; }); await p.waitForFunction(() => (window as any).__ec.mode !== 'run', undefined, { timeout: 30000, polling: 30 }).catch(() => console.log('sin meta')); await p.waitForTimeout(300); await foto('meta'); await p.waitForFunction(() => (window as any).__ec.ui.screen === 'result', undefined, { timeout: 30000 }).catch(() => console.log('sin resultados')); await p.waitForTimeout(1500); await foto('resultados'); await p.waitForTimeout(3500); await foto('repetición'); await p.evaluate(() => { (window as any).__ec.pilot = null; });
+  await key('Enter', 900); await foto('siguiente, cargando'); await arranca('salida del mapa 2'); await p.waitForTimeout(1500); await foto('mapa 2'); await key('Escape', 500); for (let i = 0; i < 4; i++) await key('ArrowDown', 120); await key('Enter', 1500); await foto('salir al selector');
 }
 console.log([...seen].join('\n') || 'consola limpia'); await b.close();

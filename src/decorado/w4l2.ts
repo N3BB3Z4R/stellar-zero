@@ -9,7 +9,7 @@ import { blockOffset } from '../sim/sim.ts';
 import type { Block, State } from '../sim/types.ts';
 import { fbm, mulberry, ridge } from '../render/geo.ts';
 import { uFogCol, uFogD, uFogSun } from '../render/environment.ts';
-import { SLOTS } from '../render/materials.ts';
+import { SLOTS } from '../render/materials.ts'; import { MOVIL } from '../render/movil.ts'; import { enVista } from '../render/materiales-movil.ts';
 import { beam, box, prep, v3, type Part } from '../render/mega.ts';
 import { Hermana } from './partes/w4l2-hermana.ts';
 import { columnas, cuadernas, viste } from './partes/w4l2-obra.ts';
@@ -65,8 +65,8 @@ export class Veta {
     const mat = this.mat('w4l2|roca', () => {
       const m = new THREE.MeshStandardNodeMaterial(); m.fog = false; const mats = (this.v.env as any).mats, capa: V = int(float(SLOTS.indexOf('rock') + 0.5).toVar()), a: V = mats.tri(capa, { tile: float(23).toVar() }), b: V = mats.tri(capa, { tile: float(140).toVar() }), ao: V = varying(attribute('aAo', 'float')), lz: V = varying(attribute('aLuz', 'vec4')), w: V = positionWorld;
       const est: V = mx_noise_float(vec3(w.x.mul(0.004), w.y.mul(0.075), w.z.mul(0.004))).toVar(), base: V = mix(vec3(0.17, 0.115, 0.08), vec3(0.4, 0.29, 0.2), smoothstep(-0.35, 0.4, est)), c: V = base.mul(a.col.r.mul(1.8).add(0.12)).mul(b.col.r.mul(1.7).add(0.35)).mul(ao.mul(ao).mul(0.95).add(0.05)).toVar();
-      const n: V = mx_noise_float(w.mul(0.0125).add(vec3(3.1, 0, 0))).add(mx_noise_float(w.mul(0.05)).mul(0.22)).toVar(), hilo: V = smoothstep(0.034, 0.006, abs(n)).mul(smoothstep(0.5, 0.3, lz.w.oneMinus().mul(0.75).add(mx_noise_float(w.mul(0.009).add(vec3(0, 7.7, 0))).mul(0.9)).add(0.08))).toVar(), halo: V = smoothstep(0.2, 0, abs(n)).mul(lz.w).mul(0.05);
-      m.colorNode = mix(c, vec3(0.05, 0.16, 0.24), hilo); m.normalNode = a.nrm.add(b.nrm.mul(1.3)).normalize(); m.roughnessNode = mix(float(0.92), float(0.3), hilo); m.metalnessNode = float(0); m.aoNode = ao;
+      const n0: V = mx_noise_float(w.mul(0.0125).add(vec3(3.1, 0, 0))), n: V = (MOVIL ? n0.add(b.col.g.sub(0.4).mul(0.12)) : n0.add(mx_noise_float(w.mul(0.05)).mul(0.22))).toVar(), hilo: V = smoothstep(0.034, 0.006, abs(n)).mul(smoothstep(0.5, 0.3, lz.w.oneMinus().mul(0.75).add(mx_noise_float(w.mul(0.009).add(vec3(0, 7.7, 0))).mul(0.9)).add(0.08))).toVar(), halo: V = smoothstep(0.2, 0, abs(n)).mul(lz.w).mul(0.05);
+      m.colorNode = mix(c, vec3(0.05, 0.16, 0.24), hilo); m.normalNode = MOVIL ? enVista(a.nrm.mundo.add(b.nrm.mundo.mul(1.3)).normalize().toVar()) : a.nrm.add(b.nrm.mul(1.3)).normalize(); m.roughnessNode = mix(float(0.92), float(0.3), hilo); m.metalnessNode = float(0); m.aoNode = ao;
       m.emissiveNode = c.mul(lz.xyz).add(c.mul(uFogCol).mul(0.8)).add(vec3(0.12, 0.75, 1.5).mul(hilo.mul(smoothstep(0.12, 0.5, a.col.g)).mul(3.2).add(halo.mul(a.col.g))));
       m.outputNode = Fn(() => { const l: V = length(positionWorld.sub(cameraPosition)); return vec4(mix(output.rgb, mix(uFogCol, uFogSun, float(0.3)), exp(l.mul(uFogD).mul(-0.9)).oneMinus().mul(0.96)), 1); })(); return m; });
     const tramo = 40; for (let j0 = 0; j0 < NS; j0 += tramo) { const j1 = Math.min(NS, j0 + tramo), g = new THREE.BufferGeometry(), I: number[] = [], n = (j1 - j0 + 1) * NA, a = j0 * NA; for (let j = 0; j < j1 - j0; j++) for (let i = 0; i < NA; i++) { const A0 = j * NA + i, B = j * NA + ((i + 1) % NA), C = A0 + NA, D = B + NA; I.push(A0, B, C, B, D, C); }

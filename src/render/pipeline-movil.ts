@@ -2,7 +2,7 @@
 import * as THREE from 'three/webgpu';
 import * as TSL from 'three/tsl';
 import { filmic, toSRGB } from './lens.ts';
-import { uAmb } from './luz-movil.ts';
+import { eligeLuces, uAmb } from './luz-movil.ts'; import { eligeVetas } from './materiales-movil.ts';
 import { rearView } from './rearview.ts';
 const { Fn, If, clamp, dot, exp, float, floor, fract, length, log, luminance, max, min, mix, sin, smoothstep, texture, uniform, uv, vec2, vec3, vec4 } = TSL as any;
 type V = any;
@@ -36,7 +36,7 @@ export class Corta {
   render(scene: THREE.Scene, cam: THREE.Camera, dt: number) {
     const r = this.r, was = r.getRenderTarget(), L = this.lens; uAmb.value = scene.environmentIntensity; this.agua.value = L.rain.value + L.waves.reduce((a: number, w: THREE.Vector4) => a + Math.abs(w.w), 0);
     this.uRit.value = this.eye.jump.value ? 1 : 1 - Math.exp(-2.2 * Math.min(dt, 0.1)); this.eye.jump.value = 0;
-    r.setRenderTarget(this.rt); r.render(scene, cam); for (const { q, dst, mezcla } of this.q) { r.setRenderTarget(dst); const a = r.autoClear; r.autoClear = !mezcla; q.render(r); r.autoClear = a; } r.setRenderTarget(was); this.rp.render();
+    cam.updateMatrixWorld(); eligeLuces(r, scene, cam); eligeVetas(cam); r.setRenderTarget(this.rt); r.render(scene, cam); for (const { q, dst, mezcla } of this.q) { r.setRenderTarget(dst); const a = r.autoClear; r.autoClear = !mezcla; q.render(r); r.autoClear = a; } r.setRenderTarget(was); this.rp.render();
   }
   dispose() { this.rp.dispose(); for (const { q, dst } of this.q) { q.material.dispose(); dst.dispose(); } this.rt.dispose(); }
 }

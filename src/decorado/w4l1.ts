@@ -8,7 +8,7 @@ import type { Presta, Propio, Sitio } from '../render/propio.ts';
 import { uSun } from '../render/environment.ts';
 import { fbm, mulberry, ridge } from '../render/geo.ts';
 import { beam, box, prep, v3, type Part } from '../render/mega.ts';
-import { shared } from '../render/shared.ts';
+import { shared } from '../render/shared.ts'; import { MOVIL } from '../render/movil.ts'; import { enVista } from '../render/materiales-movil.ts';
 import { topAt } from '../sim/sim.ts';
 import { AGUJAS } from '../levels/nuevos/w4l1.ts';
 const { Fn, abs, attribute, cameraPosition, cameraViewMatrix, clamp, dot, exp, float, floor, fract, length, max, mix, mx_noise_float, normalize, normalWorld, positionGeometry, positionLocal, positionWorld, pow, smoothstep, sqrt, step, uv, varying, vec2, vec3, vec4, sin, time } = TSL as any;
@@ -39,12 +39,12 @@ class Deriva {
   piel(X?: { k: string; cal: V; luz: V; pos?: V; brasa?: V; tex?: V }): THREE.Material {
     const c = (this.v.env as any).mats, k = X ? 'w4l1|' + X.k : 'w4l1|roca'; const h = c.cache.get(k); if (h) return h;
     const m = new THREE.MeshStandardNodeMaterial(); m.name = k; m.fog = false; const p: V = X?.tex ?? positionGeometry, a: V = c.tri('rock', { tile: 19, bump: 1.5, pos: p }), b: V = c.tri('rock', { tile: 118, bump: 1.7, pos: p }), ao: V = varying(attribute('aAo', 'float')), lz: V = varying(attribute('aLuz', 'vec4'));
-    const gr = (q: V): V => dot(q, vec3(0.35, 0.5, 0.15)), man: V = mx_noise_float(p.mul(0.011)).toVar(), veta: V = smoothstep(0.1, 0, abs(mx_noise_float(p.mul(0.019).add(7)))).mul(smoothstep(0, 0.5, mx_noise_float(p.mul(0.006).add(31)))).toVar(), polvo: V = smoothstep(0.35, 0.95, ao).toVar();
+    const gr = (q: V): V => dot(q, vec3(0.35, 0.5, 0.15)), suave = (f: V): V => (MOVIL && !X?.tex ? varying(f) : f) /* lo que cambia cada cincuenta metros, por vértice en Móvil */, man: V = suave(mx_noise_float(p.mul(0.011))).toVar(), veta: V = smoothstep(0.1, 0, abs(mx_noise_float(p.mul(0.019).add(7)))).mul(suave(smoothstep(0, 0.5, mx_noise_float(p.mul(0.006).add(31))))).toVar(), polvo: V = smoothstep(0.35, 0.95, ao).toVar();
     const base: V = mix(vec3(0.2, 0.185, 0.18), vec3(0.42, 0.33, 0.26), smoothstep(-0.35, 0.45, man)); const col: V = mix(base, vec3(0.5, 0.45, 0.4), polvo.mul(0.4)).mul(gr(a.col).mul(1.9).add(0.35)).mul(gr(b.col).mul(1.8).add(0.35)).mul(ao.mul(0.75).add(0.3)).mul(veta.mul(0.35).oneMinus()).toVar();
-    m.colorNode = col; m.roughnessNode = float(0.93).toVar(); m.normalNode = normalize(a.nrm.add(b.nrm.mul(0.9))); m.aoNode = ao;
-    const nw: V = normalize(m.normalNode as V).transformDirection(cameraViewMatrix).toVar(), pd: V = vec3(PL.x, PL.y, PL.z), f: V = max(dot(nw, pd), 0).mul(0.8).add(dot(nw, pd).mul(0.5).add(0.5).mul(0.25));
+    m.colorNode = col; m.roughnessNode = float(0.93).toVar(); m.normalNode = MOVIL ? enVista(normalize(a.nrm.mundo.add(b.nrm.mundo.mul(0.9))).toVar()) : normalize(a.nrm.add(b.nrm.mul(0.9))); m.aoNode = ao;
+    const nw: V = MOVIL ? (m.normalNode as V).mundo : normalize(m.normalNode as V).transformDirection(cameraViewMatrix).toVar(), pd: V = vec3(PL.x, PL.y, PL.z), f: V = max(dot(nw, pd), 0).mul(0.8).add(dot(nw, pd).mul(0.5).add(0.5).mul(0.25));
     // la herida: grietas al rojo que se apagan
-    const g1: V = abs(mx_noise_float(p.mul(0.03))).toVar(), g2: V = abs(mx_noise_float(p.mul(0.1).add(3))).toVar(), cal: V = (X ? X.cal : lz.w.mul(uCal)).toVar(), gri: V = smoothstep(0.06, 0, g1).mul(smoothstep(-0.25, 0.35, mx_noise_float(p.mul(0.012).add(50)))).add(smoothstep(0.05, 0, g2).mul(0.45).mul(smoothstep(0, 0.4, mx_noise_float(p.mul(0.017).add(20))))).mul(cal).add(pow(cal, 5).mul(0.06));
+    const g1: V = abs(mx_noise_float(p.mul(0.03))).toVar(), g2: V = abs(mx_noise_float(p.mul(0.1).add(3))).toVar(), cal: V = (X ? X.cal : lz.w.mul(uCal)).toVar(), gri: V = smoothstep(0.06, 0, g1).mul(suave(smoothstep(-0.25, 0.35, mx_noise_float(p.mul(0.012).add(50))))).add(smoothstep(0.05, 0, g2).mul(0.45).mul(suave(smoothstep(0, 0.4, mx_noise_float(p.mul(0.017).add(20)))))).mul(cal).add(pow(cal, 5).mul(0.06));
     // de cerca, en la rendija: hilo amarillo partido por la piedra, y alrededor la roca al rojo oscuro
     const rug: V = gr(a.col).mul(2.2), hilo: V = smoothstep(0.013, 0.001, g1.add(rug.mul(0.03)).sub(0.01)).add(smoothstep(0.014, 0.001, g2.add(rug.mul(0.03)).sub(0.008)).mul(0.6)), halo: V = smoothstep(0.13, 0, g1).pow(2).add(smoothstep(0.09, 0, g2).pow(2).mul(0.35)), hay: V = smoothstep(-0.12, 0.3, mx_noise_float(p.mul(0.012).add(50)));
     const brilla: V | null = X ? vec3(1, 0.42, 0.1).mul(hilo.mul(8)).add(vec3(1, 0.13, 0.02).mul(halo.mul(rug.mul(1.3).add(0.15)))).mul(hay).mul(cal).add(vec3(1, 0.2, 0.035).mul(pow(cal, 5).mul(rug).mul(0.12))) : null;

@@ -8,7 +8,7 @@ import type { Taller } from '../render/caida.ts';
 import { uFogCol, uFogD, uFogSun, uSun } from '../render/environment.ts';
 import { prep, trunk, v3, type Part } from '../render/mega.ts';
 import { mulberry } from '../render/geo.ts';
-import { shared } from '../render/shared.ts';
+import { shared } from '../render/shared.ts'; import { MOVIL } from '../render/movil.ts';
 import { blockOffset } from '../sim/sim.ts';
 import { Madre } from '../render/madre.ts';
 const { abs, atan, attribute, cameraPosition, clamp, cos, cross, dFdx, dFdy, dot, exp, float, Fn, fract, length, max, mix, normalize, normalView, output, positionGeometry, positionLocal, positionPrevious, positionViewDirection, positionWorld, pow, sin, smoothstep, step, varying, vec3, vec4 } = TSL as any;
@@ -20,14 +20,14 @@ const PERFIL: [number, number][] = [[0, 0], [5, 0], [10, 0], [15, 0], [20, 0], [
 const uB = shared(0), /** el del fotograma anterior, para la velocidad */ uBa = shared(0), /** dónde y hace cuánto se ha caído en una campana: x, z, segundos y cuál */ uToque = shared(new THREE.Vector4(0, 0, 99, -1));
 
 function campana() {
-  const na = 72, p: number[] = [], u: number[] = [], ix: number[] = [], m = PERFIL.length;
+  const na = MOVIL ? 48 : 72, p: number[] = [], u: number[] = [], ix: number[] = [], m = PERFIL.length;
   PERFIL.forEach(([r, y], j) => { for (let i = 0; i <= na; i++) { const a = (i / na) * TAU, o = j > m - 3 ? (j - m + 3) / 2 : 0, f = 1 + 0.018 * Math.cos(a * 16) * Math.max(0, (j - 7) / (m - 8)); p.push(Math.sin(a) * r * f, y + o * 1.5 * Math.cos(a * 16), Math.cos(a) * r * f); u.push(j / (m - 1), i / na); } });
   for (let j = 0; j < m - 1; j++) for (let i = 0; i < na; i++) { const a = j * (na + 1) + i, b = a + na + 1; ix.push(a, b, a + 1, a + 1, b, b + 1); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.setIndex(ix); g.computeVertexNormals(); return g;
 }
 /** Tentáculos del borde y cuatro brazos con volantes. `aH`: cuánto baja (0 a 1), semilla, si es brazo y a qué lado del filo. Delante y detrás no hay ninguno: por ahí pasa la pista bajo la madre. */
 function tentaculos() {
-  const J = 10, Q = 3, A = 38, W = 4;
+  const J = MOVIL ? 6 : 10, Q = 3, A = MOVIL ? 30 : 38, W = MOVIL ? 2 : 4;
   const p: number[] = [], n: number[] = [], h: number[] = [], ix: number[] = [], R = mulberry(77), pon = (x: number, y: number, z: number, nx: number, nz: number, t: number, s: number, b: number, l: number) => { p.push(x, y, z); n.push(nx, 0, nz); h.push(t, s, b, l); };
   for (let k = 0; k < 30; k++) { const a = ((k + R() * 0.5) / 30) * TAU; if (Math.abs(Math.sin(a)) < 0.25) continue; const L = 62 + R() * 52, s = R() * TAU, x = Math.sin(a) * 30, z = Math.cos(a) * 30, b0 = p.length / 3; for (let j = 0; j <= J; j++) { const t = j / J, w = 0.42 * (1 - t * 0.8); for (let i = 0; i < Q; i++) { const q = (i / Q) * TAU; pon(x + Math.cos(q) * w, -19 - t * L, z + Math.sin(q) * w, Math.cos(q), Math.sin(q), t, s, 0, 0); } } for (let j = 0; j < J; j++) for (let i = 0; i < Q; i++) { const c = b0 + j * Q + i, d = b0 + j * Q + ((i + 1) % Q); ix.push(c, d, c + Q, d, d + Q, c + Q); } }
   for (let k = 0; k < 4; k++) for (const g of [-0.22, 0.22]) { const a = (k + 0.5) * (TAU / 4), s = R() * TAU, x = Math.sin(a) * 11, z = Math.cos(a) * 11, b0 = p.length / 3; for (let j = 0; j <= A; j++) { const t = j / A, w = 3.4 * Math.sin(Math.PI * Math.min(1, t * 1.15 + 0.12)) + 0.4; for (let i = 0; i <= W; i++) { const e = (i / W - 0.5) * 2, ola = Math.abs(e) * Math.sin(t * 36 + s + e * 2) * 1.5, c = Math.cos(a + g * 4), d = Math.sin(a + g * 4); pon(x + c * e * w + d * ola, -5 - t * 74, z - d * e * w + c * ola, d, c, t, s, 1, Math.abs(e)); } } for (let j = 0; j < A; j++) for (let i = 0; i < W; i++) { const c = b0 + j * (W + 1) + i; ix.push(c, c + W + 1, c + 1, c + 1, c + W + 1, c + W + 2); } }
@@ -45,7 +45,7 @@ const aire = (m: any) => { m.fog = false; m.outputNode = Fn(() => { const d = po
 function pielCampana() {
   const m = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide }); m.name = 'medusa'; const { abre } = latido(), T: V = attribute('aTono', 'vec4'), p: V = positionGeometry, u: V = (TSL as any).uv();
   m.positionNode = vive((b) => { const { onda, abre } = latido(b), rr: V = p.xz.length().div(32), f: V = smoothstep(24, 32, p.xz.length()), cupula = attribute('aTono', 'vec4').w.oneMinus().mul(rr.mul(rr).oneMinus().max(0)).mul(15), k = f.mul(0.16), cierra = abre(k).mul(f).mul(0.085).oneMinus(); return vec3(p.x.mul(cierra), p.y.add(cupula).add(onda(k)).add(abre(k).mul(smoothstep(0.75, 1, u.x)).mul(1.6)), p.z.mul(cierra)); });
-  const q: V = varying(p.xz), r = q.length().toVar(), a = atan(q.x, q.y), sube: V = varying(smoothstep(-0.1, 0.75, abre(float(0)))), tono: V = varying(T.x), br: V = varying(T.y), cual: V = varying(T.z), cara: V = (TSL as any).faceDirection;
+  const q: V = varying(p.xz), r = q.length().toVar(), a = atan(q.x, q.y), junto: V | null = MOVIL ? varying(vec4(smoothstep(-0.1, 0.75, abre(float(0))), T.xyz)) : null /* en Móvil van en uno: no caben más de 16 */, sube: V = junto ? junto.x : varying(smoothstep(-0.1, 0.75, abre(float(0)))), tono: V = junto ? junto.y : varying(T.x), br: V = junto ? junto.z : varying(T.y), cual: V = junto ? junto.w : varying(T.z), cara: V = (TSL as any).faceDirection;
   // lo de dentro se mira a través de la piel: se corre con la vista, como si estuviera cuatro metros más abajo
   const vl: V = varying(vec3(0)), eje: V = attribute('aEje', 'vec4'), dv: V = normalize(cameraPosition.sub(positionWorld)), R: V = varying(eje.xyz), at: V = varying(attribute('aAtras', 'vec4').xyz), hond = vec3(dot(dv, R), 0, dot(dv, at)).xz.div(max(abs(dv.y), 0.22)).mul(-3.6).mul(smoothstep(30, 14, r)); void vl;
   // la luz de dentro: lo cerca que pasa la mirada del corazón, 9 m bajo el techo. Es de verdad un punto dentro de la campana, no un dibujo en la piel

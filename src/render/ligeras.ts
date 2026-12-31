@@ -2,6 +2,7 @@
 import * as THREE from 'three/webgpu';
 import { MeshoptSimplifier as Mo } from 'three/addons/libs/meshopt_simplifier.module.js';
 import { planos, toca } from './capas.ts';
+import { MOVIL } from './movil.ts'; import { malla } from './peso.ts';
 const NADA = 1e9, R = new Float64Array(16), C = new THREE.Vector3(), D = new THREE.Vector3(), hechas = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
 /** ¿Es una pasada de sombra? */
 const sombra = (s: any) => s.overrideMaterial?.isShadowPassMaterial === true;
@@ -28,7 +29,7 @@ export function aligera(m: THREE.Mesh, err: number, o: { pos?: string; parte?: s
 
 /** Decorado fijo y larguísimo en una sola malla: sus caras se ordenan a lo largo de la carrera y cada cámara dibuja de la primera rodaja que ve a la última. `A`: puntos de la carrera (x, y, z). No cambia nada de lo que se ve. */
 export function rodaja(m: THREE.Mesh, A: Float64Array) {
-  const g = m.geometry, P = g.attributes.position; if (!P) return; const ix = g.index?.array, N = ix ? ix.length : P.count, t = N / 3; if (t < 6000) return; if (!g.boundingSphere) g.computeBoundingSphere();
+  if (MOVIL) malla(m, A); const g = m.geometry, P = g.attributes.position; if (!P) return; const ix = g.index?.array, N = ix ? ix.length : P.count, t = N / 3; if (t < (MOVIL ? 9000 : 6000)) return; if (!g.boundingSphere) g.computeBoundingSphere();
   m.updateWorldMatrix(true, false); { // solo los puntos que caen dentro, y no más de cuarenta
     const b = g.boundingSphere!, c = b.center.clone().applyMatrix4(m.matrixWorld), r = b.radius + 60, D: number[] = []; for (let i = 0; i < A.length; i += 3) if (Math.hypot(A[i]! - c.x, A[i + 1]! - c.y, A[i + 2]! - c.z) < r) D.push(i); const k = Math.min(40, D.length); if (k < 4) return; A = Float64Array.from(Array.from({ length: k }, (_, j) => D[Math.floor((j + 0.5) * D.length / k)]!).flatMap((i) => [A[i]!, A[i + 1]!, A[i + 2]!]));
   }

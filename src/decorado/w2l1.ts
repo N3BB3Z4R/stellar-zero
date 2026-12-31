@@ -9,7 +9,7 @@ import { uFogCol, uFogD, uFogSun, uSun, uZen } from '../render/environment.ts';
 import { fbm, mulberry, ridge } from '../render/geo.ts';
 import { hielo as cala, normalHielo } from '../render/hielo.ts';
 import { beam, box, prep, type Part } from '../render/mega.ts';
-import { shared } from '../render/shared.ts';
+import { shared } from '../render/shared.ts'; import { MOVIL } from '../render/movil.ts'; import { nMalla } from '../render/luz-movil.ts';
 import { blockOffset } from '../sim/sim.ts';
 import { PLACA } from '../levels/nuevos/w2l1.ts';
 import { Agua } from './w2l1-agua.ts';
@@ -64,8 +64,8 @@ function materialHielo() {
 function materialCerca() {
   if (cercano) return cercano; const m = (cercano = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide })); m.name = 'hielo de cerca'; m.fog = false;
   const D: V = varying(attribute('aD', 'vec4')), P: V = positionWorld, w: V = P.xz, mar: V = D.w.oneMinus().toVar(), g: V = mx_noise_float(vec3(w.mul(0.012), 0.5)).toVar(), d2: V = mx_noise_float(P.mul(0.31)).toVar(), halo: V = silueta(w).halo.mul(mar).toVar(), wr: V = hondura(16), ab = debajo(16, 1, wr), tapa: V = silueta(wr).som.mul(mar).mul(0.72).oneMinus().toVar();
-  const I = cala({ u: uv(), hondo: 2, escala: 2.4, pasos: 5, rayas: mix(float(0.7), float(0.45), mar), burbujas: 0.8, escarcha: halo.mul(0.9).oneMinus().mul(0.75), polvo: mar.mul(halo.mul(0.8).oneMinus()).mul(0.6), fondo: (p: V) => mix(vec3(0.35, 0.6, 0.62).mul(D.z.add(0.5)), ab(), mar) });
-  const nieve: V = smoothstep(0.1, 0.36, g.add(d2.mul(0.16)).add(smoothstep(60, 200, D.x).mul(0.5)).add(D.w.mul(0.12))).mul(mix(float(1), smoothstep(0.45, 0.8, normalWorld.y), D.w)).mul(halo.mul(0.95).oneMinus()).max(D.z.mul(mar)).toVar();
+  const I = cala({ u: uv(), hondo: 2, escala: 2.4, pasos: 5, cortes: 2, rayas: mix(float(0.7), float(0.45), mar), burbujas: 0.8, escarcha: halo.mul(0.9).oneMinus().mul(0.75), polvo: mar.mul(halo.mul(0.8).oneMinus()).mul(0.6), fondo: (p: V) => mix(vec3(0.35, 0.6, 0.62).mul(D.z.add(0.5)), ab(), mar) });
+  const nieve: V = smoothstep(0.1, 0.36, g.add(d2.mul(0.16)).add(smoothstep(60, 200, D.x).mul(0.5)).add(D.w.mul(0.12))).mul(mix(float(1), smoothstep(0.45, 0.8, (MOVIL ? nMalla : normalWorld).y), D.w)).mul(halo.mul(0.95).oneMinus()).max(D.z.mul(mar)).toVar();
   // la estela: agua batida, azul claro y con espuma, el doble de clara que la pista
   const t: V = time.mul(0.12), o1: V = mx_noise_float(vec3(w.mul(0.42), t.mul(2.2))).toVar(), o2: V = mx_noise_float(vec3(w.mul(0.42).add(37), t.mul(2.2))).toVar(), hilo = smoothstep(0.17, 0.02, abs(mx_noise_float(vec3(w.mul(0.16).add(vec2(o1, o2).mul(0.35)), t)))), esp: V = hilo.mul(0.75).add(smoothstep(0.1, 0.7, o1.add(mx_noise_float(vec3(w.mul(1.5), t.mul(3))).mul(0.7))).mul(0.5)).min(1).toVar(), batida: V = mix(vec3(0.05, 0.23, 0.38), vec3(0.72, 0.86, 0.96), esp);
   const placas = smoothstep(0.02, 0.1, mx_noise_float(vec3(w.mul(0.045), 7)).add(d2.mul(0.12)).sub(0.12)), agua: V = D.y.mul(placas.mul(0.9).oneMinus()).toVar(), limpio: V = nieve.oneMinus().mul(agua.oneMinus()).toVar();
