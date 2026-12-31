@@ -43,6 +43,12 @@ export async function glbz(src, dst) {
             // datos, no color: sombra de contacto y tono en 64 pasos, desgaste en 16 (se interpolan entre vértices, así que no se ven escalones)
             const d = new Uint16Array(mueve(crudo(p.attributes[nom], 8), 8).buffer), o = new Uint8Array(d.length), N = [63, 15, 63, 255]; for (let i = 0; i < d.length; i++) { const k = N[i & 3]; o[i] = Math.round((Math.round((d[i] * k) / 65535) * 255) / k); }
             acc.push({ bufferView: vista(o, n, 4, 'ATTRIBUTES'), componentType: 5121, normalized: true, count: n, type: 'VEC4' });
+          } else if (nom === 'COLOR_0' && a.componentType === 5126 && a.type === 'VEC3') { // lo mismo, como lo saca Blender 5
+            const d = new Float32Array(mueve(crudo(p.attributes[nom], 12), 12).buffer), o = new Uint8Array(n * 4).fill(255), N = [63, 15, 63]; for (let i = 0; i < d.length; i++) { const h = i % 3, k = N[h]; o[Math.floor(i / 3) * 4 + h] = Math.round((Math.round(Math.min(1, d[i]) * k) * 255) / k); }
+            acc.push({ bufferView: vista(o, n, 4, 'ATTRIBUTES'), componentType: 5121, normalized: true, count: n, type: 'VEC4' });
+          } else if (nom === 'TEXCOORD_0' && a.componentType === 5126) {
+            const f = new Float32Array(mueve(crudo(p.attributes[nom], 8), 8).buffer), o = Uint16Array.from(f, (v) => Math.round(Math.min(1, Math.max(0, v)) * 65535));
+            acc.push({ bufferView: vista(new Uint8Array(o.buffer), n, 4, 'ATTRIBUTES'), componentType: 5123, normalized: true, count: n, type: 'VEC2' });
           } else throw new Error(`${src}: atributo ${nom} no previsto`);
           q.attributes[nom] = acc.length - 1;
         }

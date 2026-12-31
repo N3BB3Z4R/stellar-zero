@@ -35,8 +35,14 @@ def fx(src, dst):
     # e y l usan los tres canales; o (opacidad, luz de abajo) y m (movimiento) solo rojo y verde
     open(dst, 'wb').write(planchas(a, (0, 1) if k in 'om' else (0, 1, 2), 44.0 if k == 'm' else 41.0))
 
+# el atlas de la nave tiene tope de peso (2 MB más de descarga en carrera): calidad fija por lado y dato
+NAVE = dict(nave1=(78, 60, 55), nave2=(75, 40, 36), nave4=(75, 60, 60))
+
 def tex(src, dst):
-    a = np.array(Image.open(src).convert('RGB')); k = os.path.basename(src)[-5]
+    a = np.array(Image.open(src).convert('RGB')); k = os.path.basename(src)[-5]; n = os.path.basename(src)[:5]
+    if n in NAVE:
+        q = NAVE[n]['cnm'.index(k)]; img = Image.fromarray(a) if k == 'c' else Image.fromarray(np.concatenate([a[..., c] for c in ((0, 1) if k == 'n' else (0, 1, 2))], 0), 'L')
+        open(dst, 'wb').write(webp(img, quality=q, **(dict(use_sharp_yuv=True) if k == 'c' else {}))); return
     if k == 'c' or k == 'e':
         b = busca(lambda q: webp(Image.fromarray(a), quality=q, use_sharp_yuv=True), lambda b: psnr(a, lee(b)), 34.5 if k == 'c' else 36.2)
     else:
