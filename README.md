@@ -100,9 +100,9 @@ Your best times and ghosts belong to the single tracks. Upgrades never touch the
 
 Three tracks each. Gravity, weather and light change from world to world, and every track has one very big moment halfway through.
 
-<p align="center"><img src="docs/levels.jpg" alt="The level select screen: the three tracks of Storm City with their best times and medals, and a strip along the bottom with every world, its medals and how far the ship has got" width="100%"></p>
+<p align="center"><img src="docs/levels.jpg" alt="The level select screen: the three tracks of Storm City with their best times and medals, and a strip along the bottom with every world, its insignia and how far the ship has got" width="100%"></p>
 
-The strip along the bottom is the whole journey, in order, with the medals you hold on each track. The ship marks how far you have got. The Harvester is never far behind.
+The strip along the bottom is the whole journey, in order, with the insignia you have earned on each track: chevrons for the Run medal, flames for Rush, the skull for Three Lives, wings for a run without a fall and laurels for having it all. The ship marks how far you have got. The Harvester is never far behind.
 
 | | World | What happens there |
 |---|---|---|

@@ -1,6 +1,6 @@
 /** Interfaz DOM de Stellar Zero: menús, resultados y HUD mínimo. */
 import './ui.css';
-import { ATAJO, chapa, COSECHADORA, medal, NAVE_LADO, pieza, wordmark } from './art.ts';
+import { ATAJO, cargaChapas, chapa, COSECHADORA, medal, NAVE_LADO, pieza, wordmark } from './art.ts';
 import { Cuenta, falta } from './cuenta.ts';
 import { alterna, gana } from '../run/trofeos.ts'; import { modoPara } from '../run/modos.ts'; import type { Chapa, Modo } from '../run/modos.ts';
 import { attackDiagram, crestDiagram, diagonalDiagram, driftDiagram, fuelDiagram, gateDiagram, harvesterDiagram, jumpDiagram, reboundDiagram, scrapDiagram, shieldDiagram, workshopDiagram } from './howto.ts';
@@ -115,7 +115,7 @@ export class Ui {
 
   constructor(root: HTMLElement, store: Store, levels: LevelInfo[], cb: UiCallbacks) {
     this.store = store; this.levels = levels; this.cb = cb;
-    setLang(store.settings.lang);
+    setLang(store.settings.lang); cargaChapas();
     this.el = div('ec', '', root);
     this.buildHud();
     this.layer = div('ec-layer', '', this.el);

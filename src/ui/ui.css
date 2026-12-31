@@ -67,18 +67,18 @@
 
 .ec-medal { width: 1.35em; height: 1.35em; overflow: visible; }
 .ec-medal .b { fill: none; stroke: currentColor; stroke-width: 1.2; opacity: .4; }
-.ec-medal .n { fill: none; stroke: var(--ink); stroke-width: 1.5; }
+.ec-medal .n { fill: none; stroke: var(--ink); stroke-width: 1.7; }
 .ec-medal.m1 .b { fill: #cd8b5c; } .ec-medal.m2 .b { fill: #cdd8db; } .ec-medal.m3 .b { fill: #efc65e; }
 .ec-medal:not(.m0) .b { stroke: var(--ink); stroke-width: 1; opacity: 1; }
 .ec-medal.mini { width: .85em; height: .85em; }
 .ec-medal.big { width: .95em; height: .95em; vertical-align: -.1em; }
-/* la chapa de un mapa: el metal de la medalla, llamas por Rush, calavera por Three Lives y alas por no caerse. Las piezas llevan su borde de tinta: se leen sobre cualquier color de mundo */
-.ec-chapa { width: 4.35em; height: 3em; flex: none; overflow: visible; }
-.ec-chapa .b { fill: none; stroke: currentColor; stroke-width: 1.8; opacity: .4; } .ec-chapa:not(.m0) .b { stroke: var(--ink); stroke-width: 1.4; opacity: 1; } .ec-chapa .n { fill: none; stroke: var(--ink); stroke-width: 2.3; }
-.ec-chapa .p-rush ~ .p-m .b { fill: #17313c; opacity: 1; } .ec-chapa.m1 .p-m .b { fill: #cd8b5c; } .ec-chapa.m2 .p-m .b { fill: #cdd8db; } .ec-chapa.m3 .p-m .b { fill: #efc65e; }
-.fa { fill: #ff5a1f; stroke: var(--ink); stroke-width: 1; } .fb { fill: #ffc93a; } .al { fill: #e6fbff; stroke: var(--ink); stroke-width: 1; } .ap { fill: none; stroke: #4d8ea3; stroke-width: 1.4; } .ca { fill: #f4efe2; stroke: var(--ink); stroke-width: 1.3; } .co { fill: var(--ink); }
-.ec-pieza { height: 1.35em; width: 1.7em; flex: none; overflow: visible; } .ec-pieza.alas { width: 2.1em; } .ec-pieza.mini { position: static; height: .95em; width: 1.25em; } .ec-pieza.alas.mini { width: 1.5em; }
-.ec-chapa.grande { width: 11.6em; height: 8em; } .ec-chapa .ya { transform-box: fill-box; transform-origin: 50% 60%; animation: ec-clava 460ms 420ms cubic-bezier(.2, 1.3, .35, 1) both; } .ec-chapa .p-m.ya { animation-delay: 260ms; } .ec-chapa .p-tres.ya { animation-delay: 620ms; } .ec-chapa .p-alas.ya { animation-delay: 760ms; }
+/* la insignia de un mapa: placa con el metal de la medalla, llamas por Rush, calavera por Three Lives, alas por no caerse y laurel con todo. Láminas de tools/blender/insignia.py: 8 x 4 casillas, y 4 x 2 capas para la grande */
+.ec-chapa { display: inline-block; position: relative; width: 4.6em; aspect-ratio: 17 / 12; flex: none; background: url(/ui/chapa.webp) calc(var(--x) * 100% / 7) calc(var(--y) * 100% / 3) / 800% 400% no-repeat; } .ec-chapa.mini { position: relative; inset: auto; background-image: url(/ui/chapa_mini.webp); }
+.ec-chapa.grande { width: 15em; background: none; } .ec-chapa i { position: absolute; inset: 0; background: url(/ui/chapa_capas.webp) calc(var(--x) * 100% / 3) calc(var(--y) * 100%) / 400% 200% no-repeat; }
+/* las piezas sueltas: tres casillas de 3 x 2, centradas; --k es el centro de la suya en altos */
+.ec-pieza { --h: 1.6em; --w: 2.1em; --k: .75; display: inline-block; vertical-align: middle; width: var(--w); height: var(--h); flex: none; background: url(/ui/chapa_pieza.webp) calc(var(--w) / 2 - var(--h) * var(--k)) 0 / auto 100% no-repeat; } .ec-pieza.tres { --k: 2.25; --w: 1.5em; } .ec-pieza.alas { --k: 3.75; --w: 2.4em; }
+.ec-pieza.mini { position: static; --h: 1.15em; --w: 1.55em; } .ec-pieza.tres.mini { --w: 1.1em; } .ec-pieza.alas.mini { --w: 1.7em; }
+.ec-chapa .ya { transform-origin: 50% 50%; animation: ec-clava 460ms 420ms cubic-bezier(.2, 1.3, .35, 1) both; } .ec-chapa .p-m.ya { animation-delay: 260ms; } .ec-chapa .p-tres.ya { animation-delay: 620ms; } .ec-chapa .p-alas.ya { animation-delay: 760ms; } .ec-chapa .p-todo.ya { animation-delay: 980ms; }
 @keyframes ec-clava { from { opacity: 0; transform: scale(2.4); } 60% { opacity: 1; } } @media (prefers-reduced-motion: reduce) { .ec-chapa .ya { animation: none; } }
 
 /* ajustes */
@@ -331,7 +331,7 @@
 
 /* La Cosechadora de perfil: resultados y ayuda */
 .coz .n { fill: #22343c; stroke: #ece6d8; stroke-width: 1.3; } .coz .n.s { fill: none; opacity: .35; } .coz .k { fill: #0b1a22; stroke: #ece6d8; stroke-width: 1; } .coz .r { fill: #8c2114; stroke: #ffb09c; stroke-width: 1; } .coz .t { fill: #ece6d8; } .coz .o { fill: #ffd27a; } .coz .f { fill: #ff8a3c; } .coz .b1 { fill: #6e1c08; } .coz .b2 { fill: #ff5a1c; } .coz .b3 { fill: #ffd27a; }
-.ec .ec-result { width: 41em; } .ec .cuts .ec-pieza.alas { width: 1.8em; } @media (min-width: 961px) { .ec .ec-result .ec-menu.row { width: max-content; max-width: 58vw; } } .ec .ec-result .stats { gap: 1em 2em; }
+.ec .ec-result { width: 41em; } .ec .cuts .ec-pieza { --h: 1.3em; --w: 1.8em; } @media (min-width: 961px) { .ec .ec-result .ec-menu.row { width: max-content; max-width: 58vw; } } .ec .ec-result .stats { gap: 1em 2em; }
 .ec .caza { position: relative; width: 33em; max-width: 100%; padding: .5em 1.5em .55em 1.1em; isolation: isolate; }
 .ec .caza::before { content: ""; position: absolute; inset: 0; z-index: -1; transform: skewX(-7deg); background: linear-gradient(100deg, rgb(74 16 8 / .92), rgb(26 8 6 / .86) 75%, rgb(26 8 6 / .5)); border-left: 5px solid #ff5a2a; }
 .caza svg { display: block; width: 100%; height: auto; } .caza p { font: 400 1.4em/1.3 var(--cond); font-stretch: 75%; color: #e2b9a3; } .caza b { font-weight: 700; color: #ffe2cc; }

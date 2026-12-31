@@ -9,7 +9,7 @@ import { DIFICULTAD } from '../levels/dificultad.ts';
 import { estampa } from './estampas.ts';
 import { SIGNALS } from './senales.ts';
 import { trofeo } from './trofeos.ts'; import { ARMA, arsenalDe } from '../run/trofeos.ts'; import { nivel } from '../run/mods.ts';
-import { chapaDe, completa, marcas as delModo, modoAbierto, MODOS, modoPara } from '../run/modos.ts';
+import { chapaDe, marcas as delModo, modoAbierto, MODOS, modoPara } from '../run/modos.ts';
 import type { Modo } from '../run/modos.ts';
 import { medio } from './entrada.ts';
 import { abierto as seAbre, vigente } from './store.ts';
@@ -50,9 +50,9 @@ export function viaje(p: Prestado): Mando {
     const c = chapaDe(store, lv.id); got += c.medal; for (const q of ['rush', 'tres', 'alas'] as const) if (c[q]) de[q]++;
     atajos += p.vistos(lv); deAtajos += lv.atajos ?? 0;
   }
-  const marcas = (m: number) => [0, 1, 2].map(j => { const lv = levels[m * 3 + j], c = lv ? chapaDe(store, lv.id) : null, n = c?.medal ?? 0; return `<span class="${c && completa(c) ? 'pla' : ''}${c?.rush ? ' ru' : ''}${c?.tres ? ' tr' : ''}${lv && !n && enObras(lv.id) ? ' ob' : ''}">${[1, 2, 3].map(q => `<u class="${n >= q ? 'si' : ''}"></u>`).join('')}</span>`; }).join('');
+  const marcas = (m: number) => levels.slice(m * 3, m * 3 + 3).map(lv => { const c = chapaDe(store, lv.id); return chapa(c, `mini${c.rush || c.tres || c.alas ? ' algo' : ''}${!c.medal && enObras(lv.id) ? ' ob' : ''}`); }).join('');
 
-  s.innerHTML = `<header class="ec-head"><button class="ec-back">${L.menu.back}</button><h1>${L.menu.levels}</h1><span class="total"><span>${T.points(`<b>${got}</b>`, levels.length * 3)}</span>${(['rush', 'tres', 'alas'] as const).map(q => (de[q] ? `<span class="pla">${pieza(q)}<b>${de[q]}</b></span>` : '')).join('')}${deAtajos ? `<span class="ata">${ATAJO}${T.totalAtajos(`<b>${atajos}</b>`, deAtajos)}</span>` : ''}</span></header>
+  s.innerHTML = `<header class="ec-head"><button class="ec-back">${L.menu.back}</button><h1>${L.menu.levels}</h1><span class="total"><span>${medal(3)}${T.points(`<b>${got}</b>`, levels.length * 3)}</span>${(['rush', 'tres', 'alas'] as const).map(q => (de[q] ? `<span class="pla">${pieza(q)}<b>${de[q]}</b></span>` : '')).join('')}${deAtajos ? `<span class="ata">${ATAJO}${T.totalAtajos(`<b>${atajos}</b>`, deAtajos)}</span>` : ''}</span></header>
     <button class="hu-banda">${p.banda}</button>
     <section class="v-mundo"><div class="num"><i></i><b></b></div><div class="rot"><div class="v-pasa"><button data-d="-1" tabindex="-1" aria-label="${T.anterior}"><kbd>Q</kbd></button><span></span><button data-d="1" tabindex="-1" aria-label="${T.siguiente}"><kbd>E</kbd></button></div><h2></h2><p></p></div></section>
     <div class="v-fichas"><button class="ec-lv"></button><button class="ec-lv"></button><button class="ec-lv"></button><button class="v-tro"></button><div class="v-modos" role="group" aria-label="${L.modos.titulo}">${MODOS.map(() => '<button class="v-modo"></button>').join('')}</div></div>
