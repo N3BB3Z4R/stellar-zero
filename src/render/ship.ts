@@ -102,7 +102,7 @@ export class ShipView {
   colchon = new Colchon();
   /** `V`: velocidades y sitio ya interpolados entre dos pasos de la física. Con los de `st`, cada fotograma se come uno, dos o tres pasos y las aceleraciones tiemblan. */
   update(st: State, dt: number, dead: boolean, look: WorldLook, V: { vx: number; vy: number; v: number; s: number; y: number; falta: number }) {
-    const k = Math.min(dt, 0.033), ax = (V.vx - this.lastVx) / k, ay = (V.vy - this.lastVy) / k, az = (V.v - this.lastV) / k; this.lastVx = V.vx; this.lastVy = V.vy; this.lastV = V.v;
+    const k = Math.min(Math.max(dt, 1e-5), 0.033), /* nunca cero: dos fotogramas con la misma hora dejaban sin valor la luz de la nave, y con ella todo el suelo en negro */ ax = (V.vx - this.lastVx) / k, ay = (V.vy - this.lastVy) / k, az = (V.v - this.lastV) / k; this.lastVx = V.vx; this.lastVy = V.vy; this.lastV = V.v;
     // el casco es pesado: se inclina con retraso, se pasa apenas y se asienta
     const spr = (o: { x: number; v: number }, to: number, w: number, z: number) => pesa(o, to, w, z, k), alto = this.colchon.pon(V.s, V.y, st.mode === 0, V.falta, k);
     // se inclina por el empuje, no por la velocidad: vuelca para arrancar, se nivela al deslizar, contrainclina para frenar y se pasa un poco
