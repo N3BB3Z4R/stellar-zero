@@ -19,8 +19,8 @@ const controles = (lv: Level) => gates(lv).filter((g) => g.n).sort((a, b) => a.s
 
 if (!isMainThread) {
   let era = -1, lv: Level, L: Tramo[] = [], cu: Curve | null = null;
-  /** En el remate de un duelo el suelo depende de si el caudillo cae o escapa: se alternan los dos. */
-  const remate = (st: State, k: number) => { if (lv.duelo && st.s >= lv.duelo.decide) st.duelo = [[k % 2 ? -1 : -2, st.t - 8]]; return st; };
+  /** En el remate de un duelo el suelo es el de cuando el caudillo ya ha caído: si no cae, se vuelve a la fase 2 antes de pisarlo. */
+  const remate = (st: State, k: number) => { if (lv.duelo && st.s >= lv.duelo.decide) st.duelo = [[-1, st.t - 8]]; return st; };
   const ve = (z: Vuelo, v: number, out: Vista[], deTramo?: number) => {
     const T0 = z.ruta.st[0]!.t, P: Peligro[] = [], Q: Vista[] = [];
     for (const t of z.toques) {

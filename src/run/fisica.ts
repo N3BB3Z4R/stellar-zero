@@ -1,6 +1,6 @@
 // Lo que las mejoras de La Huida cambian en la física. Determinista, como el resto de la simulación. Sin `kit`, nada de esto se ejecuta.
 import { BUCKET, blockOffset, cloneState, markOf, step, topAt } from '../sim/sim.ts';
-import { T } from '../sim/tuning.ts';
+import { T } from '../sim/tuning.ts'; import { desenlace } from '../sim/duelo.ts';
 import type { Block, Input, Level, SimEvent, State } from '../sim/types.ts';
 
 /** Mejoras con efecto físico. Se comparte entre copias del estado y nunca se muta. */
@@ -52,10 +52,12 @@ function parte(lv: Level, st: State, k: Viaje['k'], a: { s: number; x: number; y
   const m: (readonly [number, number])[] = []; for (const b of lv.blocks) if (b.trigger?.type === 'arrive' && b.s0 - (b.trigger.dist ?? 120) < a.s + 30 && b.s1 > st.s - 260 && !(markOf(st, b.id) >= 0 && markOf(st, b.id) <= st.t - (b.trigger.dur ?? 1))) m.push([b.id, Math.max(0, st.t - (b.trigger.dur ?? 1))]); if (m.length) st.marks = [...st.marks.filter((q) => !m.some((k) => k[0] === q[0])), ...m];
   ev?.push({ t: k, s: a.s });
 }
+/** Con el caudillo por decidir, un salto warp no pasa de largo: el remate aún no existe y detrás no hay nada. */
+const antesDelRemate = (lv: Level, st: State, a: { s: number; x: number; y: number }) => { const d = lv.duelo; return d && !desenlace(st) && st.s < d.decide && a.s > d.decide + 60 ? { s: d.decide + 60, x: Math.max(-12, Math.min(12, st.x)), y: d.remate[2] } : a; };
 /** Antes de cada paso. Devuelve true si la nave va de viaje y el paso normal no toca. */
 export function antes(lv: Level, st: State, inp: Input, ev: SimEvent[] | null): boolean {
   const K = st.kit!, dt = T.dt; if (st.mode !== 1) st.aire = K.saltos;
-  if (!st.viaje && inp.warp && K.warp) { const a = salida(lv, st, st.s + K.warp, st.x, st.y) ?? { s: Math.min(lv.length - 1, st.s + K.warp), x: st.x, y: st.y }; parte(lv, st, 'warp', a, Math.min(0.6, Math.max(0.24, (a.s - st.s) / 380)), ev); }
+  if (!st.viaje && inp.warp && K.warp && !(lv.duelo && desenlace(st) < 0)) { const a = antesDelRemate(lv, st, salida(lv, st, st.s + K.warp, st.x, st.y) ?? { s: Math.min(lv.length - 1, st.s + K.warp), x: st.x, y: st.y }); parte(lv, st, 'warp', a, Math.min(0.6, Math.max(0.24, (a.s - st.s) / 380)), ev); }
   const j = st.viaje; if (!j) return false; st.prevJump = inp.jump; st.pressAge = 9; st.viajeT = (st.viajeT ?? 0) + dt; const k = Math.min(1, st.viajeT / j.d), e = j.k === 'warp' ? k : k * k * (3 - 2 * k), h = j.k === 'cable' ? Math.sin(Math.PI * k) * 7 : 0;
   st.s = j.s0 + (j.s1 - j.s0) * e; st.x = j.x0 + (j.x1 - j.x0) * e; st.y = j.y0 + (j.y1 - j.y0) * (j.k === 'cable' ? 1 - (1 - e) * (1 - e) : e) + h;
   if (k >= 1) { st.viaje = null; st.y = j.y1; st.v = j.k === 'warp' ? Math.max(st.v, 62) : 62; st.thr = Math.max(st.thr, 60); st.vy = -1; st.mode = 1; st.commitT = 0; st.commitVx = 0; st.grazeCd = 0.8; ev?.push({ t: 'llega', k: j.k }); if (st.s >= lv.length) { st.done = true; ev?.push({ t: 'finish' }); } }

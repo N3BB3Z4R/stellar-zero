@@ -23,7 +23,7 @@ type V = any;
 /** Hacia dónde está el agujero negro del mundo 7. */
 export const uHole = shared(new THREE.Vector3(0, 0.4, -0.9)); /** Cuánto ocupa, en radianes: el mapa Cero lo hace crecer. */ export const uHoleR = shared(0.17);
 export const uSun = shared(new THREE.Vector3(0, 1, 0)), uFogCol = shared(new THREE.Color()), uFogSun = shared(new THREE.Color()), uFogD = shared(0.001), uFogH = shared(0.01), uFogY = shared(0), uSkyGain = shared(1), uBolt = shared(0), uSky = shared(0);
-export const uZen = shared(new THREE.Color()); const uTint = shared(new THREE.Color(1, 1, 1)), uRot = shared(new THREE.Vector2(1, 0)), HDR = new Map<number, THREE.DataTexture>();
+export const uZen = shared(new THREE.Color()); export const uTint = shared(new THREE.Color(1, 1, 1)); const uRot = shared(new THREE.Vector2(1, 0)), HDR = new Map<number, THREE.DataTexture>();
 
 /** Camino suavizado que sigue el terreno bajo la pista, sin bucles ni peralte. */
 export class Ground {

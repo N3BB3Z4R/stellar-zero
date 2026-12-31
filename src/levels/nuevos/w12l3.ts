@@ -65,7 +65,7 @@ const mapa: (() => Level) | null = () => {
     .gesto(830, { k: 'zarpazo', alta: true }).tira(1060, 2).nucleo(1120, -1);
   b.curve({ pitch: -6 }, 140).m('00000*3 00##0 00000*3 ccccc').curve({ pitch: 5 }, 240).m('11000*5 ..... 22000*8 ..000*2').claro(440); /* la serpiente vuelve: cuatrocientos metros de lomo, de tres carriles */ const D0 = b.s; SIERPE.d0 = b.s;
   piel(170, 0, 18); pua(-32, -5.5, 7); b.s += 22; b.curve({ pitch: 0, yaw: 10, roll: 15 }, 180); piel(70, -4.5, 12); b.s += 22; piel(130, 3, 16); b.cell(-90, 0, 1); pua(-22, 8, 6); SIERPE.d1 = b.s; b.s = D0 + 440; b.m('.0000 ...00').curve({ yaw: 0, roll: 0 }, 160).m('.00.. .xx.0*3 .00.0*6 00000*2 ..... 000..*2 0#0.. 00.00 ..... 00000*5');
-  b.section('Remate').fase().m('00000*2 ccccc 00000').remate({ normal: (k) => k.m('.000.*4 ..... 00...*4 ..... ...00*4 ..... .000.*6') });
+  b.section('Remate').fase().m('00000*2 ccccc 00000').remate();
   // la huida: la serpiente se lleva a Machete y hunde la pista por detrás; dos saltos a la vista
   SIERPE.huida = b.s; b.section('La huida').m('00000*7').control(-40).m('00000*6 ccccc ..... xxxx.*4 ..... .xxxx*4', { delay: 0.9 }).gap(20).m('00000*5');
   // el nudo: sus anillos se cierran alrededor de la pista y la cabeza llega por dentro. Recto y llano, con dos saltos a la vista; el segundo, ya en la boca

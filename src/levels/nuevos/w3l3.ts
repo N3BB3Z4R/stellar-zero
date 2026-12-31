@@ -61,7 +61,7 @@ const mapa: (() => Level) | null = () => {
   b.m('00000*3').curve({ pitch: 5 }, 200).m('00000*4 ccccc ..... .00..*3 ..... ...00*3 ..... 00000*10').m('0.00.*6 .....').curve({ pitch: 0, yaw: -10, roll: -14 }, 180).m('00000*8 ccccc 00000*5 .....').curve({ yaw: 0, roll: 0 }, 160).m('00000 00011*3 000.. 00022*6 .....');
   baja(8, 12, 1.9, (i) => (i < 4 ? [[-2, 2]] : [[-2, 0]])); b.nucleo(3 * R, 1).m('..... 0000.*2 ..... ...00*3 ..... 00000*5');
   // Fase 3: el remate por su lomo
-  b.fase().m('00000*2 ccccc 00000*2').remate({ normal: (k) => { k.m('00000*4 ..... 0000.*3 ..... ..000*3 ..... 000..*3 ..... .000.*3').floor(2 * R + 6, 0, 0, { w: 30 }); } });
+  b.fase().m('00000*2 ccccc 00000*2').remate();
   b.section('Salida').control(60).m('00000*9 ccccc ..... .00..*3 ..... ...00*3 ..... 000..*3 .....').section('Meta', true).m('00000*9');
   // antes del duelo, una pareja en la cuesta: la embestida al pisarla y el taladro arriba, en lo llano
   b.oleada(cuesta - b.s, [{ k: 'embestida', s: 44, lado: 1 }, { k: 'taladro', s: 364, carril: 1 }]);

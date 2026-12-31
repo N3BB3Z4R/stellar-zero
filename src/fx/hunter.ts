@@ -76,6 +76,8 @@ export class Hunter extends Colossal {
   }
   /** Se echa encima ya mismo, sin bocina: lo pide la cámara de la repetición. */
   charge() { this.lunge = Math.max(this.lunge, 0.5); }
+  /** La nave ha vuelto `ds` metros atrás en el duelo: la máquina, los arcos que le quedan y los arpones, con ella. */
+  retrocede(ds: number, s: number) { const k = this.arcs.findIndex((a) => a > s - 60); this.k = k < 0 ? 1e9 : k; for (const h of this.harp) if (h.on) h.s += ds; }
   update(dt: number, st: State, s: number, y: number, p: P3, F: P3, R: P3, U: P3, v: number, tunnel: number, live: boolean, lamp: THREE.PointLight | null) { this.links.visible = this.harp.some((h) => h.on);
     dt = Math.min(dt, 0.033); this.t += dt; const wild = this.wild.some(([a, b]) => s > a && s - this.d < b); this.on = live && ((s > 150 && !wild) || this.traga); this.avg = damp(this.avg, v, 0.6, dt);
     // distancia: por la velocidad de los últimos segundos, y de vez en cuando una acometida

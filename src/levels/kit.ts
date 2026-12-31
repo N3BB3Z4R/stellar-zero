@@ -2,7 +2,7 @@
 import { Builder, type Opts } from './builder.ts';
 import { montar, type Clase, type Pedido, type Traza } from './atajos.ts';
 import { monta, type Encargo, type Gesto, type Golpe } from './oleadas.ts';
-import { topAt } from '../sim/sim.ts'; import { VUELTA } from '../sim/tubo.ts'; import { alto } from '../sim/crater.ts'; import type { Arma, Duelo, Surf, Trigger } from '../sim/types.ts'; import type { Clase as Vehiculo, Vagon } from '../sim/vagon.ts'; import type { Surco } from '../sim/nieve.ts';
+import { topAt } from '../sim/sim.ts'; import { entrada } from '../sim/bucle.ts'; import { VUELTA } from '../sim/tubo.ts'; import { alto } from '../sim/crater.ts'; import type { Arma, Duelo, Surf, Trigger } from '../sim/types.ts'; import type { Clase as Vehiculo, Vagon } from '../sim/vagon.ts'; import type { Surco } from '../sim/nieve.ts';
 
 export type Meta = ConstructorParameters<typeof Builder>[0];
 export const caida = (delay = 0.8): Trigger => ({ type: 'collapse', delay });
@@ -237,18 +237,17 @@ export class Kit extends Builder {
   nucleo(ds: number, carril: number, o: { h?: number; piso?: number; tras?: boolean } = {}) { return this.arma('nucleo', ds, carril, o.piso ?? 0, o.h ?? 1.6, 1, o.tras ? { tras: this.du!.n - 1 } : {}); }
   /** Placa que le tira encima la trampa de su mundo: dos trozos. La trampa cuelga `cae` metros más allá, por el lado `lado`. */
   tira(ds: number, carril: number, o: { piso?: number; cae?: number; lado?: -1 | 1 } = {}) { return this.arma('placa', ds, carril, o.piso ?? 0, 0.6, 2, { cae: [this.s + ds + (o.cae ?? 150), (o.lado ?? (carril < 0 ? -1 : 1)) * 29] }); }
-  /** Construye con `f` un tramo que solo existe si el caudillo ha caído (1) o si se ha escapado (-1). No avanza. Sin celdas. */
-  private siCae(si: 1 | -1, f: (b: this) => void) { const n = this.blocks.length, s = this.s, y = this.y; f(this); const e = this.s; for (const q of this.blocks.slice(n)) q.trigger = { type: 'duelo', si, ...(si > 0 && q.surf === 'resonante' ? { dy: 1.1, dur: 0.8 } : null) }; this.s = s; this.y = y; return e; }
-  /** El remate: aquí se decide si cae (cinco trozos quitados). 260 m de suelo y luego, en los mismos metros, él (brazo, tres placas del lomo que se hunden y la cabeza con el corazón) o la pista de siempre, con dos saltos (`normal`, otra si se quiere: 420 m). Después hacen falta 240 m de suelo ancho: ahí cae la nave. */
-  remate(o: { normal?: (b: Kit) => void } = {}) {
+  /** Construye con `f` un tramo que solo existe si el caudillo ha caído. No avanza. Sin celdas. */
+  private siCae(f: (b: this) => void) { const n = this.blocks.length, s = this.s, y = this.y; f(this); for (const q of this.blocks.slice(n)) q.trigger = { type: 'duelo', ...(q.surf === 'resonante' ? { dy: 1.1, dur: 0.8 } : null) }; this.s = s; this.y = y; }
+  /** El remate: aquí se decide si cae (cinco trozos quitados). 260 m de suelo y luego, en los mismos metros, él (brazo, tres placas del lomo que se hunden y la cabeza con el corazón); si le faltan golpes, la nave vuelve a la fase 2 antes de llegar (sim/bucle.ts). Después hacen falta 240 m de suelo ancho: ahí cae la nave. */
+  remate() {
     const d = this.du!, L = 420; d.decide = this.s; this.wide(260, { w: 30 }); const s = this.s, y = this.y;
-    this.siCae(1, () => { this.put(0, 64, 0, 0, { w: 24, up: 8, th: 3 }); [74, 169, 264].forEach((ds, i) => this.put(ds, 85, 0, 0, { w: 26, y: y + [7.4, 5, 2.8][i]!, th: 4, surf: 'resonante' })); this.put(358, 72, 0, 0, { w: 26, y: y + 1, th: 5 }); });
-    this.siCae(-1, () => { if (o.normal) o.normal(this); else { const h = this.G, a = Math.round((L - 2 * h) / 3); this.floor(a, 0, 0, { w: 30 }).gap(h).floor(a, 0, 0, { w: 22 }).gap(h).floor(L - 2 * (a + h), 0, 0, { w: 30 }); } });
+    this.siCae(() => { this.put(0, 64, 0, 0, { w: 24, up: 8, th: 3 }); [74, 169, 264].forEach((ds, i) => this.put(ds, 85, 0, 0, { w: 26, y: y + [7.4, 5, 2.8][i]!, th: 4, surf: 'resonante' })); this.put(358, 72, 0, 0, { w: 26, y: y + 1, th: 5 }); });
     this.s = s; this.y = y; this.arma('corazon', 404, 0, 0, 8, 1); this.s += L; d.remate = [s, s + L, y]; d.s1 = this.s; return this;
   }
   override build() {
-    for (const p of this.pedidos) montar(this, p); this.oleadas = monta(this, this.golpes); const d = this.du; d?.armas.forEach((a, i) => { let y = this.pisos[i]!, m = 1.6; for (const b of this.blocks) if (b.role === 'floor' && !b.trigger?.si && a.s >= b.s0 && a.s <= b.s1 && a.x > b.x0 - 1 && a.x < b.x1 + 1) { const h = topAt(b, a.s); if (Math.abs(h - this.pisos[i]!) < m) { m = Math.abs(h - this.pisos[i]!); y = h; } } a.y += y; if (a.tras !== undefined) a.tras = this.oleadas.find((q) => 'asalto' in q && q.asalto === a.tras)!.id; });
-    const lv = super.build(); if (this.puertas.length) lv.puertas = this.puertas; if (d) { d.armas.sort((p, q) => p.s - q.s).forEach((a, i) => { a.id = i; }); lv.duelo = d; (lv.claros ??= []).push([d.s0 - 260, d.s1 + 420]); } return lv;
+    for (const p of this.pedidos) montar(this, p); this.oleadas = monta(this, this.golpes); const d = this.du; d?.armas.forEach((a, i) => { let y = this.pisos[i]!, m = 1.6; for (const b of this.blocks) if (b.role === 'floor' && b.trigger?.type !== 'duelo' && a.s >= b.s0 && a.s <= b.s1 && a.x > b.x0 - 1 && a.x < b.x1 + 1) { const h = topAt(b, a.s); if (Math.abs(h - this.pisos[i]!) < m) { m = Math.abs(h - this.pisos[i]!); y = h; } } a.y += y; if (a.tras !== undefined) a.tras = this.oleadas.find((q) => 'asalto' in q && q.asalto === a.tras)!.id; });
+    const lv = super.build(); if (this.puertas.length) lv.puertas = this.puertas; if (d) { d.armas.sort((p, q) => p.s - q.s).forEach((a, i) => { a.id = i; }); lv.duelo = d; d.entrada = entrada(lv); (lv.claros ??= []).push([d.s0 - 260, d.s1 + 420]); } return lv;
   }
   /** Arco que abraza toda la pista. */
   arch(kind = 'arch_l', ds = 0, scale = 1.6) { return this.scene(kind, ds, 0, -4, scale, 0); }

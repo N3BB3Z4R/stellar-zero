@@ -54,7 +54,7 @@ const mapa: (() => Level) | null = () => {
   { const l = b.keys[b.keys.length - 1]!, s0 = b.s + 25; b.keys.push({ ...l, s: s0 }); b.m('00000*2 000..*5 ..... ...00*2 .0000 ..... .000.*4 .ccc. .000. .....'); b.r0 += 360; b.keys.push({ ...l, s: s0 + 500, roll: b.r0 }); }
   b.curve({ yaw: 9 }, 180).m('..00. 0.00.*4 ..... ..00. ..... 000..*2 00000*4');
   // 3. Se corre por encima de él
-  b.section('Remate').fase().m('00000*2 ccccc 00000'); b.wall(130, 7, -2, 0, 5, { role: 'rock' }); b.remate({ normal: (q) => { q.m('00000*4 ..... .000.*5 ..... 00000*4').floor(45, 0, 0, { w: 30 }); } });
+  b.section('Remate').fase().m('00000*2 ccccc 00000'); b.wall(130, 7, -2, 0, 5, { role: 'rock' }); b.remate();
   b.section('Meta', true).m('00000*2 ccccc').control(-60).m('00000*2 .000.*3 00000*3');
   return b.build();
 };

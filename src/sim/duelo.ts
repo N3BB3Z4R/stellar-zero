@@ -1,8 +1,8 @@
-// El duelo contra el caudillo, en tres fases: núcleos que le disparan, el mapa encima y, si ha perdido bastante, el remate corriendo por su lomo. Aquí está lo que hiere, lo que le pega y cuándo cae; `src/fx` solo lo representa.
+// El duelo contra el caudillo, en tres fases: núcleos que le disparan, el mapa encima y, si ha perdido bastante, el remate corriendo por su lomo. Aquí está lo que hiere, lo que le pega y cuándo cae, y si le faltan golpes se vuelve a la fase 2 (bucle.ts); `src/fx` solo lo representa.
 // Él ataca con tres gestos de guion fijo (zarpazo, lluvia y pisotón): cada uno avisa, golpea en el primer pulso de la música que llega después y pasa una sola vez. Lo que se le quita sale de `st.duelo`: se guarda en el punto de control y la repetición sale igual.
 import { cloneState, golpe, newState, step } from './sim.ts';
 import { T } from './tuning.ts';
-import type { Arma, Ataque, AtaqueDuelo, Block, Input, Level, SimEvent, State } from './types.ts';
+import { barreMuros, bucle } from './bucle.ts'; import type { Arma, Ataque, AtaqueDuelo, Block, Input, Level, SimEvent, State } from './types.ts';
 
 export const D = {
   /** el aviso salta a estos metros del golpe, o a estos segundos si se va más deprisa */ lejos: { zarpazo: 250, lluvia: 260, pisoton: 330 } as const, antes: { zarpazo: 2.6, lluvia: 2.6, pisoton: 3.3 } as const,
@@ -41,10 +41,10 @@ export function asalta(lv: Level, st: State, a: AtaqueDuelo, q: Q, prevS: number
 export const cogida = (st: State, id: number) => { if (st.duelo) for (const q of st.duelo) if (q[0] === id) return q[1]; return -1; };
 /** El golpe del que salía la ha apagado: ya no se puede coger. */
 export const apagada = (st: State, a: Arma) => { if (a.tras === undefined || !st.oleadas) return false; for (const q of st.oleadas) if (q[0] === a.tras) return q[3]; return false; };
-/** 0, sigue la pelea; 1, ha caído y toca rematarlo; -1, se escapa. */
+/** 0, sigue la pelea; 1, ha caído y toca rematarlo; -1, le faltan golpes: la cortina ha salido y se vuelve a la fase 2. */
 export const desenlace = (st: State): -1 | 0 | 1 => { if (st.duelo) for (const q of st.duelo) if (q[0] < 0) return q[0] === -1 ? 1 : -1; return 0; };
 /** Trozos de vida que se le han quitado sin contar el corazón. */
-export const quitados = (lv: Level, st: State) => { let n = 0; if (st.duelo) for (const q of st.duelo) if (q[0] >= 0) n += lv.duelo!.armas[q[0]]!.quita; return n; };
+export const quitados = (lv: Level, st: State) => { let n = st.dano ?? 0; if (st.duelo) for (const q of st.duelo) if (q[0] >= 0) n += lv.duelo!.armas[q[0]]!.quita; return n; };
 /** Vida que le queda, en trozos: el último solo se va con el corazón. */
 export const vida = (lv: Level, st: State) => { if (st.duelo) for (const q of st.duelo) if (q[0] >= 0 && lv.duelo!.armas[q[0]]!.k === 'corazon') return 0; return Math.max(1, D.vida - quitados(lv, st)); };
 /** En qué fase va la nave: 0, aún no ha empezado; de 1 a 3; 4, ha pasado. */
@@ -58,13 +58,14 @@ export function pelea(lv: Level, st: State, prevS: number, ev: SimEvent[] | null
     st.duelo = [...(st.duelo ?? []), [a.id, st.t]]; ev?.push({ t: 'arma', id: a.id });
     if (a.k === 'corazon') { const t = D.vuelo / Math.max(40, st.v); st.vy = (lv.g * t) / 2 - (st.y - d.remate[2]) / t; st.mode = 1; st.airT = 0; st.commitT = 0; st.coyote = 0; st.jumped = true; st.cut = false; st.ground = -1; st.tiltT = 0; st.slip = false; }
   }
-  if (st.s >= d.decide && !desenlace(st)) { const cae = quitados(lv, st) >= D.cae; st.duelo = [...(st.duelo ?? []), [cae ? -1 : -2, st.t]]; ev?.push({ t: 'desenlace', cae }); }
+  if (desenlace(st) < 0) { if (st.t - st.duelo!.find((q) => q[0] === -2)![1] >= D.llega - 1e-6) bucle(lv, st, ev); return; }
+  if (st.s >= d.decide && !desenlace(st)) { const cae = quitados(lv, st) >= D.cae; st.duelo = [...(st.duelo ?? []), [cae ? -1 : -2, st.t]]; ev?.push({ t: 'desenlace', cae }); if (!cae) barreMuros(lv, st); }
 }
-/** Dónde está un tramo que depende del desenlace: el cuerpo cae del cielo, el camino normal sube, y el que no toca no existe. */
+/** Dónde está un tramo que depende del desenlace: el cuerpo cae del cielo, y si no le toca no existe. */
 export function tramo(st: State, b: Block, t: number, o: { y: number; gone: boolean }, pisado: number) {
-  const g = b.trigger!; let q: readonly [number, number] | undefined; if (st.duelo) for (const z of st.duelo) if (z[0] < 0) q = z;
-  if (!q || (q[0] === -1 ? 1 : -1) !== g.si) { o.y = -400; o.gone = true; return; }
-  const k = Math.min(1, Math.max(0, (t - q[1] - D.llega) / D.dura)); if (k < 1) { o.y += g.si! > 0 ? 55 * (1 - k * k) : -60 * (1 - k) ** 2; o.gone = true; }
+  const g = b.trigger!; let q: readonly [number, number] | undefined; if (st.duelo) for (const z of st.duelo) if (z[0] === -1) q = z;
+  if (!q) { o.y = -400; o.gone = true; return; }
+  const k = Math.min(1, Math.max(0, (t - q[1] - D.llega) / D.dura)); if (k < 1) { o.y += 55 * (1 - k * k); o.gone = true; }
   if (g.dy && pisado >= 0) { const h = Math.min(1, (t - pisado) / (g.dur ?? 0.9)); o.y -= g.dy * h * h * (3 - 2 * h); }
 }
 

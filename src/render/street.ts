@@ -84,10 +84,11 @@ export class Lamps {
     const B = base(), bx = abs(u.x.sub(0.5)).mul(30), by = abs(u.y.sub(0.5)).mul(15), filo = smoothstep(0.9, 0, bx.sub(14).max(by.sub(6.5)).abs()); B.colorNode = vec4(vec3(0.12, 1, 0.5).mul(filo).mul(3.2).mul(smoothstep(0.55, 0.1, age)).mul(smoothstep(8, 20, cd)), 1);
     const b = this.barrido = new THREE.Mesh(new THREE.PlaneGeometry(30, 15), B); b.renderOrder = 3; b.name = 'barrido'; b.visible = false; this.g.add(b);
   }
+  /** El arco que ahora no está (metro): sin focos. */ sin = -1;
   update(s: number, frame: number) {
     vuelo?.update(s);
     this.uNow.value = performance.now() / 1000; const e = this.uNow.value - this.uT0.value; if (this.barrido) { this.barrido.visible = e < 0.55; if (e < 0.55) this.barrido.position.copy(this.salida).addScaledVector(this.rumbo, e * 190); }
-    let n = 0; for (let i = 0; i < this.arches.length && n < 2; i++) { const a = this.arches[i]!; if (a.s < s - 22) continue; const l = this.spots[a.s === this.arches[this.cur[0]!]?.s ? 0 : a.s === this.arches[this.cur[1]!]?.s ? 1 : n]!, j = this.spots.indexOf(l);
+    let n = 0; for (let i = 0; i < this.arches.length && n < 2; i++) { const a = this.arches[i]!; if (a.s < s - 22 || a.s === this.sin) continue; const l = this.spots[a.s === this.arches[this.cur[0]!]?.s ? 0 : a.s === this.arches[this.cur[1]!]?.s ? 1 : n]!, j = this.spots.indexOf(l);
       if (this.cur[j] !== i) { this.cur[j] = i; l.position.set(0, 14.6, 1.5).applyQuaternion(a.q).add(a.p); l.target.position.set(0, 0, -1).applyQuaternion(a.q).add(a.p); l.target.updateMatrixWorld(); }
       const d = a.s - s; l.intensity = 1450 * this.k * Math.max(0, Math.min(1, (128 - d) / 10)); focos(j, a.p, a.q, 9 * this.k * Math.max(0, Math.min(1, (330 - d) / 130)), this.tono); l.shadow.needsUpdate = l.castShadow && d < 70 && d > -20 && (frame & 1) === j; n++; }
     for (; n < 2; n++) if (!this.arches.length) this.spots[n]!.intensity = 0;

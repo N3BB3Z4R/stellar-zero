@@ -6,6 +6,7 @@ import type { WorldLook } from '../render/worlds.ts';
 import { apagada, cogida, D, desenlace } from '../sim/duelo.ts';
 import type { Arma, Level, State } from '../sim/types.ts';
 import type { Curve } from '../track/curve.ts';
+import { velo } from './cortina.ts';
 import { clamp, de, type P3, suave, t3, tocan } from './banda.ts';
 import { cual, listos, PINTURA } from './jefe_modelo.ts';
 import type { Raiders } from './raiders.ts';
@@ -49,8 +50,8 @@ export class Armas {
       const t0 = cogida(st, c.a.id), t = t0 < 0 ? -1 : st.t - t0, d = c.a.cae![0] - s; if (d > 900 || d < -40 || t > 6) { c.o.visible = c.panel.visible = false; continue; }
       const k = t < 0 ? 0 : clamp(t / D.trampa, 0, 1), cae = (tr.alto - 23) * k * k; c.o.position.copy(c.p).addScaledVector(U, -cae); c.o.quaternion.copy(c.q).multiply(Q.setFromEuler(E.set(t < 0 ? Math.sin(st.t * 0.8) * 0.03 : tr.vuelca * k, 0, (t < 0 ? Math.sin(st.t * 0.6) * 0.04 : -Math.sign(c.a.cae![1]) * tr.vuelca * k))));
       if (t >= D.trampa) { const e = t - D.trampa; c.o.position.addScaledVector(c.u, -30 * e * e - 6 * e).addScaledVector(c.r, Math.sign(c.a.cae![1]) * 14 * e); if (!c.roto) { c.roto = true; if (e < 0.4) this.rompe(c, tr.polvo); } } else c.roto = false;
-      c.o.visible = true; c.panel.visible = t < 0.25; c.panel.position.copy(c.p).addScaledVector(c.u, 26).addScaledVector(c.r, -Math.sign(c.a.cae![1]) * 6); if (t < 0) F.pon(c.panel.position, 12, CIAN, 0.18, 0.4);
-      for (let i = 0; i < tr.cables; i++) { const x = tr.cables === 1 ? 0 : (i / (tr.cables - 1) - 0.5) * tr.ancho * 0.7, a = t3().copy(c.o.position).addScaledVector(c.r, x), b = t3().copy(c.p).addScaledVector(c.r, x * 1.3).addScaledVector(c.u, 95); if (t < 0) R['trazos'].linea(a, b, 0.4, [0.5, 1.6, 2.1], 0.8); else if (t < 0.5) R['trazos'].linea(b, t3().copy(b).lerp(a, 0.6 - t), 0.4, HIELO, 1 - t * 2); }
+      c.o.visible = true; c.panel.visible = t < 0.25 && velo.k < 0.98; c.panel.scale.setScalar(1 - velo.k); c.panel.position.copy(c.p).addScaledVector(c.u, 26).addScaledVector(c.r, -Math.sign(c.a.cae![1]) * 6); if (t < 0) F.pon(c.panel.position, 12, CIAN, 0.18, 0.4);
+      for (let i = 0; i < tr.cables; i++) { const x = tr.cables === 1 ? 0 : (i / (tr.cables - 1) - 0.5) * tr.ancho * 0.7, a = t3().copy(c.o.position).addScaledVector(c.r, x), b = t3().copy(c.p).addScaledVector(c.r, x * 1.3).addScaledVector(c.u, 95); if (t < 0) { if (velo.k < 0.98) R['trazos'].linea(a, b, 0.4, [0.5, 1.6, 2.1], 0.8 * (1 - velo.k)); } else if (t < 0.5) R['trazos'].linea(b, t3().copy(b).lerp(a, 0.6 - t), 0.4, HIELO, 1 - t * 2); }
       if (t >= 0 && t < 0.12) F.golpe(c.p, de(run).multiplyScalar(0), 9, HIELO, 0.2, 0.9); if (t >= 0 && t < D.trampa) { const n = tocan(500, dt); if (n) X.P.emit({ p: c.o.position, n, v: t3(), vel: 6, spread: 9, color: ESTELA, size: 0.3, life: 0.7, drag: 1 }); }
     }
   }

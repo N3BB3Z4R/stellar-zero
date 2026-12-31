@@ -26,6 +26,8 @@ const TECHO = { barcaza: 0, caja: 1, plataforma: 2, cisterna: 3 } as const;
 const ALTO_CARTEL = 1.32; // escala en alto del marco: es también lo que lo distingue en el sombreador
 /** Lo que se va a mover y se avisa con cartel; el que sube la grúa tiene su propia seña. */
 const especial = (v: Vagon) => !!v.k && !v.alza && v.clase !== 'barcaza';
+/** Los dos carteles de un vehículo especial, [metro, lado]: por fuera del convoy, salvo el del final del que cruza de carril, que va hacia donde se mueve (al otro lado acabaría en mitad del salto siguiente). */
+const carteles = (v: Vagon, f: number): [number, number][] => [[v.s0 + 1, f], [v.s1 - 2, v.k === 'cruza' ? Math.sign(v.d) || f : f]];
 
 const v4 = () => Array.from({ length: MAX }, () => new THREE.Vector4());
 // por vehículo: A, sitio (metros, x, alto, balanceo); P, el del fotograma de antes; E, eje (x, alto) y clase de techo; C, color de aviso y fuerza; K, qué hace, reloj, lado y si ya se mueve
@@ -130,7 +132,7 @@ export class Convoy {
       pon(cola, s0 + 0.15, m, 0, 1, 1, ky, i, 0, ...T); for (let k = 0; k < n; k++) pon(cuerpo, a + k * l, m, 0, l / 12, 1, ky, i, 0, ...T);
       for (const x of b ? [-6.5, 6.5] : [m]) pon('cv_cabeza', s1 - 7.4, x, 0, 1, Math.min(1, w / 7), Math.min(1.12, ky), i, 0, ...T);
       const ejes = [s0 + 7]; for (let s = s0 + 42; s < s1 - 40; s += b ? 26 : 34) ejes.push(s); ejes.push(s1 - 17); for (const d of [-1, 1]) { const X = d < 0 ? x0 - 0.45 : x1 + 0.45; for (const s of ejes) { pon('cv_ejes', s, X, 0, d, d, 1, i, 0, ...gris); for (const k of [-3.6, 0, 3.6]) pon('cv_rueda', s + k, X - d * 0.66, RUEDA, d, d, 1, i, 1, ...T); } pon('cv_rueda', s1 - 0.9, X - d * 0.9, RUEDA, d, d, 1, i, 1, ...T); }
-      for (const d of b ? [-1, 1] : [f]) { const X = d < 0 ? x0 - 0.95 : x1 + 0.95; pon('cv_escape', s1 - 11, X, y - SUELO, 1, 1, 1, i, 0, ...gris); if (especial(v)) for (const s of [s0 + 1, s1 - 2]) pon('cv_poste', s, X + d * 2.65, y - SUELO, 1, ALTO_CARTEL, 1.3, i, 0, ...gris); }
+      for (const d of b ? [-1, 1] : [f]) { const X = d < 0 ? x0 - 0.95 : x1 + 0.95; pon('cv_escape', s1 - 11, X, y - SUELO, 1, 1, 1, i, 0, ...gris); if (especial(v)) for (const [s, e] of carteles(v, d)) pon('cv_poste', s, e < 0 ? x0 - 3.6 : x1 + 3.6, y - SUELO, 1, ALTO_CARTEL, 1.3, i, 0, ...gris); }
     });
     const o: THREE.Mesh[] = [], I: V = attribute('aI', 'vec4'), J: V = attribute('aJ', 'vec4'), Q: V = attribute('aT', 'vec4'), sl: V = attribute('aSlot', 'vec4'), pg = positionGeometry, vg = int(J.z.add(0.5));
     const sitio = (antes: boolean): V => { const g = uS.y.mul(0.13), rod = J.w, y = mix(pg.y, pg.y.mul(cos(g)).add(pg.z.mul(sin(g)).mul(I.w)), rod), z = mix(pg.z, pg.z.mul(cos(g)).sub(pg.y.mul(sin(g)).mul(I.w)), rod), tela = step(abs(sl.x.sub(SLOTS.indexOf('fabric'))), 0.25).mul(step(sl.w, 0.5)), S = I.x.sub(z.mul(I.w)), bate = sin(S.mul(1.9).add(uK.element(vg).y.mul(0)).add(uSeg.mul(17)).add(pg.y.mul(0.8))).mul(0.17).add(sin(S.mul(0.7).add(uSeg.mul(9))).mul(0.12)).mul(tela).mul(TSL.sign(pg.x));
@@ -156,9 +158,9 @@ export class Convoy {
   }
   /** Los avisos: cartel grande por fuera en las dos puntas de lo que se va a mover, con un haz encima, y la trasera entera del mismo color. Fondo lleno y símbolo oscuro desde que se ve: doble galón, se va; eslabón roto, se descuelga; flecha, cambia de fila; aspa, se suelta. Al avisar late. Lo que no se mueve no lleva cartel. */
   private paneles(): THREE.Mesh {
-    const p: number[] = [], u: number[] = [], g: number[] = [], c: number[] = [], ix: number[] = [], o = this.o; this.lv.vagones!.forEach((v, i) => { if (!especial(v)) return; const f = v.x0 < 0 ? -1 : 1, x = f < 0 ? v.x0 - 3.6 : v.x1 + 3.6, cod = CODIGO[v.k!], lado = Math.sign(v.d) || 1;
+    const p: number[] = [], u: number[] = [], g: number[] = [], c: number[] = [], ix: number[] = [], o = this.o; this.lv.vagones!.forEach((v, i) => { if (!especial(v)) return; const f = v.x0 + v.x1 < 0 ? -1 : 1, cod = CODIGO[v.k!], lado = Math.sign(v.d) || 1;
       const cuadro = (s: number, x0: number, x1: number, y0: number, y1: number, tipo: number, ancho = 1, suelto = 0) => { const n = p.length / 3; for (const [a, b] of [[0, 0], [1, 0], [1, 1], [0, 1]] as const) { p.push(o.x + x0 + a * (x1 - x0), o.y + y0 + b * (y1 - y0), o.z - s); u.push((a * 2 - 1) * ancho, b * 2 - 1); g.push(i); c.push(cod, lado, suelto, tipo); } ix.push(n, n + 1, n + 2, n, n + 2, n + 3); };
-      for (const s of [v.s0 + 1, v.s1 - 2]) { cuadro(s, x - 3, x + 3, v.y + 2, v.y + 8.4, 0, 1, 1); cuadro(s, x - 0.5, x + 0.5, v.y + 8.4, v.y + 30, 1); }
+      for (const [s, e] of carteles(v, f)) { const x = e < 0 ? v.x0 - 3.6 : v.x1 + 3.6; cuadro(s, x - 3, x + 3, v.y + 2, v.y + 8.4, 0, 1, 1); cuadro(s, x - 0.5, x + 0.5, v.y + 8.4, v.y + 30, 1); }
       const y0 = Math.max(SUELO + 2.2, v.y - 5.8), y1 = v.y - 0.7, k = (v.x1 - v.x0) / (y1 - y0); cuadro(v.s0 - 0.5, v.x0, v.x1, y0, y1, 0, k); });
     const G = this.guarda(new THREE.BufferGeometry()); G.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); G.setAttribute('normal', new THREE.Float32BufferAttribute(p.map((_, i) => (i % 3 === 2 ? 1 : 0)), 3)); G.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); G.setAttribute('vg', new THREE.Float32BufferAttribute(g, 1)); G.setAttribute('color', new THREE.Float32BufferAttribute(c, 4)); G.setIndex(ix);
     const m = this.guarda(new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide })); m.name = 'panel'; m.fog = false; m.forceSinglePass = true; m.positionNode = muevelo(positionGeometry);

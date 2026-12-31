@@ -11,7 +11,7 @@ export const apremia = (S: Reglas) => S.raiders && S.checkpoints;
 /** Tras una caída: al último control cruzado, las veces que haga falta y con el reloj en marcha. Si no hay ninguno al que volver, el mapa empieza otra vez, con el reloj a cero. */
 export const decide = (S: Reglas, hayControl: boolean): 'vuelve' | 'empieza' => (S.checkpoints && hayControl ? 'vuelve' : 'empieza');
 /** Segundos que se ve cada final antes de volver. El reloj de la carrera los cuenta. */
-export const espera = (cazado: boolean, dead: number) => (cazado ? 1.15 : dead === 2 ? 0.45 : 0.75);
+export const espera = (cazado: boolean, dead: number) => (cazado ? 1.15 : dead === 2 ? 0.7 : 0.75);
 
 export const PLATINO = 4;
 /** Medalla de una vuelta: 4 platino, 3 oro, 2 plata, 1 bronce. El platino es el oro sin caerse ni una vez y con los enemigos encendidos. */

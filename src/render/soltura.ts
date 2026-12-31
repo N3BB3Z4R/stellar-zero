@@ -15,6 +15,7 @@ export class Colchon {
   /** Metros que se dibuja por encima (o por debajo) de donde está. */ o: M = { x: 0, v: 0 }; /** Pendiente por la que rueda, en metros por metro. */ cuesta: M = { x: 0, v: 0 };
   private y = 0; private s = 0; private vy = 0; private hay = 0;
   limpia() { this.o.x = this.o.v = this.cuesta.x = this.cuesta.v = 0; this.hay = 0; }
+  /** Le cambian el sitio sin que se mueva (la vuelta del caudillo): sigue como iba. */ pasa(ds: number, dy: number) { this.s += ds; this.y += dy; }
   /** `falta`: segundos hasta tocar suelo, o 0 si no se sabe. */
   pon(s: number, y: number, suelo: boolean, falta: number, dt: number) {
     if (dt < 1e-4) return this.o.x; const vy = (y - this.y) / dt, ds = s - this.s, corte = vy - this.vy; this.y = y; this.s = s; this.vy = vy; if (Math.abs(vy) > 90 || ds < -1 || ds > 40) { this.limpia(); return 0; } if (this.hay < 2) { this.hay++; return this.o.x; }
